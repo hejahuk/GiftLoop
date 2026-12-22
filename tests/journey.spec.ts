@@ -446,3 +446,28 @@ test('the interactive gift loads on demand and yields to reduced motion', async 
   await button(page, 'View matches').click()
   await expect(page.getByRole('heading', { name: 'Matches', exact: true })).toBeVisible()
 })
+
+test('swipes skip, save privately and open a real offer for review', async ({ page }) => {
+  await page.goto('/#explore')
+  await button(page, 'Swipe').click()
+  const swipe = async (dx: number, dy: number) => {
+    const box = (await page.locator('.deck-front').boundingBox())!
+    const x = box.x + box.width / 2,
+      y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + dx, y + dy, { steps: 5 })
+    await page.mouse.up()
+  }
+  await swipe(0, -90)
+  await expect(page.locator('.deck-front')).toContainText('Red Running Shoes')
+  await swipe(-110, 0)
+  await swipe(110, 0)
+  await expect(page.getByRole('dialog', { name: 'Listing details' })).toBeVisible()
+  await button(page, 'Close').click()
+  await page.getByRole('button', { name: /^Saved/ }).click()
+  await expect(button(page, 'View Acoustic Guitar')).toBeVisible()
+  await button(page, 'Unsave Acoustic Guitar').click()
+  await expect(page.getByText('Your wishlist is empty')).toBeVisible()
+  await fitsScreen(page)
+})

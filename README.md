@@ -172,3 +172,7 @@ If you already installed 001 manually, verify that it matches the committed SQL 
 ## Guest access troubleshooting
 
 If Supabase reports “Anonymous sign-ins are disabled”, the project owner must enable anonymous sign-ins for the no-login startup flow. On Supabase Cloud, open Authentication → Sign In / Providers, enable Anonymous Sign-Ins and save. With the official self-hosted Docker Compose setup, set `ENABLE_ANONYMOUS_USERS=true` in the **server** .env and run `docker compose up -d auth` in the Supabase Docker directory. This sets `GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED` on the Auth container. Tap **Try again** in GiftLoop. This server change requires no APK rebuild.
+
+### Swipe to Swap
+
+In Explore, switch to **Swipe**. Left skips a card for this deck, up saves it to your private wishlist, and right opens the offer picker. Sending a request always needs confirmation. The same actions work with buttons. Saves follow your Supabase account and disappear when the listing is withdrawn or reserved.

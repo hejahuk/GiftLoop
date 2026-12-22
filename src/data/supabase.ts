@@ -233,6 +233,11 @@ function configure(): Repository {
         photo: changes.photo === undefined ? undefined : raw(changes.photo),
       })
     },
+    async saveInterest(id, saving) {
+      const { error } = await client.rpc('giftloop_wishlist', { item_id: id, saving })
+      if (error) throw new Error(error.message)
+      await reload()
+    },
     saveListing(input, id) {
       return change('save', { ...input, id, photo: raw(input.photo) })
     },

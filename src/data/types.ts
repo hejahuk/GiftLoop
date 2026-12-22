@@ -3,6 +3,7 @@ export type Profile = {
   name: string
   photo: string
   location: string
+  saved?: string[]
   notifyMatches: boolean
   notifyMessages: boolean
   ratingCount?: number
@@ -66,6 +67,7 @@ export interface Repository {
     transition?: () => void,
   ): () => void
   editProfile(changes: Partial<Omit<Profile, 'id' | 'ratingCount' | 'ratingTotal'>>): Promise<void>
+  saveInterest(id: string, saving: boolean): Promise<void>
   saveListing(input: ListingInput, id?: string): Promise<string>
   counter(id: string, offerId: string, revision?: number, offerRevision?: number): Promise<string>
   proposeLoop(itemIds: [string, string, string], itemRevisions?: number[]): Promise<string>

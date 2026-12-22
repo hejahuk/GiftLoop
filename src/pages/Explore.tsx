@@ -6,6 +6,9 @@ import {
   ChevronRight,
   Compass,
   MapPin,
+  Heart,
+  LayoutGrid,
+  GalleryHorizontalEnd,
   Plus,
   Search,
   X,
@@ -23,6 +26,9 @@ import {
 import { sameCity } from '../data/matching'
 import type { Listing, Snapshot } from '../data/types'
 import { firstName, timeAgo, useApp } from '../state'
+
+import { SwipeDeck } from '../components/SwipeDeck'
+import './discovery.css'
 
 function catalog(data: Snapshot) {
   const owners = new Map(data.profiles.map((p) => [p.id, p]))
@@ -61,16 +67,29 @@ function SearchItems({ query, setQuery }: { query: string; setQuery: (value: str
 }
 
 export function Explore() {
-  const { data, me, pairs, open } = useApp()
+  const { data, me, pairs, open, repo, toast } = useApp()
+  const [mode, setMode] = useState<'Browse' | 'Swipe' | 'Saved'>('Browse')
+  const { run, busy, error } = useAction()
+  const saved = new Set(me.saved)
+  function save(id: string, value: boolean, done?: () => void) {
+    void run(async () => {
+      await repo.saveInterest(id, value)
+      toast(value ? 'Saved to your wishlist' : 'Removed from your wishlist')
+      done?.()
+    })
+  }
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
   const [local, setLocal] = useState(false)
   const all = catalog(data)
+  const count = all.filter(({ item }) => saved.has(item.id)).length
   const categories = new Set(all.map(({ item }) => item.category))
   if (category) categories.add(category)
   const results = search(all, query).filter(
     ({ item, owner }) =>
-      (!category || item.category === category) && (!local || sameCity(me.location, owner.location)),
+      (mode !== 'Saved' || saved.has(item.id)) &&
+      (!category || item.category === category) &&
+      (!local || sameCity(me.location, owner.location)),
   )
   const requests = new Set(
     pairs.filter((p) => !p.loop && p.match.requestedBy === me.id).map((p) => p.theirs.id),
@@ -87,6 +106,22 @@ export function Explore() {
           <MapPin size={16} /> Same city
         </button>
       </div>
+      <div className="discovery-tabs" role="group" aria-label="Explore views">
+        {(
+          [
+            ['Browse', LayoutGrid],
+            ['Swipe', GalleryHorizontalEnd],
+            ['Saved', Heart],
+          ] as const
+        ).map(([name, Icon]) => (
+          <button key={name} aria-pressed={mode === name} onClick={() => setMode(name)}>
+            <Icon size={16} />
+            {name}
+            {name === 'Saved' && count > 0 && <small>{count}</small>}
+          </button>
+        ))}
+      </div>
+      <ErrorNotice error={error} />
       <div className="explore-tools">
         <SearchItems query={query} setQuery={setQuery} />
         <div className="field">
@@ -118,6 +153,18 @@ export function Explore() {
         <Empty icon={Compass} title="No other listings yet">
           Items from other people will appear here as soon as they list them.
         </Empty>
+      ) : mode === 'Saved' && !count ? (
+        <Empty
+          icon={Heart}
+          title="Your wishlist is empty"
+          action={
+            <button className="btn" onClick={() => setMode('Browse')}>
+              Browse items
+            </button>
+          }
+        >
+          Save items to revisit them here. Only you can see this list.
+        </Empty>
       ) : !results.length ? (
         <Empty
           icon={Search}
@@ -137,6 +184,8 @@ export function Explore() {
         >
           Try another search or browse all categories.
         </Empty>
+      ) : mode === 'Swipe' ? (
+        <SwipeDeck key={[query, category, local].join('/')} entries={results} save={save} busy={busy} />
       ) : (
         <section className="items-grid" aria-label="Available items">
           {results.map(({ item, owner }) => (
@@ -170,6 +219,15 @@ export function Explore() {
                     </span>
                   </div>
                 </div>
+              </button>
+              <button
+                className="save-chip"
+                disabled={busy}
+                aria-label={(saved.has(item.id) ? 'Unsave ' : 'Save ') + item.name}
+                aria-pressed={saved.has(item.id)}
+                onClick={() => save(item.id, !saved.has(item.id))}
+              >
+                <Heart size={19} fill={saved.has(item.id) ? 'currentColor' : 'none'} />
               </button>
             </article>
           ))}

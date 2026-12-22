@@ -175,7 +175,11 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
       const { wantedItemIds, ...publicItem } = item
       return publicItem
     })
-    for (const listener of listeners) listener.next({ ...state, uid, listings, matches, messages })
+    const profiles = state.profiles.map(({ saved, ...p }) =>
+      p.id === uid && saved ? { ...p, saved } : p,
+    )
+    for (const listener of listeners)
+      listener.next({ ...state, profiles, uid, listings, matches, messages })
   }
 
   return {
@@ -212,6 +216,14 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
           throw new Error('Please check your name and location.')
         }
         Object.assign(profile, next)
+      })
+    },
+    saveInterest(id, saving) {
+      return write((state, uid) => {
+        const me = state.profiles.find((p) => p.id === uid)!
+        if (saving) availableTarget(state, uid, id)
+        me.saved = (me.saved ?? []).filter((key) => key !== id)
+        if (saving) me.saved.unshift(id)
       })
     },
     saveListing(input, id) {
