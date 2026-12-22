@@ -85,7 +85,7 @@ async function openProfile(page: Page, result: 'success' | 'denied' | 'disabled'
       case '/rest/v1/rpc/giftloop_act':
         if (member) expect(request.postDataJSON().args.name).toBe('Alice Chang')
         return route.fulfill({ json: id })
-      case '/rest/v1/rpc/giftloop_snapshot':
+      case '/rest/v1/rpc/giftloop_snapshot_v2':
         return route.fulfill({
           json: {
             uid: id,

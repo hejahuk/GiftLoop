@@ -111,7 +111,7 @@ function configure(): Repository {
               if (!active) return
               const request = ++version
               try {
-                const { data, error } = await client.rpc('giftloop_snapshot')
+                const { data, error } = await client.rpc('giftloop_snapshot_v2')
                 if (error || !data) throw new Error(error?.message ?? 'No Supabase profile found.')
                 if (!active || data.uid !== user.id) return
                 await pictures(data)
@@ -235,6 +235,7 @@ function configure(): Repository {
     saveListing(input, id) {
       return change('save', { ...input, id, photo: raw(input.photo) })
     },
+    proposeLoop: (itemIds) => change('loop', { itemIds }),
     request: (id, targetId) => change('request', { id, targetId }),
     deleteListing: (id) => decide('delete', id),
     accept: (id) => decide('accept', id),

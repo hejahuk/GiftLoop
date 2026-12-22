@@ -80,22 +80,38 @@ function findMatches(state: Snapshot, item: Listing, oldTargets: string[], time:
   }
 }
 
+function resolveItems(state: Snapshot, ids: Match['itemIds']) {
+  return ids.map((id) => {
+    const item = state.listings.find((listing) => listing.id === id)
+    if (!item) throw new Error('One of these items is no longer available.')
+    return item
+  })
+}
+
+function canLoop(items: Listing[]) {
+  return (
+    items.length === 3 &&
+    new Set(items.map((item) => item.ownerId)).size === 3 &&
+    items.every(
+      (item, i) => item.status === 'active' && item.wants.includes(items[(i + 1) % 3].category),
+    )
+  )
+}
+
 function currentSwap(state: Snapshot, uid: string, id: string) {
   const match = state.matches.find((m) => m.id === id && m.userIds.includes(uid))
   if (match?.status !== 'pending' && match?.status !== 'confirmed') {
     throw new Error('This swap is no longer available.')
   }
-  const [a, b] = match.itemIds.map((itemId) => state.listings.find((item) => item.id === itemId))
-  if (
-    !a ||
-    !b ||
-    (match.status === 'pending'
-      ? !canMatch(a, b)
-      : [a, b].some((item) => item.status !== 'reserved' || item.swapId !== id))
-  ) {
-    throw new Error('One of these items is no longer available.')
-  }
-  return { match, items: [a, b] }
+  const items = resolveItems(state, match.itemIds)
+  const valid =
+    match.status === 'confirmed'
+      ? items.every((item) => item.status === 'reserved' && item.swapId === id)
+      : items.length === 3
+        ? canLoop(items)
+        : canMatch(items[0], items[1])
+  if (!valid) throw new Error('One of these items is no longer available.')
+  return { match, items }
 }
 
 function pendingSwap(state: Snapshot, uid: string, id: string) {
@@ -251,6 +267,38 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
         return openPair(state, item, target, uid, time, previous)
       })
     },
+    proposeLoop(itemIds) {
+      return write((state, uid) => {
+        const items = resolveItems(state, itemIds)
+        if (!canLoop(items) || items[0].ownerId !== uid) {
+          throw new Error('Choose three active listings that match in a loop, starting with yours.')
+        }
+        // Rotating the cycle preserves who receives which item. Sorting all
+        // three would collapse two different directions into the same swap.
+        const start = itemIds.indexOf([...itemIds].sort()[0])
+        const [a, b, c] = [...items.slice(start), ...items.slice(0, start)]
+        const id = [a.id, b.id, c.id].join('_')
+        const previous = state.matches.find((match) => match.id === id)
+        if (previous?.status === 'pending') return id
+        if (previous && previous.status !== 'cancelled') {
+          throw new Error('This loop is closed.')
+        }
+        const time = Date.now()
+        const proposal: Match = {
+          id,
+          itemIds: [a.id, b.id, c.id],
+          userIds: [a.ownerId, b.ownerId, c.ownerId],
+          requestedBy: uid,
+          accepted: [uid],
+          status: 'pending',
+          createdAt: time,
+          updatedAt: time,
+        }
+        if (previous) Object.assign(previous, proposal)
+        else state.matches.push(proposal)
+        return id
+      })
+    },
     deleteListing(id) {
       return write((state, uid) => {
         const item = ownListing(state, uid, id)
@@ -286,7 +334,7 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
     complete(id) {
       return write((state, uid) => {
         const { match, items } = currentSwap(state, uid, id)
-        if (match.status !== 'confirmed') throw new Error('Both people must accept first.')
+        if (match.status !== 'confirmed') throw new Error('Everyone must accept first.')
         match.status = 'completed'
         match.updatedAt = Date.now()
         for (const item of items) {
@@ -298,7 +346,7 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
     rate(id, stars) {
       return write((state, uid) => {
         const match = state.matches.find((m) => m.id === id && m.userIds.includes(uid))
-        const partner = match?.userIds.find((user) => user !== uid)
+        const partner = match?.userIds[(match.userIds.indexOf(uid) + 1) % match.userIds.length]
         if (match?.status !== 'completed' || !partner) {
           throw new Error('You can only rate someone after completing a swap with them.')
         }

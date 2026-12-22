@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import type { Loop } from './data/loops'
 import type { Listing, Match, Profile, Repository, Snapshot } from './data/types'
 
 export type Route = 'items' | 'explore' | 'matches' | 'chats' | 'profile'
@@ -8,8 +9,9 @@ export type Panel =
   | { kind: 'delete' | 'item'; item: Listing }
   | { kind: 'swap' | 'decline' | 'complete'; id: string }
   | { kind: 'alerts' | 'user' | 'profile' | 'reset' }
+  | { kind: 'finder'; local: boolean }
   | { kind: 'photo'; url: string }
-export type Pair = { match: Match; mine: Listing; theirs: Listing; partner: Profile }
+export type Pair = { match: Match; mine: Listing; theirs: Listing; partner: Profile; loop?: Loop }
 
 export function pairsFor(data: Snapshot): Pair[] {
   const items = new Map(data.listings.map((i) => [i.id, i]))
@@ -18,12 +20,28 @@ export function pairsFor(data: Snapshot): Pair[] {
   for (const match of data.matches) {
     const index = match.userIds.indexOf(data.uid)
     if (index === -1 || ['declined', 'cancelled'].includes(match.status)) continue
-    const mine = items.get(match.itemIds[index])
-    const theirs = items.get(match.itemIds[1 - index])
-    const partner = people.get(match.userIds[1 - index])
-    if (!mine || !theirs || !partner) continue
-    if (match.status === 'pending' && (mine.status !== 'active' || theirs.status !== 'active')) continue
-    pairs.push({ match, mine, theirs, partner })
+    const count = match.itemIds.length
+    if (count !== match.userIds.length) continue
+    // Each member receives the next person's item, wrapping at the end.
+    function member(offset: number) {
+      const n = (index + offset) % count
+      const item = items.get(match.itemIds[n])
+      const person = people.get(match.userIds[n])
+      if (!item || !person || item.ownerId !== person.id) return
+      if (match.status === 'pending' && item.status !== 'active') return
+      return { item, person }
+    }
+    const self = member(0)
+    const from = member(1)
+    const to = count === 3 ? member(2) : undefined
+    if (!self || !from || (count === 3 && !to)) continue
+    pairs.push({
+      match,
+      mine: self.item,
+      theirs: from.item,
+      partner: from.person,
+      loop: to ? [self, from, to] : undefined,
+    })
   }
   return pairs.sort((a, b) => b.match.updatedAt - a.match.updatedAt)
 }
@@ -36,7 +54,19 @@ export function needsResponse({ match, partner, mine }: Pair) {
   )
 }
 
-export function requestText({ match, partner, mine, theirs }: Pair) {
+export function swapNames({ partner, loop }: Pair) {
+  return loop ? firstName(partner) + ' and ' + firstName(loop[2].person) : partner.name
+}
+
+export function requestText({ match, partner, mine, theirs, loop }: Pair) {
+  if (loop && match.status === 'pending') {
+    const inviter = loop.find(({ person }) => person.id === match.requestedBy)
+    if (match.accepted.length === 2)
+      return 'Two people accepted the three-way swap for ' + mine.name + '.'
+    if (!inviter || inviter.person.id === mine.ownerId)
+      return 'You invited two people to a three-way swap.'
+    return firstName(inviter.person) + ' invited you to a three-way swap for ' + mine.name + '.'
+  }
   if (!match.requestedBy || match.status !== 'pending') return ''
   return match.requestedBy === partner.id
     ? firstName(partner) + ' is interested in your ' + mine.name + '.'

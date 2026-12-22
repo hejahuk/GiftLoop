@@ -27,8 +27,8 @@ export type Listing = ListingInput & {
 }
 export type Match = {
   id: string
-  itemIds: [string, string]
-  userIds: [string, string]
+  itemIds: [string, string] | [string, string, string]
+  userIds: [string, string] | [string, string, string]
   status: 'pending' | 'confirmed' | 'completed' | 'declined' | 'cancelled'
   accepted: string[]
   requestedBy?: string | null
@@ -65,6 +65,7 @@ export interface Repository {
   ): () => void
   editProfile(changes: Partial<Omit<Profile, 'id' | 'ratingCount' | 'ratingTotal'>>): Promise<void>
   saveListing(input: ListingInput, id?: string): Promise<string>
+  proposeLoop(itemIds: [string, string, string]): Promise<string>
   request(id: string, targetId: string): Promise<string>
   deleteListing(id: string): Promise<void>
   accept(id: string): Promise<void>

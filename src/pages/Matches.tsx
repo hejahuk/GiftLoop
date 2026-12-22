@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { LoopEntry, LoopRoom } from '../components/LoopFinder'
 import { Score, RatePartner } from '../components/Rating'
 import { sameCity } from '../data/matching'
 import {
@@ -21,7 +22,7 @@ import {
   Spinner,
   useAction,
 } from '../components/Common'
-import { firstName, requestText, type Pair, useApp } from '../state'
+import { firstName, swapNames, requestText, type Pair, useApp } from '../state'
 
 function confirmedLabel(demoUsername?: string | null) {
   return demoUsername ? 'Swap arranged' : 'Swap confirmed'
@@ -30,6 +31,7 @@ function confirmedLabel(demoUsername?: string | null) {
 function statusText({ match, partner, mine }: Pair, demoUsername?: string | null) {
   if (match.status === 'completed') return 'Swap completed'
   if (match.status === 'confirmed') return confirmedLabel(demoUsername)
+  if (match.userIds.length === 3) return match.accepted.length + ' of 3 accepted'
   if (match.accepted.includes(mine.ownerId)) return 'Waiting for ' + firstName(partner)
   if (match.accepted.includes(partner.id)) return firstName(partner) + ' accepted'
   if (match.requestedBy) return match.requestedBy === partner.id ? 'Swap request' : 'Sent request'
@@ -41,7 +43,11 @@ export function Matches() {
   const [local, setLocal] = useState(false)
   const active = detail === 'confirmed' ? 'confirmed' : 'pending'
   const pending = pairs.filter(
-    (p) => p.match.status === 'pending' && (!local || sameCity(me.location, p.partner.location)),
+    (p) =>
+      p.match.status === 'pending' &&
+      (!local ||
+        (sameCity(me.location, p.partner.location) &&
+          (!p.loop || sameCity(me.location, p.loop[2].person.location)))),
   )
   const confirmed = pairs.filter((p) => p.match.status === 'confirmed')
   const visible = active === 'pending' ? pending : confirmed
@@ -70,6 +76,7 @@ export function Matches() {
           onChange={(v) => go('matches', v === 'confirmed' ? v : '')}
         />
       </div>
+      {active === 'pending' && <LoopEntry local={local} />}
       {local && active === 'pending' && !me.location ? (
         <Empty
           title="Add your city"
@@ -120,9 +127,13 @@ export function Matches() {
                   <div className="flex items-center gap-2 min-w-0">
                     <Avatar person={pair.partner} size={36} />
                     <div className="min-w-0">
-                      <strong className="block truncate">{pair.partner.name}</strong>
-                      {pair.partner.location && (
-                        <div className="truncate text-xs muted">{pair.partner.location}</div>
+                      <strong className="block truncate">{swapNames(pair)}</strong>
+                      {pair.loop ? (
+                        <div className="text-xs muted">Three-way swap</div>
+                      ) : (
+                        pair.partner.location && (
+                          <div className="truncate text-xs muted">{pair.partner.location}</div>
+                        )
                       )}
                     </div>
                   </div>
@@ -181,6 +192,7 @@ export function SwapDetails({ pair }: { pair?: Pair }) {
         <p className="modal-body">A listing changed or this swap is no longer available.</p>
       </Modal>
     )
+  if (pair.loop) return <LoopRoom key={pair.match.id} pair={pair} loop={pair.loop} />
   const { partner, match } = pair
   const accepted = match.accepted.includes(me.id)
   const pending = match.status === 'pending'
@@ -271,7 +283,8 @@ export function SwapDetails({ pair }: { pair?: Pair }) {
 }
 
 export function Decision({ id, complete }: { id: string; complete: boolean }) {
-  const { repo, toast, go } = useApp()
+  const { repo, toast, go, pairs } = useApp()
+  const loop = pairs.find((p) => p.match.id === id)?.loop
   return (
     <Confirm
       title={complete ? 'Have you exchanged items?' : 'Decline this match?'}
@@ -285,9 +298,13 @@ export function Decision({ id, complete }: { id: string; complete: boolean }) {
         toast(complete ? 'Swap completed!' : 'Match declined. Your item is still active.')
       }}
     >
-      {complete
-        ? 'Confirm that you’ve both received your items. This will move the swap to your history and close the chat.'
-        : 'Both items will stay active and available for other matches. The chat will close. You can request another swap in Explore.'}
+      {loop
+        ? complete
+          ? 'Confirm that all three people have received their items. This will close the group chat.'
+          : 'All three items will stay active. This invitation and its group chat will close.'
+        : complete
+          ? 'Confirm that you’ve both received your items. This will move the swap to your history and close the chat.'
+          : 'Both items will stay active and available for other matches. The chat will close. You can request another swap in Explore.'}
     </Confirm>
   )
 }

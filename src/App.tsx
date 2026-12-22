@@ -17,6 +17,7 @@ import type { Repository, Snapshot } from './data/types'
 import {
   AppContext,
   pairsFor,
+  swapNames,
   needsResponse,
   requestText,
   type Panel,
@@ -32,6 +33,7 @@ import { Avatar, Empty, Modal, Spinner } from './components/Common'
 import { DeleteItem, ItemDetails, Items, ListingForm } from './pages/Items'
 import { Explore, ExploreDetails } from './pages/Explore'
 import { Decision, Matches, SwapDetails } from './pages/Matches'
+import { LoopFinder } from './components/LoopFinder'
 import { Chats } from './pages/Chats'
 import { ProfileEdit, ProfilePage, ResetDemo, UserSwitch } from './pages/Profile'
 
@@ -165,7 +167,7 @@ function Workspace({ repo, data }: { repo: Repository; data: Snapshot }) {
       !before.messages.some((m) => m.id === last.id) &&
       !(route === 'chats' && detail === last.matchId)
     ) {
-      const from = pairs.find((p) => p.match.id === last.matchId)?.partner
+      const from = data.profiles.find((person) => person.id === last.senderId)
       if (from) toast('New message from ' + firstName(from))
     }
   }, [data, detail, route, me, pairs])
@@ -210,6 +212,7 @@ function notifications({ pairs, me, data }: ReturnType<typeof useApp>) {
       me.notifyMatches &&
       !(
         match.status === 'pending' &&
+        !pair.loop &&
         match.requestedBy === me.id &&
         !match.accepted.includes(partner.id)
       )
@@ -220,13 +223,13 @@ function notifications({ pairs, me, data }: ReturnType<typeof useApp>) {
       if (match.status === 'confirmed')
         text =
           (data.demoUsername ? 'Swap arranged with ' : 'Swap confirmed with ') +
-          partner.name +
+          swapNames(pair) +
           ' for ' +
           theirs.name +
           '.'
       else if (match.status === 'completed')
         text = 'You swapped ' + mine.name + ' for ' + theirs.name + '.'
-      else if (match.accepted.includes(partner.id))
+      else if (!pair.loop && match.accepted.includes(partner.id))
         text = firstName(partner) + ' accepted the swap for ' + mine.name + '.'
       alerts.push({ id: match.id, text, time: match.updatedAt, chat: false })
     }
@@ -234,7 +237,9 @@ function notifications({ pairs, me, data }: ReturnType<typeof useApp>) {
     if (latest && me.notifyMessages)
       alerts.push({
         id: match.id,
-        text: partner.name + (latest.text ? ' sent “' + latest.text + '”' : ' sent a photo.'),
+        text:
+          (data.profiles.find((p) => p.id === latest.senderId)?.name ?? partner.name) +
+          (latest.text ? ' sent “' + latest.text + '”' : ' sent a photo.'),
         time: latest.createdAt,
         chat: true,
       })
@@ -361,6 +366,8 @@ function Overlay({ panel }: { panel: Panel }) {
   const app = useApp()
   const { open, go, pairs } = app
   switch (panel.kind) {
+    case 'finder':
+      return <LoopFinder local={panel.local} />
     case 'listing':
       return <ListingForm item={panel.item} wantedId={panel.wantedId} />
     case 'explore':

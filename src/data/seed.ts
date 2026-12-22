@@ -73,7 +73,7 @@ export function createSeed(): Snapshot {
       'Street Skateboard',
       'Skateboard',
       'Good',
-      ['Helmet', 'Shoes'],
+      ['Helmet', 'Shoes', 'Camera'],
       'A smooth ride with new bearings. Some wear on the deck.',
     ),
     item(

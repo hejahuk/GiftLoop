@@ -44,7 +44,11 @@ function WantedTags({ item, compact = false }: { item: Listing; compact?: boolea
       if (!other || (other.status !== 'active' && item.status === 'active'))
         return <span key={index}>Unavailable item</span>
       const retry = data.matches.some(
-        (m) => m.status === 'declined' && m.itemIds.includes(item.id) && m.itemIds.includes(other.id),
+        (m) =>
+          m.itemIds.length === 2 &&
+          m.status === 'declined' &&
+          m.itemIds.includes(item.id) &&
+          m.itemIds.includes(other.id),
       )
       if (compact || item.status !== 'active')
         return (
@@ -81,7 +85,8 @@ export function Items() {
   const [menu, setMenu] = useState('')
   const awaiting = pairs.filter(needsResponse)
   const pending = awaiting.length
-  const hasRequest = awaiting.some((p) => p.match.requestedBy === p.partner.id)
+  const hasLoop = awaiting.some((p) => !!p.loop)
+  const hasRequest = awaiting.some((p) => !p.loop && p.match.requestedBy === p.partner.id)
   const filtered = items
     .filter((i) => i.status === filter)
     .sort((a, b) =>
@@ -137,14 +142,18 @@ export function Items() {
         <section className="match-banner">
           <div className="banner-text">
             <h2>
-              {hasRequest
-                ? 'Someone wants your item!'
-                : 'You’ve got ' + pending + ' new ' + (pending === 1 ? 'match' : 'matches') + '!'}
+              {hasLoop
+                ? 'You’ve got a loop invite!'
+                : hasRequest
+                  ? 'Someone wants your item!'
+                  : 'You’ve got ' + pending + ' new ' + (pending === 1 ? 'match' : 'matches') + '!'}
             </h2>
             <p>
-              {hasRequest
-                ? 'Review the offer and decide if you’d like to swap.'
-                : (pending === 1 ? 'Someone has' : 'People have') + ' what you’re looking for.'}
+              {hasLoop
+                ? 'See who’s trading and what you’d get.'
+                : hasRequest
+                  ? 'Review the offer and decide if you’d like to swap.'
+                  : (pending === 1 ? 'Someone has' : 'People have') + ' what you’re looking for.'}
             </p>
             <button onClick={() => go('matches')}>
               View matches <ArrowRight size={18} />
@@ -328,14 +337,14 @@ export function ItemDetails({ item }: { item: Listing }) {
           </div>
           <WantedTags item={item} />
         </div>
-        {matches.map(({ match, theirs }) => (
+        {matches.map(({ match, theirs, loop }) => (
           <button
             className="row-link"
             key={match.id}
             onClick={() => open({ kind: 'swap', id: match.id })}
           >
             <Picture src={theirs.photo} className="thumbnail" alt="" />
-            Match with {theirs.name}
+            {loop ? 'Three-way swap for' : 'Match with'} {theirs.name}
             <ArrowRight size={18} />
           </button>
         ))}

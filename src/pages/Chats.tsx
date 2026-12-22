@@ -11,7 +11,7 @@ import {
   useAction,
   usePreview,
 } from '../components/Common'
-import { firstName, type Pair, timeAgo, useApp } from '../state'
+import { firstName, swapNames, type Pair, timeAgo, useApp } from '../state'
 
 export function Chats() {
   const { detail, pairs, data, go, seen, me } = useApp()
@@ -32,7 +32,8 @@ export function Chats() {
       {detail && <p className="notice mb-4">This conversation is no longer available.</p>}
       {threads.length ? (
         <div className="thread-list">
-          {threads.map(({ pair: { match, partner, mine, theirs }, last }) => {
+          {threads.map(({ pair, last }) => {
+            const { match, partner, mine, theirs } = pair
             const unread =
               last &&
               me.notifyMessages &&
@@ -43,11 +44,11 @@ export function Chats() {
                 <Avatar person={partner} size={48} />
                 <span className="grow min-w-0">
                   <strong className="flex items-center gap-2">
-                    <span className="truncate">{partner.name}</span>
+                    <span className="truncate">{swapNames(pair)}</span>
                     {unread && <i className="dot" />}
                   </strong>
                   <span className="block text-sm truncate text-[var(--green)]">
-                    {mine.name} ↔ {theirs.name}
+                    {pair.loop ? 'Three-way swap · ' + theirs.name : mine.name + ' ↔ ' + theirs.name}
                   </span>
                   <span className={'block truncate text-sm ' + (unread ? 'font-bold' : 'muted')}>
                     {last
@@ -118,9 +119,9 @@ function Conversation({ pair }: { pair: Pair }) {
         </button>
         <Avatar person={partner} size={38} />
         <div className="min-w-0 grow">
-          <h3 className="truncate">{partner.name}</h3>
+          <h3 className="truncate">{swapNames(pair)}</h3>
           <p className="text-xs muted truncate">
-            {mine.name} ↔ {theirs.name}
+            {pair.loop ? 'Three-way swap · ' + theirs.name : mine.name + ' ↔ ' + theirs.name}
           </p>
         </div>
         <button className="btn small outline" onClick={() => open({ kind: 'swap', id: match.id })}>
@@ -133,11 +134,16 @@ function Conversation({ pair }: { pair: Pair }) {
         </div>
         {!messages.length && (
           <p className="text-sm muted text-center my-6">
-            Send a message to {firstName(partner)} to start the conversation.
+            Send a message to {pair.loop ? 'the group' : firstName(partner)} to start the conversation.
           </p>
         )}
         {messages.map((m) => (
           <div key={m.id} className={'bubble ' + (m.senderId === me.id ? 'outgoing' : '')}>
+            {pair.loop && m.senderId !== me.id && (
+              <strong className="block text-xs mb-1 text-[var(--green)]">
+                {data.profiles.find((p) => p.id === m.senderId)?.name}
+              </strong>
+            )}
             {m.photo && (
               <button
                 className="block"

@@ -72,7 +72,9 @@ export function Explore() {
     ({ item, owner }) =>
       (!category || item.category === category) && (!local || sameCity(me.location, owner.location)),
   )
-  const requests = new Set(pairs.filter((p) => p.match.requestedBy === me.id).map((p) => p.theirs.id))
+  const requests = new Set(
+    pairs.filter((p) => !p.loop && p.match.requestedBy === me.id).map((p) => p.theirs.id),
+  )
   return (
     <>
       <div className="heading">
@@ -298,7 +300,9 @@ export function ExploreDetails({ id, offerId }: { id: string; offerId?: string }
   const offers = items.filter((i) => i.status === 'active')
   const selected = offers.find((i) => i.id === choice)
   const pairFor = (item: Listing) =>
-    data.matches.find((m) => m.itemIds.includes(id) && m.itemIds.includes(item.id))
+    data.matches.find(
+      (m) => m.itemIds.length === 2 && m.itemIds.includes(id) && m.itemIds.includes(item.id),
+    )
   const pair = selected && pairFor(selected)
   const pending = pair?.status === 'pending'
   const retry = pair?.status === 'declined'

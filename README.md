@@ -82,6 +82,12 @@ Serve `/oauth-callback.html` as a static file at the app origin. Allow the sign-
 
 Refreshing as a guest creates a new guest identity. Guest listings remain in Supabase but the old guest loses access. Google sign-in switches accounts and does not transfer guest listings. Sign in before posting to retain access. This migration starts with empty live tables. It does not import or erase data left by older browser or Firebase versions.
 
+## Loop Finder
+
+Open **Matches → Loop Finder** to see three-way swaps based on active listings and public wanted categories. Tap a handoff to see the item’s description and owner. **Accept & invite both** records your approval and opens a separate group chat. The other two people each accept or decline. All three items stay available until everyone agrees. Reserving them closes competing offers, and editing an item cancels the pending invitation. Each person can review the person they received their item from.
+
+In Ready to Swap, try Emma → Alex → Daniel → Emma. Emma passes the bottle to Alex, Alex passes the headphones to Daniel, and Daniel passes the power bank to Emma. The invitation is optional, so the existing two-person matches still work. Older clients continue to receive two-person conversations only.
+
 ## Eco Garden
 
 Open **Profile** to see your garden. Completed swaps count once each. The illustration changes from a packet of seeds to a sprout, a leafy plant, flowers and finally a garden at 0, 1, 5, 10 and 50 swaps. Pending and arranged swaps start growing your garden only after completion. The brief growth animation follows the system’s reduced-motion setting.
