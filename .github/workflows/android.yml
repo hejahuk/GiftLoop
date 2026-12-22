@@ -22,7 +22,7 @@ jobs:
       - uses: android-actions/setup-android@v3
       - name: Prepare Android and Rust
         run: |
-          sdkmanager "ndk;27.2.12479018" "platforms;android-37" "build-tools;37.0.0" "build-tools;36.0.0"
+          sdkmanager "ndk;27.2.12479018" "platforms;android-37.0" "build-tools;37.0.0" "build-tools;36.0.0"
           rustup update stable
           rustup target add aarch64-linux-android
           echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
