@@ -1,4 +1,5 @@
 import { ItemSpin } from '../components/ItemSpin'
+import { Unwrap } from '../components/Unwrap'
 import { BundleView } from '../components/Bundle'
 import { useState } from 'react'
 import './swap-room.css'
@@ -301,6 +302,7 @@ export function SwapDetails({ pair }: { pair?: Pair }) {
             {!completed && ' · Contents stay hidden until completion.'}
           </p>
         )}
+        {completed && pair.theirs.sealed && <Unwrap id={match.id} />}
         <Exchange pair={pair} full busy={busy} />
         <div className="notice flex items-center gap-3" role="status">
           {completed ? (
@@ -358,7 +360,8 @@ export function SwapDetails({ pair }: { pair?: Pair }) {
 }
 
 export function Decision({ id, complete }: { id: string; complete: boolean }) {
-  const { repo, toast, go, pairs } = useApp()
+  const { repo, toast, go, pairs, open } = useApp()
+  const mystery = pairs.find((p) => p.match.id === id)?.mine.mystery
   const loop = pairs.find((p) => p.match.id === id)?.loop
   return (
     <Confirm
@@ -368,8 +371,10 @@ export function Decision({ id, complete }: { id: string; complete: boolean }) {
       onConfirm={async () => {
         if (complete) await repo.complete(id)
         else await repo.decline(id)
-        if (complete) go('items', 'swapped')
-        else go('matches')
+        if (complete) {
+          go('items', 'swapped')
+          if (mystery) open({ kind: 'swap', id })
+        } else go('matches')
         toast(complete ? 'Swap completed!' : 'Match declined. Your item is still active.')
       }}
     >

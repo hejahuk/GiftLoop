@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { swapDatabase } from './shared-db'
 test('only compatible boxes match and only their recipients can see their contents after completion', async (t) => {
-  const { db, as, person, act, view, save } = await swapDatabase(t, 12)
+  const { db, as, person, act, view, save } = await swapDatabase(t, 13)
   const a = await person('A'),
     b = await person('B'),
     c = await person('C'),
@@ -72,7 +72,17 @@ test('only compatible boxes match and only their recipients can see their conten
   await act(a, 'accept', { id })
   await act(b, 'accept', { id })
   await sealed()
+  const unwrap = async (user: string) => {
+    await as(user)
+    await db.query('select public.giftloop_unwrap($1)', [id])
+  }
+  await assert.rejects(unwrap(b))
   await act(a, 'complete', { id })
+  await assert.rejects(unwrap(c))
+  await unwrap(a)
+  await sealed()
+  await unwrap(b)
+  await unwrap(b)
   assert.equal(await canRead(b), true)
   assert.equal(await canRead(c), false)
   assert.equal((await view(b)).listings.find((i) => i.id === x)?.name, 'Confidential')

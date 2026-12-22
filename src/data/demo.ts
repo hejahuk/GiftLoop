@@ -177,7 +177,12 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
     const listings = state.listings.map((item) => {
       if (item.ownerId === uid) return item
       const { wantedItemIds, ...publicItem } = item
-      if (item.mystery && !matches.some((m) => m.id === item.swapId && m.status === 'completed')) {
+      if (
+        item.mystery &&
+        !matches.some(
+          (m) => m.id === item.swapId && m.status === 'completed' && m.openedBy?.includes(uid),
+        )
+      ) {
         return {
           ...publicItem,
           photo: '/gift-mascot.webp',
@@ -461,6 +466,18 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
         const { match } = pendingSwap(state, uid, id)
         match.status = 'declined'
         match.updatedAt = Date.now()
+      })
+    },
+    unwrap(id) {
+      return write((state, uid) => {
+        const match = state.matches.find((m) => m.id === id && m.userIds.includes(uid))
+        if (
+          !match ||
+          match.status !== 'completed' ||
+          !state.listings.some((i) => i.swapId === id && i.mystery && i.ownerId !== uid)
+        )
+          throw Error('Complete a mystery swap before opening your gift.')
+        match.openedBy = [...new Set([...(match.openedBy ?? []), uid])]
       })
     },
     complete(id) {

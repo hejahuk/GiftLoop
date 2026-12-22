@@ -36,6 +36,7 @@ export type Match = {
   userIds: [string, string] | [string, string, string]
   status: 'pending' | 'confirmed' | 'completed' | 'declined' | 'cancelled'
   accepted: string[]
+  openedBy?: string[]
   revision?: number
   requestedBy?: string | null
   createdAt: number
@@ -79,6 +80,7 @@ export interface Repository {
   deleteListing(id: string): Promise<void>
   accept(id: string, revision?: number): Promise<void>
   decline(id: string): Promise<void>
+  unwrap(id: string): Promise<void>
   complete(id: string): Promise<void>
   rate(id: string, stars: number): Promise<void>
   sendMessage(matchId: string, text: string, photo?: string): Promise<void>

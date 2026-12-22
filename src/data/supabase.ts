@@ -274,6 +274,11 @@ function configure(): Repository {
       await change('accept', { id, revision })
     },
     decline: (id) => decide('decline', id),
+    async unwrap(id) {
+      const { error } = await client.rpc('giftloop_unwrap', { match_id: id })
+      if (error) throw Error(error.message)
+      await reload()
+    },
     complete: (id) => decide('complete', id),
     async rate(id, stars) {
       await change('rate', { id, stars })

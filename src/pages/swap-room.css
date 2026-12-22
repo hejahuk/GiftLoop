@@ -101,3 +101,48 @@
     }
   }
 }
+.gift-reveal {
+  background: #fff5df;
+  border: 1px solid #f3e4bf;
+  border-radius: 18px;
+  text-align: center;
+  padding: 18px;
+}
+.tear-strip {
+  max-width: 340px;
+  margin: 14px auto;
+  cursor: grab;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  background: #f9d889;
+  border-radius: 14px;
+  color: #90360d;
+  touch-action: pan-y;
+  user-select: none;
+  height: 54px;
+  padding: 0 14px;
+}
+.tear-strip span {
+  position: absolute;
+  inset: 0;
+  background: #c13732;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-weight: 700;
+  font-size: 0.88rem;
+  gap: 9px;
+  pointer-events: none;
+  border-block: 3px dashed #e98776;
+}
+.tear-strip:not(:active) span {
+  transition: transform 0.22s ease-out;
+}
+.swap-photo[src='/gift-mascot.webp'] {
+  object-fit: contain;
+  background: #fff5df;
+}
