@@ -1,6 +1,6 @@
 # GiftLoop
 
-GiftLoop finds people who want each other’s items. The app opens on **My Items**. React, Vite and Tailwind power the UI. Supabase handles authentication, persistent data, private photo storage and live updates.
+GiftLoop matches people who want each other’s items. You can also browse **Explore** and offer a swap for a specific listing. The app opens on **My Items**. React, Vite and Tailwind power the UI. Supabase handles authentication, persistent data, private photo storage and live updates.
 
 ## Quick start
 
@@ -36,7 +36,7 @@ For a cloud build, open **Actions → Android APK → Run workflow** on GitHub a
 
 ## Connect Supabase
 
-1. Use the automatic migration workflow below or run [001_giftloop.sql](supabase/migrations/001_giftloop.sql) **once** in SQL Editor as a database administrator. The migration expects Auth, Storage and the default `supabase_realtime` publication. It creates a private schema, authenticated RPCs, a row-protected change feed, and a private bucket named `giftloop`. Leave the `giftloop` schema out of the Data API’s exposed schemas.
+1. Use the automatic migration workflow below. For a manual installation, run [001_giftloop.sql](supabase/migrations/001_giftloop.sql) followed by [002_explore.sql](supabase/migrations/002_explore.sql) once in SQL Editor as a database administrator. If you already applied 001, run only 002. It preserves current listings, matches and chats. The migrations expect Auth, Storage and the default `supabase_realtime` publication. They create a private schema, authenticated RPCs, row-protected change feeds and a private bucket named `giftloop`. Leave the `giftloop` schema out of the Data API’s exposed schemas.
 2. Enable **Authentication → Providers → Anonymous sign-ins** for automatic guest access. For returning users, follow [Google sign-in](#google-sign-in) below.
 3. In the project’s Connect dialog, copy the API URL and **publishable** key into the local `.env`. The legacy anon key also works in the second variable.
 
@@ -82,17 +82,27 @@ Serve `/oauth-callback.html` as a static file at the app origin. Allow the sign-
 
 Refreshing as a guest creates a new guest identity. Guest listings remain in Supabase but the old guest loses access. Google sign-in switches accounts and does not transfer guest listings. Sign in before posting to retain access. This migration starts with empty live tables. It does not import or erase data left by older browser or Firebase versions.
 
+## Explore and exact requests
+
+1. Open **Explore** to browse other people’s active listings. Search by item, category, name or location, or use **Same city**. Choose a listing, select one of your active items and tap **Send request**. **List a new item to offer** opens the editor with that listing already selected.
+2. You can also add or edit your listing and use **Wanted items → Choose exact items**. Pick multiple listings, categories or both. Matching by category requires reciprocal interest. Each newly selected listing gets its own request even when the owner wants something else.
+3. The recipient sees the offer in **Matches** and, when match notifications are enabled, in the in-app notification bell. Either person can message, accept or decline. Both must accept before either item is reserved.
+4. A decline leaves both items active. To try again, either person can find the listing in **Explore**, choose the same offer and tap **Request again**. The pair keeps its chat and starts with no approvals. Editing a description alone won’t resend a declined exact request.
+
 ## Demo walkthrough
 
 With both environment values blank, open **Matches → Same city** as Min. Alice offers headphones for Min’s water bottle. Try **Message** and the calendar button to suggest a public meetup. Alice already accepted this example. Choose **View swap → Accept swap** to reserve the items, then **Mark as completed**. Open the item under **Swapped** to rate your partner.
 
 For a fresh match, list a Toy as Min and select Mug, Backpack and Phone as wanted items. In the same tab, use **Profile → Switch demo user → Alice Chen**. Offer a Phone and request a Toy. Switch users to chat and approve from each side. **Profile → Reset demo** restores the sample data.
 
+To test a one-sided request, reset the demo and offer Min’s **Monstera Plant** for Alice’s **Wireless Headphones** in **Explore**. Switch to Alice and open the bell. Decline the plant offer, switch back to Min and use **Request again** to try a second time.
+
 ## Persistence and privacy
 
 - The private Postgres tables hold profiles, preferences, read markers, listings, matches, chat and ratings. The RPCs derive identity from `auth.uid()`. Clients cannot directly modify the private tables. Each participant sees their own messages and rating submissions, plus profile score averages and counts.
-- A save checks reciprocal categories, prevents self-matches and deduplicates sorted item pairs. Editing starts fresh approvals. Declining leaves listings active. The second approval reserves both items in a transaction and cancels competing matches. Either person can complete a swap. Each can rate the other once.
-- The database serializes catalog changes with an advisory lock. Realtime delivers per-user invalidation signals and clients refresh their filtered snapshot. A 30-second refresh covers missed events. This design targets small hackathon groups.
+- App users, including guests, can see active listings, wanted categories and the owner’s name, photo, general location and aggregate rating. The snapshot returns the full list of exact selections only to the listing owner. Requests and chats are visible to the participants.
+- A save checks categories and exact selections, prevents self-matches and deduplicates sorted item pairs. Editing starts fresh approvals. Sending an offer from Explore leaves approvals on other pairs intact. The second approval reserves both items in a transaction and cancels competing matches. Either person can complete a swap. Each can rate the other once.
+- The database serializes catalog changes with an advisory lock. Realtime sends a shared catalog revision for listing changes and private updates for requests and chats. Clients refresh their filtered snapshot, with a 30-second refresh to cover missed events. Each snapshot includes the active catalog, so this design targets small hackathon groups.
 - Images are resized to JPEG and uploaded to a private Supabase Storage bucket. Signed-in users can access listing and profile photos. Chat photos require match membership. Signed URLs grant anyone with the URL access for up to an hour. Deleting a listing does not erase uploaded files. Review existing Storage policies, guest cleanup, quotas and abuse protections before opening a public service.
 - Same city compares the final comma-separated part of the general location. Enter a city or “Neighborhood, City”. No GPS is needed.
 

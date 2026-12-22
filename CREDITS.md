@@ -14,3 +14,7 @@ The six main listings and the gift exchange illustration were generated for this
 - [keyboard](https://images.unsplash.com/photo-1587829741301-dc798b83add3)
 - [mug](https://images.unsplash.com/photo-1514228742587-6b1558fcca3d)
 - [lamp](https://images.unsplash.com/photo-1507473885765-e6ed057f782c)
+- [guitar](https://images.unsplash.com/photo-1510915361894-db8b60106cb1)
+- [shoes](https://images.unsplash.com/photo-1542291026-7eec264c27ff)
+- [skateboard](https://images.unsplash.com/photo-1520045892732-304bc3ac5d8e)
+- [laptop](https://images.unsplash.com/photo-1496181133206-80ce9b88a853)

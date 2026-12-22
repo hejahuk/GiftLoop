@@ -6,7 +6,7 @@ export function matchId(a: string, b: string) {
   return a < b ? `${a}_${b}` : `${b}_${a}`
 }
 
-type Offer = Pick<Listing, 'status' | 'ownerId' | 'id' | 'category' | 'wants'>
+type Offer = Pick<Listing, 'status' | 'ownerId' | 'id' | 'category' | 'wants' | 'wantedItemIds'>
 
 export function canMatch(a: Offer, b: Offer) {
   return (
@@ -14,8 +14,9 @@ export function canMatch(a: Offer, b: Offer) {
     b.status === 'active' &&
     a.ownerId !== b.ownerId &&
     a.id !== b.id &&
-    a.wants.includes(b.category) &&
-    b.wants.includes(a.category)
+    (a.wantedItemIds?.includes(b.id) === true ||
+      b.wantedItemIds?.includes(a.id) === true ||
+      (a.wants.includes(b.category) && b.wants.includes(a.category)))
   )
 }
 

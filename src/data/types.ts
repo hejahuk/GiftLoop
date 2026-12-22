@@ -15,6 +15,7 @@ export type ListingInput = {
   condition: string
   description: string
   wants: string[]
+  wantedItemIds?: string[]
 }
 export type Listing = ListingInput & {
   id: string
@@ -30,6 +31,7 @@ export type Match = {
   userIds: [string, string]
   status: 'pending' | 'confirmed' | 'completed' | 'declined' | 'cancelled'
   accepted: string[]
+  requestedBy?: string | null
   createdAt: number
   updatedAt: number
 }
@@ -57,6 +59,7 @@ export interface Repository {
   subscribe(next: (data: Snapshot) => void, error: (e: Error) => void): () => void
   editProfile(changes: Partial<Omit<Profile, 'id' | 'ratingCount' | 'ratingTotal'>>): Promise<void>
   saveListing(input: ListingInput, id?: string): Promise<string>
+  request(id: string, targetId: string): Promise<string>
   deleteListing(id: string): Promise<void>
   accept(id: string): Promise<void>
   decline(id: string): Promise<void>

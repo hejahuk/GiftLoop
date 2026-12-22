@@ -47,6 +47,47 @@ export function createSeed(): Snapshot {
   })
   const listings = [
     item(
+      'guitar',
+      'mia',
+      2,
+      'Acoustic Guitar',
+      'Guitar',
+      'Good',
+      ['Record player', 'Musical instrument'],
+      'Full-size acoustic guitar with a warm tone. A few small marks near the bridge. Comes with a soft case.',
+    ),
+    item(
+      'shoes',
+      'sam',
+      6,
+      'Red Running Shoes',
+      'Shoes',
+      'Like new',
+      ['Sports gear', 'Bag'],
+      'US size 9. Tried indoors and a little too small for me.',
+    ),
+    item(
+      'skateboard',
+      'alice',
+      9,
+      'Street Skateboard',
+      'Skateboard',
+      'Good',
+      ['Helmet', 'Shoes'],
+      'A smooth ride with new bearings. Some wear on the deck.',
+    ),
+    item(
+      'laptop',
+      'mia',
+      15,
+      'Silver Laptop',
+      'Laptop',
+      'Good',
+      ['Monitor', 'Tablet'],
+      'A lightweight laptop for everyday browsing. Includes the charger.',
+    ),
+
+    item(
       'bottle',
       'min',
       5,

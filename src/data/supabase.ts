@@ -116,6 +116,7 @@ function configure(): Repository {
                 { event: '*', schema: 'public', table: 'giftloop_updates', filter: 'id=eq.' + user.id },
                 load,
               )
+              .on('postgres_changes', { event: '*', schema: 'public', table: 'giftloop_catalog' }, load)
               .subscribe((status) => {
                 if (status === 'SUBSCRIBED') void load()
               })
@@ -166,6 +167,7 @@ function configure(): Repository {
     saveListing(input, id) {
       return change('save', { ...input, id, photo: raw(input.photo) })
     },
+    request: (id, targetId) => change('request', { id, targetId }),
     deleteListing: (id) => decide('delete', id),
     accept: (id) => decide('accept', id),
     decline: (id) => decide('decline', id),

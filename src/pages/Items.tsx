@@ -27,20 +27,59 @@ import {
 } from '../components/Common'
 import { categories, conditions } from '../data/categories'
 import type { Listing } from '../data/types'
-import { stateLabel, timeAgo, useApp } from '../state'
+import { ExactPicker } from './Explore'
+import { needsResponse, stateLabel, timeAgo, useApp } from '../state'
 
 type Filter = 'active' | 'reserved' | 'swapped'
 const filters: Filter[] = ['active', 'reserved', 'swapped']
 const sorts = ['Newest first', 'Oldest first', 'Name A–Z']
+
+function WantedTags({ item, compact = false }: { item: Listing; compact?: boolean }) {
+  const { data, open } = useApp()
+  const exact = (item.wantedItemIds ?? []).map((id) => data.listings.find((i) => i.id === id))
+  const tags = [
+    ...exact.map((other, index) => {
+      if (!other || (other.status !== 'active' && item.status === 'active'))
+        return <span key={index}>Unavailable item</span>
+      const retry = data.matches.some(
+        (m) => m.status === 'declined' && m.itemIds.includes(item.id) && m.itemIds.includes(other.id),
+      )
+      if (compact || item.status !== 'active')
+        return (
+          <span className="exact-tag" key={other.id}>
+            {other.name}
+          </span>
+        )
+      return (
+        <button
+          key={other.id}
+          onClick={() => open({ kind: 'explore', id: other.id, offerId: item.id })}
+        >
+          <Picture src={other.photo} alt="" className="size-6 rounded-full object-cover" />
+          {other.name}
+          {retry ? ' · Request again' : ''}
+          <ArrowRight size={14} />
+        </button>
+      )
+    }),
+    ...item.wants.map((w) => <span key={w}>{w}</span>),
+  ]
+  return (
+    <div className="tags">
+      {compact ? tags.slice(0, 3) : tags}
+      {compact && tags.length > 3 && <span>+{tags.length - 3}</span>}
+    </div>
+  )
+}
 
 export function Items() {
   const { go, open, items, detail, pairs, me } = useApp()
   const filter: Filter = filters.find((k) => k === detail) ?? 'active'
   const [sort, setSort] = useState(sorts[0])
   const [menu, setMenu] = useState('')
-  const pending = pairs.filter(
-    (p) => p.match.status === 'pending' && !p.match.accepted.includes(me.id),
-  ).length
+  const awaiting = pairs.filter(needsResponse)
+  const pending = awaiting.length
+  const hasRequest = awaiting.some((p) => p.match.requestedBy === p.partner.id)
   const filtered = items
     .filter((i) => i.status === filter)
     .sort((a, b) =>
@@ -85,9 +124,15 @@ export function Items() {
         <section className="match-banner">
           <div className="banner-text">
             <h2>
-              You’ve got {pending} new {pending === 1 ? 'match' : 'matches'}!
+              {hasRequest
+                ? 'Someone wants your item!'
+                : 'You’ve got ' + pending + ' new ' + (pending === 1 ? 'match' : 'matches') + '!'}
             </h2>
-            <p>{pending === 1 ? 'Someone has' : 'People have'} what you’re looking for.</p>
+            <p>
+              {hasRequest
+                ? 'Review the offer and decide if you’d like to swap.'
+                : (pending === 1 ? 'Someone has' : 'People have') + ' what you’re looking for.'}
+            </p>
             <button onClick={() => go('matches')}>
               View matches <ArrowRight size={18} />
             </button>
@@ -163,12 +208,7 @@ export function Items() {
                     <div className="wants-label">
                       <ArrowRightLeft size={16} /> Wants
                     </div>
-                    <div className="tags">
-                      {item.wants.slice(0, 3).map((w) => (
-                        <span key={w}>{w}</span>
-                      ))}
-                      {item.wants.length > 3 && <span>+{item.wants.length - 3}</span>}
-                    </div>
+                    <WantedTags item={item} compact />
                   </div>
                 </button>
                 {item.status === 'active' && (
@@ -265,11 +305,7 @@ export function ItemDetails({ item }: { item: Listing }) {
             <ArrowRightLeft size={16} />
             Wants
           </div>
-          <div className="tags">
-            {item.wants.map((w) => (
-              <span key={w}>{w}</span>
-            ))}
-          </div>
+          <WantedTags item={item} />
         </div>
         {matches.map(({ match, theirs }) => (
           <button
@@ -314,16 +350,25 @@ export function DeleteItem({ item }: { item: Listing }) {
   )
 }
 
-export function ListingForm({ item }: { item?: Listing }) {
+export function ListingForm({ item, wantedId }: { item?: Listing; wantedId?: string }) {
   const { repo, go, toast, pairs, data } = useApp()
   const { busy, run, error, setError } = useAction()
   const [file, setFile] = useState<Blob | null>(null)
   const [wants, setWants] = useState(item?.wants ?? [])
+  const [wantedItemIds, setWantedItemIds] = useState(
+    item?.wantedItemIds ?? (wantedId ? [wantedId] : []),
+  )
   const submitLock = useRef(false)
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (!file && !item?.photo) return setError('Please add a photo of your item.')
-    if (!wants.length) return setError('Choose at least one wanted item.')
+    if (!wants.length && !wantedItemIds.length) return setError('Choose at least one wanted item.')
+    if (
+      wantedItemIds.some(
+        (id) => !data.listings.some((other) => other.id === id && other.status === 'active'),
+      )
+    )
+      return setError('Remove unavailable items or choose another listing.')
     if (submitLock.current) return
     const values = new FormData(e.currentTarget)
     const field = (key: string) => String(values.get(key) ?? '').trim()
@@ -339,12 +384,21 @@ export function ListingForm({ item }: { item?: Listing }) {
             category: field('category'),
             condition: field('condition'),
             wants,
+            wantedItemIds,
             photo,
           },
           item?.id,
         )
         go('items')
-        toast(item ? 'Changes saved' : 'Item listed')
+        const added = wantedItemIds.filter((id) => !item?.wantedItemIds?.includes(id)).length
+        toast(
+          added
+            ? (added === 1 ? 'Request sent.' : added + ' requests sent.') +
+                ' Check Matches for updates.'
+            : item
+              ? 'Changes saved'
+              : 'Item listed',
+        )
       } finally {
         submitLock.current = false
       }
@@ -422,7 +476,7 @@ export function ListingForm({ item }: { item?: Listing }) {
                 ))}
             </Select>
           </label>
-          <p className="text-sm muted mt-2">Pick as many as you like. Any one can make a match.</p>
+          <p className="text-sm muted mt-2">Choose categories, exact items below, or both.</p>
           {wants.length > 0 && (
             <div className="tags mt-3">
               {wants.map((w) => (
@@ -438,6 +492,7 @@ export function ListingForm({ item }: { item?: Listing }) {
             </div>
           )}
         </div>
+        <ExactPicker ids={wantedItemIds} setIds={setWantedItemIds} />
         {item && pairs.some((pair) => pair.mine.id === item.id) && (
           <p className="notice">
             Saving changes checks for matches again and resets previous approvals.

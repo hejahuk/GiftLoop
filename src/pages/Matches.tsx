@@ -21,13 +21,14 @@ import {
   Spinner,
   useAction,
 } from '../components/Common'
-import { firstName, type Pair, useApp } from '../state'
+import { firstName, requestText, type Pair, useApp } from '../state'
 
 function statusText({ match, partner, mine }: Pair) {
   if (match.status === 'completed') return 'Swap completed'
   if (match.status === 'confirmed') return 'Swap confirmed'
   if (match.accepted.includes(mine.ownerId)) return 'Waiting for ' + firstName(partner)
   if (match.accepted.includes(partner.id)) return firstName(partner) + ' accepted'
+  if (match.requestedBy) return match.requestedBy === partner.id ? 'Swap request' : 'Sent request'
   return 'New match'
 }
 
@@ -100,7 +101,7 @@ export function Matches() {
           }
         >
           {active === 'pending'
-            ? 'We’ll show a match here when someone wants your item and offers one on your list.'
+            ? 'Automatic matches and requests from Explore will appear here.'
             : 'Once you both accept, your confirmed swaps will appear here.'}
         </Empty>
       ) : (
@@ -123,6 +124,9 @@ export function Matches() {
                   </div>
                   <span className="tag">{statusText(pair)}</span>
                 </div>
+                {requestText(pair) && (
+                  <p className="text-sm mb-4 font-medium text-[var(--green)]">{requestText(pair)}</p>
+                )}
                 <Exchange pair={pair} />
                 <div className="row-link justify-center mt-3 text-[var(--green)]">
                   View details <ChevronRight size={17} />
@@ -201,6 +205,9 @@ export function SwapDetails({ pair }: { pair?: Pair }) {
             {completed ? 'Chat history' : 'Message'}
           </button>
         </div>
+        {requestText(pair) && (
+          <p className="text-sm font-medium text-[var(--green)]">{requestText(pair)}</p>
+        )}
         <Exchange pair={pair} full />
         <div className="notice flex items-center gap-3">
           {completed ? (
@@ -274,7 +281,7 @@ export function Decision({ id, complete }: { id: string; complete: boolean }) {
     >
       {complete
         ? 'Confirm that you’ve both received your items. This will move the swap to your history and close the chat.'
-        : 'Both items will stay active and available for other matches. This conversation will close.'}
+        : 'Both items will stay active and available for other matches. The chat will close. You can request another swap in Explore.'}
     </Confirm>
   )
 }

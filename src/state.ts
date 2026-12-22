@@ -1,9 +1,11 @@
 import { createContext, useContext } from 'react'
 import type { Listing, Match, Profile, Repository, Snapshot } from './data/types'
 
-export type Route = 'items' | 'matches' | 'chats' | 'profile'
+export type Route = 'items' | 'explore' | 'matches' | 'chats' | 'profile'
 export type Panel =
-  | { kind: 'listing' | 'delete' | 'item'; item?: Listing }
+  | { kind: 'listing'; item?: Listing; wantedId?: string }
+  | { kind: 'explore'; id: string; offerId?: string }
+  | { kind: 'delete' | 'item'; item: Listing }
   | { kind: 'swap' | 'decline' | 'complete'; id: string }
   | { kind: 'alerts' | 'user' | 'profile' | 'reset' }
   | { kind: 'photo'; url: string }
@@ -24,6 +26,21 @@ export function pairsFor(data: Snapshot): Pair[] {
     pairs.push({ match, mine, theirs, partner })
   }
   return pairs.sort((a, b) => b.match.updatedAt - a.match.updatedAt)
+}
+
+export function needsResponse({ match, partner, mine }: Pair) {
+  return (
+    match.status === 'pending' &&
+    !match.accepted.includes(mine.ownerId) &&
+    (match.requestedBy !== mine.ownerId || match.accepted.includes(partner.id))
+  )
+}
+
+export function requestText({ match, partner, mine, theirs }: Pair) {
+  if (!match.requestedBy || match.status !== 'pending') return ''
+  return match.requestedBy === partner.id
+    ? firstName(partner) + ' is interested in your ' + mine.name + '.'
+    : 'You requested ' + firstName(partner) + '’s ' + theirs.name + '.'
 }
 
 export type AppState = {

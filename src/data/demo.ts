@@ -14,6 +14,14 @@ function ownListing(state: Snapshot, uid: string, id: string) {
   return item
 }
 
+function availableTarget(state: Snapshot, uid: string, id: string) {
+  const target = state.listings.find((item) => item.id === id)
+  if (target?.status !== 'active' || target.ownerId === uid) {
+    throw new Error('Choose an active listing from another person.')
+  }
+  return target
+}
+
 function cancelPending(state: Snapshot, itemIds: string[], time: number) {
   for (const match of state.matches) {
     if (match.status === 'pending' && match.itemIds.some((id) => itemIds.includes(id))) {
@@ -24,25 +32,51 @@ function cancelPending(state: Snapshot, itemIds: string[], time: number) {
   }
 }
 
-function findMatches(state: Snapshot, item: Listing, time: number) {
+function existingPair(state: Snapshot, id: string, targetId: string) {
+  const key = matchId(id, targetId)
+  return state.matches.find((m) => m.id === key)
+}
+
+function openPair(
+  state: Snapshot,
+  item: Listing,
+  other: Listing,
+  requestedBy: string | null,
+  time: number,
+  previous?: Match,
+) {
+  const [a, b] = item.id < other.id ? [item, other] : [other, item]
+  const match: Match = {
+    id: matchId(a.id, b.id),
+    itemIds: [a.id, b.id],
+    userIds: [a.ownerId, b.ownerId],
+    requestedBy,
+    accepted: [],
+    status: 'pending',
+    createdAt: time,
+    updatedAt: time,
+  }
+  if (previous) Object.assign(previous, match)
+  else state.matches.push(match)
+  return match.id
+}
+
+function findMatches(state: Snapshot, item: Listing, oldTargets: string[], time: number) {
   // Re-evaluate only pairs affected by this listing. Editing the offer
   // requires fresh consent, even if it still fits the same categories.
   cancelPending(state, [item.id], time)
   for (const other of state.listings) {
     if (!canMatch(item, other)) continue
-    const [a, b] = item.id < other.id ? [item, other] : [other, item]
-    const match: Match = {
-      id: matchId(a.id, b.id),
-      itemIds: [a.id, b.id],
-      userIds: [a.ownerId, b.ownerId],
-      accepted: [],
-      status: 'pending',
-      createdAt: time,
-      updatedAt: time,
-    }
-    const previous = state.matches.find((m) => m.id === match.id)
-    if (previous) Object.assign(previous, match)
-    else state.matches.push(match)
+    const previous = existingPair(state, item.id, other.id)
+    const outgoing = item.wantedItemIds?.includes(other.id)
+    const incoming = other.wantedItemIds?.includes(item.id)
+    const newInterest = outgoing && !oldTargets.includes(other.id)
+    // Changing a description must not re-send a declined request.
+    if (previous?.status === 'declined' && previous.requestedBy && !newInterest) continue
+    let requestedBy = outgoing ? item.ownerId : incoming ? other.ownerId : null
+    if (incoming && outgoing && !newInterest && previous?.requestedBy)
+      requestedBy = previous.requestedBy
+    openPair(state, item, other, requestedBy, time, previous)
   }
 }
 
@@ -98,7 +132,12 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
     const matches = state.matches.filter((match) => match.userIds.includes(uid))
     const visible = new Set(matches.map((match) => match.id))
     const messages = state.messages.filter((message) => visible.has(message.matchId))
-    for (const listener of listeners) listener.next({ ...state, uid, matches, messages })
+    const listings = state.listings.map((item) => {
+      if (item.ownerId === uid) return item
+      const { wantedItemIds, ...publicItem } = item
+      return publicItem
+    })
+    for (const listener of listeners) listener.next({ ...state, uid, listings, matches, messages })
   }
 
   return {
@@ -142,7 +181,19 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
         const time = Date.now()
         const { name, category, condition, description, photo } = input
         const wants = Array.from(new Set(input.wants.filter(Boolean)))
-        if (!name.trim() || !photo || !category || !condition || !wants.length) {
+        const existing = id ? ownListing(state, uid, id) : undefined
+        const oldTargets = existing?.wantedItemIds ?? []
+        const wantedItemIds = [...new Set(input.wantedItemIds ?? oldTargets)]
+        if (input.wantedItemIds) {
+          for (const target of wantedItemIds) availableTarget(state, uid, target)
+        }
+        if (
+          !name.trim() ||
+          !photo ||
+          !category ||
+          !condition ||
+          !(wants.length || wantedItemIds.length)
+        ) {
           throw new Error('Add a name, photo, category, condition and at least one wanted item.')
         }
         if (
@@ -151,16 +202,53 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
         ) {
           throw new Error('Choose a condition and categories from the available options.')
         }
-        if (name.length > 100 || description.length > 3000 || wants.length > 64) {
+        if (
+          name.length > 100 ||
+          description.length > 3000 ||
+          wants.length > 64 ||
+          wantedItemIds.length > 64
+        ) {
           throw new Error('Please shorten the listing or choose fewer wanted items.')
         }
-        const fields = { name, category, condition, description, photo, wants, updatedAt: time }
-        const item: Listing = id
-          ? Object.assign(ownListing(state, uid, id), fields)
+        const fields = {
+          name,
+          category,
+          condition,
+          description,
+          photo,
+          wants,
+          wantedItemIds,
+          updatedAt: time,
+        }
+        const item: Listing = existing
+          ? Object.assign(existing, fields)
           : { ...fields, id: newId(), ownerId: uid, status: 'active', createdAt: time }
-        if (!id) state.listings.push(item)
-        findMatches(state, item, time)
+        if (!existing) state.listings.push(item)
+        findMatches(state, item, oldTargets, time)
         return item.id
+      })
+    },
+    request(id, targetId) {
+      return write((state, uid) => {
+        const item = ownListing(state, uid, id)
+        const target = availableTarget(state, uid, targetId)
+        const previous = existingPair(state, id, targetId)
+        const time = Date.now()
+        const targets = (item.wantedItemIds ??= [])
+        if (!targets.includes(targetId)) {
+          if (targets.length >= 64) throw new Error('Choose fewer wanted items.')
+          targets.push(targetId)
+          item.updatedAt = time
+        }
+        // This edits only the exact interest, leaving other approvals intact.
+        if (previous?.status === 'pending') {
+          if (!previous.requestedBy) {
+            previous.requestedBy = uid
+            previous.updatedAt = time
+          }
+          return previous.id
+        }
+        return openPair(state, item, target, uid, time, previous)
       })
     },
     deleteListing(id) {

@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronDown,
   CircleAlert,
+  Compass,
   LayoutGrid,
   MessageCircle,
   UserRound,
@@ -16,6 +17,8 @@ import type { Repository, Snapshot } from './data/types'
 import {
   AppContext,
   pairsFor,
+  needsResponse,
+  requestText,
   type Panel,
   type Route,
   firstName,
@@ -26,12 +29,14 @@ import {
 import { GoogleSignIn } from './components/GoogleSignIn'
 import { Avatar, Empty, Modal, Spinner } from './components/Common'
 import { DeleteItem, ItemDetails, Items, ListingForm } from './pages/Items'
+import { Explore, ExploreDetails } from './pages/Explore'
 import { Decision, Matches, SwapDetails } from './pages/Matches'
 import { Chats } from './pages/Chats'
 import { ProfileEdit, ProfilePage, ResetDemo, UserSwitch } from './pages/Profile'
 
 const pages = {
   items: { label: 'My Items', icon: LayoutGrid, page: Items },
+  explore: { label: 'Explore', icon: Compass, page: Explore },
   matches: { label: 'Matches', icon: ArrowRightLeft, page: Matches },
   chats: { label: 'Chats', icon: MessageCircle, page: Chats },
   profile: { label: 'Profile', icon: UserRound, page: ProfilePage },
@@ -138,12 +143,13 @@ function Workspace({ repo, data }: { repo: Repository; data: Snapshot }) {
     const fresh = pairs.filter(
       ({ match }) =>
         match.status === 'pending' &&
+        match.requestedBy !== me.id &&
         !before.matches.some((old) => old.id === match.id && old.createdAt === match.createdAt),
     )
     if (me.notifyMatches && fresh.length) {
       toast(
         fresh.length === 1
-          ? 'New match with ' + firstName(fresh[0].partner) + '!'
+          ? requestText(fresh[0]) || 'New match with ' + firstName(fresh[0].partner) + '!'
           : 'You have ' + fresh.length + ' new matches!',
       )
       return
@@ -196,15 +202,25 @@ function Workspace({ repo, data }: { repo: Repository; data: Snapshot }) {
 
 function notifications({ pairs, me, data }: ReturnType<typeof useApp>) {
   const alerts: { id: string; text: string; time: number; chat: boolean }[] = []
-  for (const { match, mine, theirs, partner } of pairs) {
-    if (me.notifyMatches) {
-      let text = mine.name + ' matched with ' + firstName(partner) + '’s ' + theirs.name + '.'
+  for (const pair of pairs) {
+    const { match, mine, theirs, partner } = pair
+    if (
+      me.notifyMatches &&
+      !(
+        match.status === 'pending' &&
+        match.requestedBy === me.id &&
+        !match.accepted.includes(partner.id)
+      )
+    ) {
+      let text =
+        requestText(pair) ||
+        mine.name + ' matched with ' + firstName(partner) + '’s ' + theirs.name + '.'
       if (match.status === 'confirmed')
         text = 'Swap confirmed with ' + partner.name + ' for ' + theirs.name + '.'
       else if (match.status === 'completed')
         text = 'You swapped ' + mine.name + ' for ' + theirs.name + '.'
       else if (match.accepted.includes(partner.id))
-        text = firstName(partner) + ' accepted your match for ' + mine.name + '.'
+        text = firstName(partner) + ' accepted the swap for ' + mine.name + '.'
       alerts.push({ id: match.id, text, time: match.updatedAt, chat: false })
     }
     const latest = data.messages.filter((m) => m.matchId === match.id && m.senderId !== me.id).at(-1)
@@ -223,9 +239,7 @@ function Header() {
   const app = useApp()
   const { me, route, open, go, pairs, repo, seen, markRead } = app
   const alerts = notifications(app)
-  const count = pairs.filter(
-    (p) => p.match.status === 'pending' && !p.match.accepted.includes(me.id),
-  ).length
+  const count = pairs.filter(needsResponse).length
   const chats =
     me.notifyMessages &&
     pairs.some(({ match }) => {
@@ -338,11 +352,13 @@ function Overlay({ panel }: { panel: Panel }) {
   const { open, go, pairs } = app
   switch (panel.kind) {
     case 'listing':
-      return <ListingForm item={panel.item} />
+      return <ListingForm item={panel.item} wantedId={panel.wantedId} />
+    case 'explore':
+      return <ExploreDetails id={panel.id} offerId={panel.offerId} />
     case 'delete':
-      return <DeleteItem item={panel.item!} />
+      return <DeleteItem item={panel.item} />
     case 'item':
-      return <ItemDetails item={panel.item!} />
+      return <ItemDetails item={panel.item} />
     case 'swap':
       return <SwapDetails pair={pairs.find((p) => p.match.id === panel.id)} />
     case 'decline':
