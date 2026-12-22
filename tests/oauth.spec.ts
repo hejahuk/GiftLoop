@@ -219,3 +219,41 @@ test('Android opens the system browser and accepts only the GiftLoop OAuth deep 
   expect(calls).toEqual({ signup: 1, settings: 1, authorize: 1, token: 1, logout: 0 })
   await expectStorage(page)
 })
+
+test('a live offer lands in the box once and loading an existing match does not replay it', async ({
+  page,
+}) => {
+  await openProfile(page, 'success')
+  const uid = 'guest'
+  const profiles = [
+    { id: uid, name: 'Guest', notifyMatches: true },
+    { id: 'local', name: 'Jo' },
+  ]
+  const listings = [
+    { id: 'p', name: 'Plant', ownerId: uid },
+    { id: 's', name: 'Skateboard', ownerId: 'local' },
+  ].map((i) => ({ ...i, status: 'active', photo: '', wants: [] }))
+  const matches = [
+    {
+      id: 'trade',
+      userIds: [uid, 'local'],
+      itemIds: ['p', 's'],
+      requestedBy: 'local',
+      status: 'pending',
+      accepted: [],
+      createdAt: 1,
+      updatedAt: 1,
+    },
+  ]
+  await page.route('**/rpc/giftloop_snapshot_v2', (route) =>
+    route.fulfill({ json: { uid, profiles, listings, matches, messages: [] } }),
+  )
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  const box = page.locator('.incoming-box')
+  await expect(box).toBeVisible()
+  await expect(page.locator('.toast')).toContainText('Jo is interested')
+  await expect(box).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Guest' })).toBeVisible()
+  await expect(box).toHaveCount(0)
+})

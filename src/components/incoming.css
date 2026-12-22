@@ -1,0 +1,50 @@
+.incoming-box {
+  position: relative;
+  flex: none;
+  width: 58px;
+  height: 52px;
+}
+.incoming-box svg {
+  position: absolute;
+  width: 100%;
+  bottom: 0;
+  left: 0;
+}
+.incoming-box img,
+.incoming-box .fallback {
+  position: absolute;
+  top: 0;
+  left: 14px;
+  width: 32px;
+  height: 34px;
+  border-radius: 7px;
+  border: 2px solid white;
+  object-fit: cover;
+  transform: translateX(var(--x, 0)) rotate(var(--turn, -5deg));
+}
+.incoming-box :nth-child(2):not(svg) {
+  --x: 9px;
+  --turn: 15deg;
+  --delay: 0.11s;
+}
+.incoming-box :nth-child(3):not(svg) {
+  --x: -8px;
+  --turn: -18deg;
+  --delay: 0.22s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .incoming-box img,
+  .incoming-box .fallback {
+    animation: pack 0.49s var(--delay, 0s) cubic-bezier(0.21, 0.69, 0.39, 1) backwards;
+  }
+  @keyframes pack {
+    from {
+      transform: translate(-7px, -35px) rotate(-13deg);
+      opacity: 0;
+    }
+    75% {
+      transform: translate(var(--x, 0), 4px) rotate(var(--turn, -5deg));
+      opacity: 1;
+    }
+  }
+}

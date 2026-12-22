@@ -1,3 +1,4 @@
+import { IncomingOffer } from './components/IncomingOffer'
 import { MatchCelebration } from './components/MatchCelebration'
 import { useEffect, useState, useRef } from 'react'
 import {
@@ -23,6 +24,7 @@ import {
   needsResponse,
   requestText,
   type Panel,
+  type Pair,
   type Route,
   firstName,
   readableError,
@@ -105,7 +107,7 @@ function Workspace({ repo, data }: { repo: Repository; data: Snapshot }) {
   const [{ route, detail }, setRoute] = useState(getRoute)
   const activeHash = useRef(window.location.hash)
   const [panel, open] = useState<Panel | null>(null)
-  const [note, setNote] = useState<{ text: string; error: boolean }>()
+  const [note, setNote] = useState<{ text: string; error: boolean; offer?: Pair }>()
   const timer = useRef<number>(0)
   const me = data.profiles.find((p) => p.id === data.uid)!
   const items = data.listings.filter((i) => i.ownerId === me.id && i.status !== 'deleted')
@@ -123,9 +125,9 @@ function Workspace({ repo, data }: { repo: Repository; data: Snapshot }) {
     setRoute({ route: to, detail: id })
     window.scrollTo(0, 0)
   }
-  function toast(text: string, error = false) {
+  function toast(text: string, error = false, offer?: Pair) {
     window.clearTimeout(timer.current)
-    setNote({ text, error })
+    setNote({ text, error, offer })
     timer.current = window.setTimeout(() => setNote(undefined), 3400)
   }
   useEffect(() => {
@@ -164,6 +166,8 @@ function Workspace({ repo, data }: { repo: Repository; data: Snapshot }) {
         fresh.length === 1
           ? requestText(fresh[0]) || 'New match with ' + firstName(fresh[0].partner) + '!'
           : 'You have ' + fresh.length + ' new matches!',
+        false,
+        fresh.find((p) => !!p.match.requestedBy && !p.loop),
       )
       return
     }
@@ -209,7 +213,13 @@ function Workspace({ repo, data }: { repo: Repository; data: Snapshot }) {
       {panel && <Overlay panel={panel} key={panel.kind} />}
       {note && (
         <div role="status" className="toast">
-          {note.error ? <CircleAlert size={18} /> : <CheckCircle2 size={18} />}
+          {note.offer ? (
+            <IncomingOffer key={note.offer.match.id} pair={note.offer} />
+          ) : note.error ? (
+            <CircleAlert size={18} />
+          ) : (
+            <CheckCircle2 size={18} />
+          )}
           {note.text}
         </div>
       )}
