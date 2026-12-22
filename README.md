@@ -200,3 +200,7 @@ Once a mystery exchange is marked complete, swipe the red ribbon to the right or
 ### Exchange moments
 
 A live offer appears in a small trading box. On mutual approval, the two photos briefly join into the GiftLoop symbol. These animations respect reduced motion and do not replay when you open history. Open a completed swap in **My Items → Swapped → Before & after** and drag the divider or use arrow keys to compare what you gave and received. For bundles you can choose which items to compare.
+
+## Email accounts
+
+Enable the Email provider and Confirm email. In [Supabase email templates](https://supabase.com/docs/guides/auth/auth-email-templates) include {{ .Token }} in both Confirm signup and Reset password. Use a test inbox on staging. Under Profile, open Continue with email. Confirm new accounts with the emailed code. Recovery uses a fresh code plus a new password. Guest listings remain on the guest account. A project with email template restrictions needs a configured sender or compatible templates before using the code entry flow.

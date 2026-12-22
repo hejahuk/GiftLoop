@@ -23,3 +23,14 @@ Tests performed: Production build, config and PostgreSQL tests, repeat drag/drop
 Test results: Baseline journeys 50 passed and 2 failed at the moving drop target. All 8 repeated targeted checks passed after repair. Both new Node tests passed. Baseline simulated OAuth suite passed 7/7.  
 Known limitations: Real iPhone, Tauri and hosted services remain untested. Build warns about the optional Three.js chunk.  
 Next feature: Account access and preferences.
+
+## Phase 2 · Email accounts
+
+Feature: Phase 2 · Email accounts  
+Status: TESTING  
+Files changed: src/data/email, types and supabase, components/EmailAccess, Profile, App, styles, tests/oauth.spec.ts, README  
+Functionality implemented: Supabase password login, sign-up, verification, password recovery and session transitions.  
+Tests performed: Chrome SDK integration using simulated Auth responses for all three flows with expired codes, session checks and TypeScript.  
+Test results: 3/3 passed. Type check passed.  
+Known limitations: Live email and provider configuration have not been tested. Requires email code templates.  
+Next feature: Profile preferences and moderation.

@@ -1805,3 +1805,20 @@ dialog::backdrop {
     font-size: max(16px, 1rem);
   }
 }
+
+.access {
+  margin-top: 12px;
+  min-width: 0;
+}
+.access summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 700;
+  color: var(--green);
+  cursor: pointer;
+  padding: 10px 0;
+}
+.access[open] summary {
+  border-bottom: 1px solid var(--line);
+}

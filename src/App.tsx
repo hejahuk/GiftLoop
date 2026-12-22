@@ -1,3 +1,4 @@
+import { EmailAccess } from './components/EmailAccess'
 import { IncomingOffer } from './components/IncomingOffer'
 import { MatchCelebration } from './components/MatchCelebration'
 import { useEffect, useState, useRef } from 'react'
@@ -83,6 +84,7 @@ function Session({ repo, tryDemo }: { repo: Repository; tryDemo: () => void }) {
               Try again
             </button>
             <GoogleSignIn repo={repo} />
+            <EmailAccess repo={repo} />
             {repo !== demo && (
               <button className="text-sm font-bold underline" onClick={tryDemo}>
                 Open temporary demo

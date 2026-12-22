@@ -324,3 +324,48 @@ test('shared demo profiles open their existing items even when no listings are a
   await expect(button(/^Swapped/)).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByText('Wireless Headphones')).toBeVisible()
 })
+
+for (const step of ['signup', 'signin', 'recover'] as const)
+  test('Email ' + step + ' with the SDK', async ({ page }) => {
+    await openProfile(page, 'success')
+    const member = {
+      ...session('member'),
+      user: { ...session('member').user, app_metadata: { provider: 'email' }, email: 'a@example.com' },
+    }
+    await page.route('**/auth/v1/**', async (route) => {
+      const path = new URL(route.request().url()).pathname
+      const args = route.request().postDataJSON()
+      if (path.endsWith('signup')) return route.fulfill({ json: member.user })
+      if (path.endsWith('recover')) return route.fulfill({ json: {} })
+      if (path.endsWith('user')) {
+        expect(args.password).toBe('passphrase-demo')
+        return route.fulfill({ json: member.user })
+      }
+      if (path.endsWith('verify')) {
+        expect(args.type).toBe(step === 'recover' ? 'recovery' : 'email')
+        if (args.token !== '123456') return route.fulfill({ status: 400, json: { message: 'invalid' } })
+      }
+      return route.fulfill({ json: member })
+    })
+    await page.getByText('Continue with email').click()
+    await page.getByLabel('Email address').fill('a@example.com')
+    const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
+    if (step === 'signup') await click('Create account')
+    if (step === 'recover') {
+      await click('Forgot password?')
+      await click('Send reset code')
+    }
+    await page.locator('[name=password]').fill('passphrase-demo')
+    if (step === 'signin') await click('Sign in')
+    else {
+      if (step === 'signup') await click('Create account')
+      const submit = step === 'recover' ? 'Set new password' : 'Verify email'
+      await page.getByLabel('Email code').fill('654321')
+      await click(submit)
+      await expect(page.getByRole('alert')).toContainText('Check the code')
+      await page.getByLabel('Email code').fill('123456')
+      await click(submit)
+    }
+    await expect(page.getByText(/Signed in with email/)).toBeVisible()
+    await expectStorage(page, true)
+  })

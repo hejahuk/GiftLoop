@@ -1,4 +1,5 @@
 import { markDemoCopies, type preview } from './demoPhotos'
+import { emailFlow } from './email'
 import { createClient } from '@supabase/supabase-js'
 import { signInWithGoogle } from './googleAuth'
 import { sessionOptions } from './session'
@@ -138,7 +139,12 @@ function configure(): Repository {
                 }
                 await pictures(data)
                 if (!stopped && request === version)
-                  next({ ...data, guest: user.is_anonymous, email: user.email })
+                  next({
+                    ...data,
+                    guest: user.is_anonymous,
+                    email: user.email,
+                    provider: user.app_metadata?.provider,
+                  })
               } catch (e) {
                 if (active && request === version) report(e)
               }
@@ -235,6 +241,18 @@ function configure(): Repository {
       if (error || data?.ok !== true) throw new Error('Couldn’t reset the demo. Please try again.')
       clearPhotos()
       await reload()
+    },
+    async emailAccess(step, email, password, token) {
+      if (switching) throw Error('Account change in progress.')
+      switching = true
+      try {
+        const next = await emailFlow(client.auth, step, email, password, token)
+        if (next) return next
+        transitionView()
+        reconnect()
+      } finally {
+        switching = false
+      }
     },
     async signIn(signal) {
       await signInWithGoogle(client, url, key, native, signal)

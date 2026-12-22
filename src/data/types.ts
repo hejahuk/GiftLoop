@@ -59,6 +59,7 @@ export type Snapshot = {
   demoReady?: boolean
   demoCards?: Record<string, 'starter' | 'next' | 'empty' | 'other'>
   email?: string
+  provider?: string
   uid: string
   profiles: Profile[]
   listings: Listing[]
@@ -66,7 +67,14 @@ export type Snapshot = {
   messages: Message[]
   ratings?: Rating[]
 }
+export type EmailAction = 'login' | 'register' | 'verify' | 'forgot' | 'reset'
 export interface Repository {
+  emailAccess?(
+    step: EmailAction,
+    email: string,
+    password: string,
+    token: string,
+  ): Promise<EmailAction | void>
   subscribe(
     next: (data: Snapshot) => void,
     error: (e: Error) => void,
