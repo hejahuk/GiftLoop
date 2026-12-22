@@ -1,4 +1,3 @@
-import 'fake-indexeddb/auto'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { createDemo } from '../src/data/demo'
@@ -125,7 +124,7 @@ test('declining keeps both listings active, editing can rematch and deletion clo
   await assert.rejects(repo.accept(id))
 })
 
-test('persists photo chat, requires two different approvals, reserves and completes both items', async () => {
+test('shares photo chat, requires two different approvals, reserves and completes both items', async () => {
   const name = database()
   const repo = makeDemo(name)
   const { a, b, id } = await createPair(repo)
@@ -160,7 +159,7 @@ test('persists photo chat, requires two different approvals, reserves and comple
   await assert.rejects(min.complete(id))
 })
 
-test('each participant can rate a completed swap exactly once, including across tabs', async () => {
+test('each participant can rate a completed swap exactly once, including simultaneous submissions', async () => {
   const name = database()
   const alice = makeDemo(name)
   const min = makeDemo(name)
@@ -186,7 +185,7 @@ test('each participant can rate a completed swap exactly once, including across 
   assert.deepEqual(await waitFor(min), blank())
 })
 
-test('competing confirmations in separate tabs cannot double-book a listing', async () => {
+test('competing confirmations in separate clients cannot double-book a listing', async () => {
   const name = database()
   const min = makeDemo(name)
   const alice = makeDemo(name)
@@ -209,7 +208,7 @@ test('competing confirmations in separate tabs cannot double-book a listing', as
   assert.equal(state.listings.filter((item) => item.status === 'active').length, 1)
 })
 
-test('updates another tab in real time and keeps identities and private conversations separate', async () => {
+test('updates another demo client in real time and keeps identities and private conversations separate', async () => {
   const name = database()
   const alice = makeDemo(name)
   const { id } = await createPair(alice)

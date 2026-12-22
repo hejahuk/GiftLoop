@@ -10,7 +10,7 @@ import {
   UserRound,
   UsersRound,
 } from 'lucide-react'
-import { demo } from './data/demo'
+import { repository as repo } from './data/supabase'
 import type { Repository, Snapshot } from './data/types'
 import {
   AppContext,
@@ -28,14 +28,6 @@ import { Decision, Matches, SwapDetails } from './pages/Matches'
 import { Chats } from './pages/Chats'
 import { ProfileEdit, ProfilePage, ResetDemo, UserSwitch } from './pages/Profile'
 
-const env = import.meta.env
-const firebaseEnabled = Boolean(
-  env.VITE_FIREBASE_PROJECT_ID &&
-  env.VITE_FIREBASE_API_KEY &&
-  env.VITE_FIREBASE_AUTH_DOMAIN &&
-  env.VITE_FIREBASE_STORAGE_BUCKET &&
-  env.VITE_FIREBASE_APP_ID,
-)
 const pages = {
   items: { label: 'My Items', icon: LayoutGrid, page: Items },
   matches: { label: 'Matches', icon: ArrowRightLeft, page: Matches },
@@ -46,103 +38,44 @@ function getRoute() {
   const [key, detail = ''] = window.location.hash.slice(1).split('/')
   return { route: Object.hasOwn(pages, key) ? (key as Route) : ('items' as Route), detail }
 }
-function read(key: string) {
-  try {
-    return localStorage.getItem('giftloop-' + key)
-  } catch {
-    return null
-  }
-}
-function write(key: string, value: string) {
-  try {
-    localStorage.setItem('giftloop-' + key, value)
-  } catch {
-    /* Private session */
-  }
-}
-
 export default function App() {
-  const [repo, setRepo] = useState<Repository | null>(
-    firebaseEnabled && read('mode') === 'firebase' ? null : demo,
-  )
   const [data, setData] = useState<Snapshot>()
   const [error, setError] = useState('')
-  function returnToDemo() {
-    write('mode', 'demo')
-    setError('')
-    setData(undefined)
-    setRepo(demo)
-    window.location.hash = 'items'
-  }
-  useEffect(() => {
-    if (repo)
-      return repo.subscribe(
+  useEffect(
+    () =>
+      repo.subscribe(
         (state) => {
-          if (!state.uid) returnToDemo()
-          else {
-            setError('')
-            setData(state)
-          }
+          setData(state)
+          setError('')
         },
         (e) => setError(readableError(e)),
-      )
-    let stop = false
-    import('./data/firebase')
-      .then(({ firebaseRepo }) => {
-        if (!stop) setRepo(firebaseRepo)
-      })
-      .catch((e) => setError(readableError(e)))
-    return () => {
-      stop = true
-    }
-  }, [repo])
-  async function login() {
-    const { firebaseRepo } = await import('./data/firebase')
-    await firebaseRepo.signIn!()
-    write('mode', 'firebase')
-    window.location.hash = 'items'
-    setData(undefined)
-    setRepo(firebaseRepo)
-  }
+      ),
+    [],
+  )
   if (error)
     return (
       <Empty
         icon={CircleAlert}
         title="We couldn’t open GiftLoop"
         action={
-          <div className="flex flex-wrap justify-center gap-2">
-            <button className="btn" onClick={() => location.reload()}>
-              Try again
-            </button>
-            {repo !== demo && (
-              <button className="btn outline" onClick={returnToDemo}>
-                Open demo
-              </button>
-            )}
-          </div>
+          <button className="btn" onClick={() => location.reload()}>
+            Try again
+          </button>
         }
       >
         {error}
       </Empty>
     )
-  if (!data || !repo || !data.profiles.some((p) => p.id === data.uid))
+  if (!data)
     return (
       <div className="loading">
-        <Spinner /> Opening GiftLoop…
+        <Spinner />
+        Opening GiftLoop…
       </div>
     )
-  return <Workspace key={data.uid} repo={repo} data={data} login={login} />
+  return <Workspace key={data.uid} repo={repo} data={data} />
 }
-
-function Workspace({
-  repo,
-  data,
-  login,
-}: {
-  repo: Repository
-  data: Snapshot
-  login: () => Promise<void>
-}) {
+function Workspace({ repo, data }: { repo: Repository; data: Snapshot }) {
   const [{ route, detail }, setRoute] = useState(getRoute)
   const [panel, open] = useState<Panel | null>(null)
   const [note, setNote] = useState<{ text: string; error: boolean }>()
@@ -150,21 +83,10 @@ function Workspace({
   const me = data.profiles.find((p) => p.id === data.uid)!
   const items = data.listings.filter((i) => i.ownerId === me.id && i.status !== 'deleted')
   const pairs = pairsFor(data)
-  const key = 'seen-' + data.uid
-  const [seen, setSeen] = useState<Record<string, number>>(() => {
-    try {
-      return JSON.parse(read(key) || '{}')
-    } catch {
-      return {}
-    }
-  })
+  const [seen, setSeen] = useState<Record<string, number>>({})
   function markRead(keys: string[]) {
-    setSeen((old) => {
-      const value = { ...old }
-      for (const k of keys) value[k] = Date.now()
-      write(key, JSON.stringify(value))
-      return value
-    })
+    setSeen((old) => ({ ...old, ...Object.fromEntries(keys.map((k) => [k, Date.now()])) }))
+    repo.markRead?.(keys).catch((e) => toast(readableError(e), true))
   }
   function go(to: Route, id = '') {
     open(null)
@@ -239,9 +161,7 @@ function Workspace({
         detail,
         open,
         toast,
-        firebaseEnabled,
-        login,
-        seen,
+        seen: { ...data.seen, ...seen },
         markRead,
       }}
     >

@@ -1,12 +1,7 @@
-import { openDB, type DBSchema } from 'idb'
 import { categories, conditions } from './categories'
 import { canMatch, matchId } from './matching'
 import { createSeed } from './seed'
 import type { Listing, Match, Repository, Snapshot } from './types'
-
-interface DemoDatabase extends DBSchema {
-  demo: { key: string; value: Snapshot }
-}
 
 function newId() {
   const bytes = crypto.getRandomValues(new Uint8Array(16))
@@ -75,46 +70,29 @@ function pendingSwap(state: Snapshot, uid: string, id: string) {
   return swap
 }
 
-async function openDemo(name: string) {
-  return openDB<DemoDatabase>(name, 1, {
-    upgrade(db) {
-      db.createObjectStore('demo')
-    },
-  })
-}
-
-type Listener = { next: (state: Snapshot) => void; error: (reason: Error) => void }
-
-export function createDemo(seed = createSeed, name = 'giftloop-demo-v1'): Repository {
-  const listeners = new Set<Listener>()
-  const userKey = name + '-user'
-  let userId: string | null = null
-  try {
-    userId = sessionStorage.getItem(userKey)
-  } catch {
-    /* Storage disabled */
+// Volatile fixture, never used as a fallback for a configured Supabase project.
+const spaces = new Map<string, { snapshot: Snapshot; listeners: Set<() => void> }>()
+export function createDemo(seed = createSeed, name = newId()): Repository {
+  if (!spaces.has(name)) spaces.set(name, { snapshot: seed(), listeners: new Set() })
+  const space = spaces.get(name)!
+  let userId = space.snapshot.uid
+  function chooseUser(id: string) {
+    userId = id
   }
-  let channel: BroadcastChannel | undefined
-  let dbPromise: Promise<Awaited<ReturnType<typeof openDemo>> | null> | undefined
-  let memory: Snapshot | undefined
-
-  // Each write reads the latest state, checks permissions and commits both
-  // listings plus the match in a single read/write transaction across tabs.
-  async function transaction<T>(change?: (s: Snapshot, uid: string) => T) {
-    const db = await (dbPromise ??= openDemo(name).catch(() => null))
-    const tx = db?.transaction('demo', 'readwrite')
-    const existing = tx ? await tx.store.get('snapshot') : memory && structuredClone(memory)
-    const state = existing ?? seed()
-    const result = change?.(state, userId ?? state.uid)
-    if (!existing || change) {
-      if (tx) await Promise.all([tx.store.put(state, 'snapshot'), tx.done])
-      // Private browsers can disable IndexedDB. Keep the demo usable for
-      // this session, without silently discarding a failed database write.
-      else memory = structuredClone(state)
-    }
-    return { state, result }
+  const listeners = new Set<{ next: (s: Snapshot) => void }>()
+  async function transaction() {
+    return { state: space.snapshot }
   }
-
+  function refresh() {
+    show(space.snapshot)
+  }
+  async function write<T>(change: (s: Snapshot, uid: string) => T) {
+    const state = structuredClone(space.snapshot)
+    const result = change(state, userId)
+    space.snapshot = state
+    space.listeners.forEach((fn) => fn())
+    return result
+  }
   function show(state: Snapshot) {
     const uid = userId ?? state.uid
     const matches = state.matches.filter((match) => match.userIds.includes(uid))
@@ -123,49 +101,15 @@ export function createDemo(seed = createSeed, name = 'giftloop-demo-v1'): Reposi
     for (const listener of listeners) listener.next({ ...state, uid, matches, messages })
   }
 
-  async function refresh() {
-    try {
-      show((await transaction()).state)
-    } catch (e) {
-      for (const listener of listeners) listener.error(e as Error)
-    }
-  }
-
-  function chooseUser(id: string) {
-    userId = id
-    try {
-      sessionStorage.setItem(userKey, id)
-    } catch {
-      /* In-memory session */
-    }
-  }
-
-  async function write<T>(change: (s: Snapshot, uid: string) => T) {
-    const { state, result } = await transaction(change)
-    if (!memory && typeof BroadcastChannel !== 'undefined') {
-      const updates = channel ?? new BroadcastChannel(name)
-      updates.postMessage('refresh')
-      if (!channel) updates.close()
-    }
-    show(state)
-    return result as T
-  }
-
   return {
-    subscribe(next, error) {
-      const listener = { next, error }
+    subscribe(next) {
+      const listener = { next }
       listeners.add(listener)
-      if (!channel && typeof BroadcastChannel !== 'undefined') {
-        channel = new BroadcastChannel(name)
-        channel.onmessage = refresh
-      }
-      void refresh()
+      space.listeners.add(refresh)
+      queueMicrotask(refresh)
       return () => {
         listeners.delete(listener)
-        if (!listeners.size) {
-          channel?.close()
-          channel = undefined
-        }
+        if (!listeners.size) space.listeners.delete(refresh)
       }
     },
     async switchUser(id) {

@@ -315,7 +315,7 @@ export function DeleteItem({ item }: { item: Listing }) {
 }
 
 export function ListingForm({ item }: { item?: Listing }) {
-  const { repo, go, toast, pairs } = useApp()
+  const { repo, go, toast, pairs, data } = useApp()
   const { busy, run, error, setError } = useAction()
   const [file, setFile] = useState<Blob | null>(null)
   const [wants, setWants] = useState(item?.wants ?? [])
@@ -353,6 +353,12 @@ export function ListingForm({ item }: { item?: Listing }) {
   return (
     <Modal title={item ? 'Edit item' : 'Add item'} busy={busy}>
       <form className="modal-body stack" onSubmit={submit}>
+        {data.guest && (
+          <p className="notice">
+            Guest access ends on refresh. Sign in with Google from Profile before posting to keep access
+            to your listing.
+          </p>
+        )}
         <PhotoPicker photo={file} setPhoto={setFile} original={item?.photo} />
         <label className="field">
           Item name

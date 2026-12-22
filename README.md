@@ -1,88 +1,56 @@
 # GiftLoop
 
-GiftLoop finds two people who want each other’s items, then gives them a private conversation to work out the exchange. It opens directly on **My Items**. There’s no login page.
+GiftLoop finds people who want each other’s items. The app opens on **My Items**. React, Vite and Tailwind power the UI. Supabase handles authentication, persistent data, private photo storage and live updates.
 
-## Run from source
+## Quick start
 
-Use Node.js 22.12 or newer and npm. Clone the repository and start the development server
+Use Node.js 22.12+ and npm.
 
 ```sh
 git clone https://github.com/hejahuk/apptest.git
 cd apptest
 npm ci
+cp .env.example .env
 npm run dev
 ```
 
-Open the URL Vite prints, normally `http://localhost:5173`. With no environment file, the app loads four sample users and their items. The demo saves updates in IndexedDB and shares them between tabs in the same browser profile. Each tab can act as a different person. A browser that blocks IndexedDB uses a session in memory instead.
+Open the URL printed by Vite. Leave both variables blank for a temporary demo. It has four sample users, works entirely in memory and resets on refresh. Tabs are independent. No app data or authentication tokens are saved to localStorage, sessionStorage or IndexedDB. The demo never takes over if a configured backend fails.
 
-For a phone, use an HTTPS preview or Firebase Hosting. **Take photo** requests the rear camera on compatible mobile browsers. **Upload photo** opens the photo library or file picker. The browser resizes images to a maximum of 1,440 pixels on the long edge, strips embedded location metadata and exports JPEGs.
+## Connect Supabase
 
-## Run the packaged demo
+1. In the teammate’s Supabase project, run [001_giftloop.sql](supabase/migrations/001_giftloop.sql) **once** in SQL Editor as a database administrator. The migration expects Auth, Storage and the default `supabase_realtime` publication. It creates a private schema, authenticated RPCs, a row-protected change feed, and a private bucket named `giftloop`. Leave the `giftloop` schema out of the Data API’s exposed schemas.
+2. Enable **Authentication → Providers → Anonymous sign-ins** for automatic guest access. For returning users, configure the Google provider and authorize the Supabase callback URL in Google Cloud. Under Auth URL Configuration, allow the exact development and production app URLs, including their trailing slash.
+3. In the project’s Connect dialog, copy the API URL and **publishable** key into the local `.env`. The legacy anon key also works in the second variable.
 
-Run `npm run build` to create `dist/` or use the prebuilt copy in the separate GiftLoop demo archive. From the folder containing `dist/`, start a local web server with Python 3
-
-```sh
-python3 -m http.server 5173 --bind 127.0.0.1 --directory dist
+```dotenv
+VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_YOUR_KEY
 ```
 
-Visit `http://127.0.0.1:5173` in your browser. The app expects a web server at the root path.
+4. Restart Vite. For a hosted build, set the same variables at build time and rebuild. Vite embeds these values in public JavaScript. **Never put the database password, secret key or service-role key in Vite variables.** The application needs none of them.
+5. Open two browsers and use **Profile → Sign in with Google** with separate accounts. Create reciprocal listings and confirm each account sees the match, messages and completion. Sign in again after refreshing to reopen the same account.
 
-## Two-minute demo
+**Session behavior.** Auth tokens stay in memory. A reload creates a new guest identity. Guest listings remain in Supabase but the old guest loses access. Google sign-in switches accounts and does not transfer guest listings. Sign in before posting to retain access. This migration starts with empty live tables. It does not import or erase data left by older browser or Firebase versions.
 
-1. Start as Min. Open **Matches** and turn on **Same city**. Alice’s headphones match Min’s water bottle. Sam lives in a different city and drops out of this view.
-2. Open Alice’s match. Try **Message** before accepting. Send a photo or use the calendar button to suggest a public meeting place and time.
-3. Choose **View swap → Accept swap**. Alice has already accepted this sample offer. Both items now appear under **In progress** and are unavailable to other matches.
-4. Open the swap, select **Mark as completed**, and confirm. Open the item under **Swapped** to rate Alice. **Profile → Swap history** leads to the same completed exchanges.
-5. Use **Profile → Reset demo** to restore the sample state. Reset replaces demo data across tabs in that browser.
+## Demo walkthrough
 
-### Show automatic matching from scratch
+With both environment values blank, open **Matches → Same city** as Min. Alice offers headphones for Min’s water bottle. Try **Message** and the calendar button to suggest a public meetup. Alice already accepted this example. Choose **View swap → Accept swap** to reserve the items, then **Mark as completed**. Open the item under **Swapped** to rate your partner.
 
-Open two tabs. In one, stay as Min. In the other, use **Profile → Switch demo user → Alice Chen**. Under **My Items → Add item**, give each listing a photo, name, category, condition and description. Choose each wanted item from the menu, one at a time.
+For a fresh match, list a Toy as Min and select Mug, Backpack and Phone as wanted items. In the same tab, use **Profile → Switch demo user → Alice Chen**. Offer a Phone and request a Toy. Switch users to chat and approve from each side. **Profile → Reset demo** restores the sample data.
 
-| Person | Offers | Wants |
-| --- | --- | --- |
-| Min | Toy | Mug, Backpack, Phone |
-| Alice | Phone | Toy |
+## Persistence and privacy
 
-Open **Matches**. Both users see the match even though Phone was Min’s third choice. Exchange a message between the tabs, then accept in each. You can also decline a pending match and verify that both listings stay active.
+- The private Postgres tables hold profiles, preferences, read markers, listings, matches, chat and ratings. The RPCs derive identity from `auth.uid()`. Clients cannot directly modify the private tables. Each participant sees their own messages and rating submissions, plus profile score averages and counts.
+- A save checks reciprocal categories, prevents self-matches and deduplicates sorted item pairs. Editing starts fresh approvals. Declining leaves listings active. The second approval reserves both items in a transaction and cancels competing matches. Either person can complete a swap. Each can rate the other once.
+- The database serializes catalog changes with an advisory lock. Realtime delivers per-user invalidation signals and clients refresh their filtered snapshot. A 30-second refresh covers missed events. This design targets small hackathon groups.
+- Images are resized to JPEG and uploaded to a private Supabase Storage bucket. Signed-in users can access listing and profile photos. Chat photos require match membership. Signed URLs grant anyone with the URL access for up to an hour. Deleting a listing does not erase uploaded files. Review existing Storage policies, guest cleanup, quotas and abuse protections before opening a public service.
+- Same city compares the final comma-separated part of the general location. Enter a city or “Neighborhood, City”. No GPS is needed.
 
-## Firebase and deployment
+## Verification and hosting
 
-The app uses React, TypeScript, Vite and Tailwind CSS. Signed-in users use Firebase Authentication, Cloud Firestore and Cloud Storage. Demo data stays separate from Firebase.
+- `npm test` runs demo tests and applies the SQL migration to in-memory PostgreSQL with simulated Supabase roles, Auth and Storage tables. It checks matching, access control, conflicting confirmations, chat, ratings and read markers.
+- `npm run test:e2e` runs the temporary demo in mobile and desktop Chromium. Install with `npx playwright install chromium` if system Chromium is unavailable.
+- `npm run build` checks TypeScript and produces `dist/`. Use `npm run preview` for a local production check. Serve the app at the root of an HTTPS origin.
+- Firebase Hosting remains an optional static host. With the Firebase CLI installed and a hosting project selected, `npm run deploy` deploys hosting only. It never deploys database or storage rules.
 
-1. Register a web app in a Firebase project. Enable the Google sign-in provider, authorize the app’s domains, and create the default Firestore database and Storage bucket. Firebase requires the Blaze plan for Cloud Storage.
-2. Copy `.env.example` to `.env.local`, fill in the public web app configuration and restart Vite. Never put private keys in `VITE_*` variables.
-3. Choose **Profile → Sign in with Google** to use live data. Signing out returns to the demo.
-4. To publish, run `npx firebase login` and `npx firebase use --add`. Verify the target with `npx firebase use`. Run `npm run deploy` to build and deploy Hosting, Firestore rules and Storage rules. This replaces deployed rules. Review the target project first.
-
-See [Firebase setup and security](FIREBASE.md) for emulator settings, rule coverage, Storage permissions and operational limits.
-
-## How a swap works
-
-- Active listings from different owners match when each item’s category occurs in the other listing’s wanted categories. One reciprocal pair is enough. Sorted listing IDs keep the pair unique.
-- Saving a new or edited listing checks compatible offers. Editing an offer requires fresh approvals. A decline closes that conversation while keeping both listings available. Editing a listing can make the pair eligible again.
-- The second approval reserves both items atomically. Competing swaps become unavailable. Either participant can complete a confirmed exchange. The chat then becomes read-only and each participant can submit one rating.
-- The bell and navigation badges deliver in-app notifications. Preferences are per user. Unread indicators live on the device. Chat and notifications use live Firestore listeners or browser tab updates in demo mode.
-- **Same city** compares the last comma-separated part of each general location, ignoring case and surrounding spaces. Enter a city or “Neighborhood, City”. No GPS data is collected.
-
-## Test and build
-
-| Command | What it checks |
-| --- | --- |
-| `npm test` | Matching, edits, declines, cross-tab updates, conflicting confirmations, completion, ratings and demo reset |
-| `npm run test:e2e` | Mobile and desktop Chromium workflows with two independent tabs, gallery uploads, meetup proposals, preferences and history |
-| `npm run test:firebase` | Real Firebase client operations against local Auth, Firestore and Storage emulators, including rejected writes and competing swaps |
-| `npm run build` | Strict TypeScript checks and an optimized site in `dist/` |
-| `npm run preview` | Serve the production build locally |
-
-The browser tests use `CHROMIUM_PATH`, system Chromium at `/usr/bin/chromium` or Playwright’s browser. If needed, install it with `npx playwright install chromium`. Firebase emulators require JDK 21+ and download their binaries on first run. No live Firebase account is needed for tests.
-
-## Code map
-
-- `src/App.tsx` handles navigation, repository selection, alerts and shared overlays.
-- `src/pages/` contains My Items, Matches, Chats and Profile. Shared UI and photo handling live under `src/components/`.
-- `src/data/matching.ts` defines mutual matching, pair IDs and city comparison. Keep `categories.ts` and the category list in `firestore.rules` in sync.
-- `src/data/demo.ts` and `src/data/firestore.ts` implement the same interface from `types.ts`. The Firebase SDK loads on demand.
-- `firebase.json`, `firestore.rules` and `storage.rules` configure deployment and authorization. Automated tests are under `tests/`.
-
-The gift illustration and six primary listing photos were generated for GiftLoop. Additional sample photos are from [Unsplash](https://unsplash.com/license). See [image credits](CREDITS.md). Demo names, locations and swaps are fictional.
+The main listing images and gift illustration were generated for this app. See [photo credits](CREDITS.md).

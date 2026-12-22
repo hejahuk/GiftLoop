@@ -37,8 +37,6 @@ export type AppState = {
   go: (to: Route, detail?: string) => void
   open: (panel: Panel | null) => void
   toast: (note: string, error?: boolean) => void
-  firebaseEnabled: boolean
-  login: () => Promise<void>
   seen: Record<string, number>
   markRead: (keys: string[]) => void
 }

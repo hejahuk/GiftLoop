@@ -43,6 +43,8 @@ export type Message = {
 }
 export type Rating = { matchId: string; fromId: string; toId: string; stars: number }
 export type Snapshot = {
+  seen?: Record<string, number>
+  guest?: boolean
   uid: string
   profiles: Profile[]
   listings: Listing[]
@@ -61,6 +63,7 @@ export interface Repository {
   rate(id: string, stars: number): Promise<void>
   sendMessage(matchId: string, text: string, photo?: string): Promise<void>
   upload(file: Blob, kind: 'items' | 'profiles' | 'chats', matchId?: string): Promise<string>
+  markRead?(keys: string[]): Promise<void>
   signIn?(): Promise<void>
   signOut?(): Promise<void>
   switchUser?(id: string): Promise<void>

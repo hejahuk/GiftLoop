@@ -31,78 +31,58 @@ async function listItem(page: Page, name: string, category: string, wants: strin
   await expect(button(page, 'Options for ' + name)).toBeVisible()
 }
 
-test('two users match on the third choice, chat and confirm an exchange', async ({
-  page: min,
-  context,
-}) => {
-  // Tabs share the demo database but each gets an independent session.
-  const alice = await context.newPage()
-  await min.goto('/')
-  await listItem(min, toy, 'Toy', ['Mug', 'Backpack', 'Phone'])
-  await navigate(min, 'Matches')
-  await expect(min.getByText(toy, { exact: true })).toHaveCount(0)
-
-  await alice.goto('/')
-  await navigate(alice, 'Profile')
-  await button(alice, 'Switch demo user').click()
-  await alice.getByText('Alice Chen', { exact: true }).click()
-  await navigate(alice, 'My Items')
-  await listItem(alice, phone, 'Phone', ['Toy'])
-  await navigate(alice, 'Matches')
-
-  // Min is still on the matches screen. No refresh should be necessary.
-  await min.getByText(phone, { exact: true }).click()
-  await alice.getByText(toy, { exact: true }).click()
-  for (const tab of [min, alice]) {
-    await fitsScreen(tab)
-    await button(tab, 'Message').click()
-    await expect(tab.getByPlaceholder('Write a message…')).toBeVisible()
+test('two demo users match on the third choice, chat and confirm an exchange', async ({ page }) => {
+  const switchTo = async (name: string) => {
+    await navigate(page, 'Profile')
+    await button(page, 'Switch demo user').click()
+    await page.getByRole('dialog').getByText(name, { exact: true }).click()
   }
-
-  const message = 'Can we meet at the library on Saturday?'
-  await min.getByPlaceholder('Write a message…').fill(message)
-  await button(min, 'Send message').click()
-  await expect(alice.getByText(message, { exact: true })).toBeVisible()
-  await gallery(alice).setInputFiles(photo)
-  await button(alice, 'Send message').click()
-  await expect(min.getByRole('log').getByRole('img', { name: 'Shared photo' })).toBeVisible()
-  await fitsScreen(min)
-
-  await button(min, 'View swap').click()
-  await button(min, 'Accept swap').click()
-  await expect(button(min, 'Accepted')).toBeDisabled()
-  await expect(button(min, 'Mark as completed')).toHaveCount(0)
-  await button(alice, 'View swap').click()
-  await expect(alice.getByText(/Min has accepted/)).toBeVisible()
-  await button(alice, 'Accept swap').click()
-  for (const tab of [min, alice]) {
-    await expect(tab.getByRole('dialog', { name: 'Swap confirmed' })).toBeVisible()
-    await button(tab, 'Close').click()
+  const match = async (name: string) => {
+    await navigate(page, 'Matches')
+    await page.getByText(name, { exact: true }).click()
   }
-
-  await button(alice, 'Arrange a meetup').click()
-  await alice.getByLabel('Public meeting place').fill('Library entrance')
+  await page.goto('/')
+  await listItem(page, toy, 'Toy', ['Mug', 'Backpack', 'Phone'])
+  await navigate(page, 'Matches')
+  await expect(page.getByText(toy, { exact: true })).toHaveCount(0)
+  await switchTo('Alice Chen')
+  await listItem(page, phone, 'Phone', ['Toy'])
+  await match(toy)
+  await button(page, 'Message').click()
+  const message = 'Meet at the library?'
+  await page.getByPlaceholder('Write a message…').fill(message)
+  await button(page, 'Send message').click()
+  await switchTo('Min Khant')
+  await match(phone)
+  await button(page, 'Message').click()
+  await expect(page.getByText(message, { exact: true })).toBeVisible()
+  await gallery(page).setInputFiles(photo)
+  await button(page, 'Send message').click()
+  await button(page, 'View swap').click()
+  await button(page, 'Accept swap').click()
+  await expect(button(page, 'Accepted')).toBeDisabled()
+  await button(page, 'Close').click()
+  await switchTo('Alice Chen')
+  await match(toy)
+  await button(page, 'Accept swap').click()
+  await expect(page.getByRole('dialog', { name: 'Swap confirmed' })).toBeVisible()
+  await button(page, 'Message').click()
+  await expect(page.getByRole('log').getByRole('img', { name: 'Shared photo' })).toBeVisible()
+  await button(page, 'Arrange a meetup').click()
+  await page.getByLabel('Public meeting place').fill('Library entrance')
   const nextWeek = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)
-  await alice.getByLabel('Date and time').fill(nextWeek + 'T11:00')
-  await button(alice, 'Send proposal').click()
-  await expect(min.getByRole('log')).toContainText('Library entrance')
-  await button(min, 'View swap').click()
-  await button(min, 'Mark as completed').click()
-  await button(min, 'Complete swap').click()
-  await expect(alice.getByText(/Chat closed/)).toBeVisible()
+  await page.getByLabel('Date and time').fill(nextWeek + 'T11:00')
+  await button(page, 'Send proposal').click()
+  await expect(page.getByRole('log')).toContainText('Library entrance')
+  await button(page, 'View swap').click()
+  await button(page, 'Mark as completed').click()
+  await button(page, 'Complete swap').click()
 
-  for (const [page, title] of [
-    [min, toy],
-    [alice, phone],
-  ] as const) {
-    await page.goto('/')
-    await expect(button(page, 'Add item')).toBeVisible()
-    await expect(page.getByText(title, { exact: true })).toHaveCount(0)
-    await page.getByRole('button', { name: /^Swapped/ }).click()
-    await expect(page.getByText(title, { exact: true })).toBeVisible()
-  }
+  await expect(page.getByText(phone, { exact: true })).toBeVisible()
+  await switchTo('Min Khant')
+  await page.getByRole('button', { name: /^Swapped/ }).click()
+  await expect(page.getByText(toy, { exact: true })).toBeVisible()
 })
-
 test('declining removes the match and keeps the offered item active', async ({ page }) => {
   await page.goto('/')
   await navigate(page, 'Matches')
@@ -114,7 +94,7 @@ test('declining removes the match and keeps the offered item active', async ({ p
   await expect(button(page, 'Options for Instax Mini 11')).toBeVisible()
 })
 
-test('opens directly on My Items and persists edits and deletion', async ({ page }) => {
+test('opens directly on My Items and resets edits and deletion on reload', async ({ page }) => {
   await page.goto('/')
   const name = 'Hardcover Book Set'
   const edited = 'Hardcover novels'
@@ -125,14 +105,20 @@ test('opens directly on My Items and persists edits and deletion', async ({ page
   await page.getByLabel('Item name').fill(edited)
   await button(page, 'Save changes').click()
   await expect(button(page, 'Options for ' + edited)).toBeVisible()
-  await page.reload()
   await button(page, 'Options for ' + edited).click()
   await page.getByText('Delete item', { exact: true }).click()
   await button(page, 'Delete item').click()
   await expect(button(page, 'Options for ' + edited)).toHaveCount(0)
   await page.reload()
   await expect(button(page, 'Add item')).toBeVisible()
-  await expect(page.getByText(edited, { exact: true })).toHaveCount(0)
+  await expect(button(page, 'Options for ' + name)).toBeVisible()
+  expect(
+    await page.evaluate(async () => [
+      localStorage.length,
+      sessionStorage.length,
+      (await indexedDB.databases()).length,
+    ]),
+  ).toEqual([0, 0, 0])
 })
 
 test('rejects unreadable photos and an empty wish list', async ({ page }) => {
@@ -157,7 +143,7 @@ test('rejects unreadable photos and an empty wish list', async ({ page }) => {
   await expect(button(page, 'Options for ' + toy)).toHaveCount(0)
 })
 
-test('profile changes and notification settings survive a reload', async ({ page }) => {
+test('profile changes and notification settings reset with demo', async ({ page }) => {
   await page.goto('/')
   await navigate(page, 'Profile')
   await button(page, 'Edit profile').click()
@@ -170,7 +156,6 @@ test('profile changes and notification settings survive a reload', async ({ page
     await toggle.click()
     await expect(toggle).not.toBeChecked()
   }
-  await page.reload()
   await expect(page.getByText('Mission District', { exact: true })).toBeVisible()
   await button(page, 'Notifications').click()
   await expect(page.getByRole('dialog')).toContainText('No notifications yet')

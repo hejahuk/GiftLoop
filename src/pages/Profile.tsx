@@ -31,7 +31,7 @@ const notifications = [
 ] as const
 
 export function ProfilePage() {
-  const { me, items, repo, open, go, login, firebaseEnabled } = useApp()
+  const { me, items, repo, open, go, data } = useApp()
   const { busy, run, error } = useAction()
   const account = useAction()
   const active = items.filter((item) => item.status === 'active').length
@@ -109,7 +109,7 @@ export function ProfilePage() {
               <>
                 <h2>Demo mode</h2>
                 <p className="muted mt-1 mb-2 text-sm">
-                  Your demo data stays in this browser. Switch users to see both sides of a swap.
+                  This temporary demo resets on refresh. Switch users to see both sides of a swap.
                 </p>
                 <button className="row-link" onClick={() => open({ kind: 'user' })}>
                   <UsersRound size={20} /> Switch demo user{' '}
@@ -118,26 +118,33 @@ export function ProfilePage() {
                 <button className="row-link red" onClick={() => open({ kind: 'reset' })}>
                   <RotateCcw size={19} /> Reset demo
                 </button>
-                {firebaseEnabled && (
-                  <button
-                    className="btn mt-3 w-full"
-                    disabled={account.busy}
-                    onClick={() => account.run(login)}
-                  >
-                    {account.busy ? <Spinner /> : <LogIn size={18} />} Sign in with Google
-                  </button>
-                )}
               </>
             ) : (
               <>
                 <h2 className="mb-2">Account</h2>
-                <button
-                  className="row-link red"
-                  disabled={account.busy}
-                  onClick={() => account.run(() => repo.signOut!())}
-                >
-                  {account.busy ? <Spinner /> : <LogOut size={19} />} Sign out
-                </button>
+                {data.guest ? (
+                  <>
+                    <p className="muted text-sm">
+                      Guest access ends on refresh. Sign in before listing to use a permanent account.
+                    </p>
+                    <button
+                      className="btn mt-3"
+                      disabled={account.busy}
+                      onClick={() => account.run(() => repo.signIn!())}
+                    >
+                      <LogIn size={18} />
+                      Sign in with Google
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    className="row-link red"
+                    disabled={account.busy}
+                    onClick={() => account.run(() => repo.signOut!())}
+                  >
+                    {account.busy ? <Spinner /> : <LogOut size={19} />} Sign out
+                  </button>
+                )}
               </>
             )}
             <ErrorNotice error={account.error} />

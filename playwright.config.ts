@@ -23,7 +23,7 @@ export default defineConfig({
   webServer: {
     command: 'npm run dev -- --host 127.0.0.1 --port 4174 --strictPort --bypass-lock',
     url: baseURL,
-    // Keep browser tests local even when the developer has configured Firebase.
-    env: { VITE_FIREBASE_PROJECT_ID: '' },
+    // Keep browser tests local even when the developer has configured Supabase.
+    env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_PUBLISHABLE_KEY: '' },
   },
 })
