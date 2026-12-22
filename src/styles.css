@@ -380,15 +380,6 @@ nav .dot {
 .banner-text button:hover svg {
   transform: translateX(4px);
 }
-.presents {
-  position: absolute;
-  bottom: -1px;
-  right: -35px;
-  width: 58%;
-  max-width: 300px;
-  z-index: -1;
-  pointer-events: none;
-}
 .trail {
   position: absolute;
   bottom: -1px;
@@ -599,11 +590,6 @@ nav .dot {
   .frame {
     width: min(100% - 60px, 1120px);
   }
-  .presents {
-    right: 2%;
-    height: 85%;
-    width: auto;
-  }
   .banner-text {
     padding: 22px 0 22px 26px;
   }
@@ -752,10 +738,6 @@ nav .dot {
   .banner-text h2 {
     font-size: 1.64rem;
   }
-  .presents {
-    right: 6.2%;
-    height: 94%;
-  }
   .trail {
     display: block;
   }
@@ -783,10 +765,6 @@ nav .dot {
   }
   .banner-text h2 {
     font-size: 1.72rem;
-  }
-  .presents {
-    height: 94%;
-    right: 8.5%;
   }
   .trail {
     right: 31%;
@@ -1083,10 +1061,6 @@ dialog::backdrop {
   }
 }
 @media (max-width: 534px) {
-  .presents {
-    right: -2.8%;
-    width: 52%;
-  }
   .match-banner {
     min-height: 132px;
   }
@@ -1371,11 +1345,6 @@ dialog::backdrop {
   }
 }
 @media (min-width: 535px) and (max-width: 699px) {
-  .presents {
-    width: 41%;
-    height: auto;
-    right: 2%;
-  }
   .banner-text {
     max-width: 56%;
     padding-left: 24px;

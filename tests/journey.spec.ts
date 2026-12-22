@@ -425,3 +425,24 @@ test('page and dialog navigation leaves only one active page and preserves Back'
   await expect(page.getByRole('heading', { name: 'My Items' })).toBeVisible()
   await expect(page.getByRole('main')).toHaveCount(1)
 })
+
+test('the interactive gift loads on demand and yields to reduced motion', async ({ page }) => {
+  await page.goto('/')
+  const poster = page.locator('.match-gift img')
+  await expect(poster).toBeVisible()
+  await expect(page.locator('.match-gift canvas')).toHaveCount(0)
+  const play = button(page, 'Play gift animation')
+  if (await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))) {
+    await play.click()
+    await expect(play).toHaveAttribute('data-ready', 'true', { timeout: 12000 })
+    await expect(page.locator('.match-gift canvas')).toBeVisible()
+    await expect(poster).toBeHidden()
+    await fitsScreen(page)
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(play).toHaveCount(0)
+  await expect(page.locator('.match-gift canvas')).toHaveCount(0)
+  await expect(poster).toBeVisible()
+  await button(page, 'View matches').click()
+  await expect(page.getByRole('heading', { name: 'Matches', exact: true })).toBeVisible()
+})

@@ -1,3 +1,4 @@
+import { GiftMascot } from '../components/GiftMascot'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowDownWideNarrow,
@@ -168,7 +169,7 @@ export function Items() {
               strokeLinecap="round"
             />
           </svg>
-          <img src="/images/exchange.webp" alt="" className="presents" />
+          <GiftMascot />
         </section>
       )}
       <div className="toolbar">

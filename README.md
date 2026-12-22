@@ -96,6 +96,10 @@ In Ready to Swap, try Emma → Alex → Daniel → Emma. Emma passes the bottle 
 
 Open **Profile** to see your garden. Completed swaps count once each. The illustration changes from a packet of seeds to a sprout, a leafy plant, flowers and finally a garden at 0, 1, 5, 10 and 50 swaps. Pending and arranged swaps start growing your garden only after completion. The brief growth animation follows the system’s reduced-motion setting.
 
+## Interactive gift
+
+Tap the gift or move the pointer over it on the welcome screen or the match banner. It also greets visitors once on the welcome screen. GiftLoop loads Three.js separately and stops rendering after each short animation. The same gift appears as a still image when reduced motion or data saving is enabled, or WebGL 2 is unavailable.
+
 ## Explore and exact requests
 
 1. Open **Explore** to browse other people’s active listings. Search by item, category, name or location, or use **Same city**. Choose a listing, select one of your active items and tap **Send request**. **List a new item to offer** opens the editor with that listing already selected.

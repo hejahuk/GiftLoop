@@ -1,3 +1,4 @@
+import { GiftMascot } from './GiftMascot'
 import { useState } from 'react'
 import { Check, ShieldCheck } from 'lucide-react'
 import { demoProfiles } from '../data/presenters'
@@ -23,6 +24,7 @@ export function DemoAccounts({ welcome = false }: { welcome?: boolean }) {
   const chooser = (
     <section className={welcome ? 'demo-chooser welcome' : 'demo-chooser'} aria-label="Demo profiles">
       <div className="demo-copy">
+        {welcome && <GiftMascot welcome />}
         {!switching && (
           <h2>
             Try GiftLoop — <span>No sign-up needed</span>
