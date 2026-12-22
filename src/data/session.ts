@@ -1,13 +1,13 @@
 import type { Session } from '@supabase/supabase-js'
 
-export function sessionOptions(projectUrl: string, hostname: string, native: boolean) {
-  if (native || !['localhost', '127.0.0.1', '[::1]'].includes(hostname)) {
+export function sessionOptions(projectUrl: string, secureContext: boolean, native: boolean) {
+  if (native || !secureContext) {
     return { persistSession: false }
   }
 
   const tabKey = 'giftloop:session:' + new URL(projectUrl).origin
   // Supabase also uses storageKey for cross-tab auth broadcasts. Isolate those
-  // per client so two local tabs can still test swaps as different people.
+  // per client so two tabs can still test swaps as different people.
   const storageKey = 'giftloop:' + crypto.randomUUID()
   const memory = new Map<string, string>()
   try {

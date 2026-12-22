@@ -13,7 +13,7 @@ function configure(): Repository {
     throw new Error('Provide both the Supabase URL and a public publishable key.')
   const client = createClient(url, key, {
     auth: {
-      ...sessionOptions(url, location.hostname, native),
+      ...sessionOptions(url, window.isSecureContext, native),
       autoRefreshToken: true,
       detectSessionInUrl: false,
       flowType: 'pkce',
