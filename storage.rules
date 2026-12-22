@@ -1,0 +1,24 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function validPhoto(uid, file) {
+      return signedIn() && request.auth.uid == uid && file.matches('[a-zA-Z0-9-]+[.]jpg') &&
+        request.resource.size > 0 && request.resource.size <= 5 * 1024 * 1024 &&
+        request.resource.contentType == 'image/jpeg';
+    }
+    match /{folder}/{uid}/{file} {
+      allow read: if signedIn() && folder in ['items', 'profiles'];
+      allow create: if folder in ['items', 'profiles'] && validPhoto(uid, file);
+    }
+    match /chats/{matchId}/{uid}/{file} {
+      function member(writing) {
+        let m = firestore.get(/databases/(default)/documents/matches/$(matchId)).data;
+        return signedIn() && request.auth.uid in m.userIds &&
+          (!writing || m.status in ['pending', 'confirmed']);
+      }
+      allow read: if member(false);
+      allow create: if validPhoto(uid, file) && member(true);
+    }
+  }
+}

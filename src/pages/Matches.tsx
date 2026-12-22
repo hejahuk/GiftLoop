@@ -1,0 +1,280 @@
+import { useState } from 'react'
+import { Score, RatePartner } from '../components/Rating'
+import { sameCity } from '../data/matching'
+import {
+  ArrowRightLeft,
+  Check,
+  CheckCheck,
+  ChevronRight,
+  MapPin,
+  MessageCircle,
+  PartyPopper,
+} from 'lucide-react'
+import {
+  Avatar,
+  Choice,
+  Confirm,
+  Empty,
+  ErrorNotice,
+  Modal,
+  Picture,
+  Spinner,
+  useAction,
+} from '../components/Common'
+import { firstName, type Pair, useApp } from '../state'
+
+function statusText({ match, partner, mine }: Pair) {
+  if (match.status === 'completed') return 'Swap completed'
+  if (match.status === 'confirmed') return 'Swap confirmed'
+  if (match.accepted.includes(mine.ownerId)) return 'Waiting for ' + firstName(partner)
+  if (match.accepted.includes(partner.id)) return firstName(partner) + ' accepted'
+  return 'New match'
+}
+
+export function Matches() {
+  const { pairs, go, open, detail, me } = useApp()
+  const [local, setLocal] = useState(false)
+  const active = detail === 'confirmed' ? 'confirmed' : 'pending'
+  const pending = pairs.filter(
+    (p) => p.match.status === 'pending' && (!local || sameCity(me.location, p.partner.location)),
+  )
+  const confirmed = pairs.filter((p) => p.match.status === 'confirmed')
+  const visible = active === 'pending' ? pending : confirmed
+  return (
+    <>
+      <div className="heading">
+        <h1>Matches</h1>
+        {active === 'pending' && (
+          <button
+            className={'btn small ' + (local ? '' : 'outline')}
+            aria-pressed={local}
+            onClick={() => setLocal(!local)}
+          >
+            <MapPin size={16} />
+            Same city
+          </button>
+        )}
+      </div>
+      <div className="toolbar">
+        <Choice
+          choices={[
+            ['pending', 'Matches', pending.length],
+            ['confirmed', 'In progress', confirmed.length],
+          ]}
+          active={active}
+          onChange={(v) => go('matches', v === 'confirmed' ? v : '')}
+        />
+      </div>
+      {local && active === 'pending' && !me.location ? (
+        <Empty
+          title="Add your city"
+          icon={MapPin}
+          action={
+            <button className="btn" onClick={() => open({ kind: 'profile' })}>
+              Edit profile
+            </button>
+          }
+        >
+          Set a city in your profile to see local matches.
+        </Empty>
+      ) : local && active === 'pending' && !pending.length ? (
+        <Empty
+          title="No matches in your city yet"
+          icon={MapPin}
+          action={
+            <button className="btn" onClick={() => setLocal(false)}>
+              Show all matches
+            </button>
+          }
+        >
+          We’ll show matches here when both profiles list the same city.
+        </Empty>
+      ) : visible.length === 0 ? (
+        <Empty
+          title={active === 'pending' ? 'No new matches yet' : 'No swaps in progress'}
+          icon={ArrowRightLeft}
+          action={
+            <button className="btn" onClick={() => go('items')}>
+              My Items
+            </button>
+          }
+        >
+          {active === 'pending'
+            ? 'We’ll show a match here when someone wants your item and offers one on your list.'
+            : 'Once you both accept, your confirmed swaps will appear here.'}
+        </Empty>
+      ) : (
+        <div className="match-grid">
+          {visible.map((pair) => (
+            <article key={pair.match.id} className="swap-card">
+              <button
+                className="w-full text-left"
+                onClick={() => open({ kind: 'swap', id: pair.match.id })}
+              >
+                <div className="flex items-center justify-between gap-2 mb-4">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Avatar person={pair.partner} size={36} />
+                    <div className="min-w-0">
+                      <strong className="block truncate">{pair.partner.name}</strong>
+                      {pair.partner.location && (
+                        <div className="truncate text-xs muted">{pair.partner.location}</div>
+                      )}
+                    </div>
+                  </div>
+                  <span className="tag">{statusText(pair)}</span>
+                </div>
+                <Exchange pair={pair} />
+                <div className="row-link justify-center mt-3 text-[var(--green)]">
+                  View details <ChevronRight size={17} />
+                </div>
+              </button>
+            </article>
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
+
+function Exchange({ pair, full = false }: { pair: Pair; full?: boolean }) {
+  const { mine, theirs } = pair
+  return (
+    <div className="exchange">
+      {[mine, theirs].map((item, i) => (
+        <div key={item.id} className="min-w-0">
+          <div className="relative">
+            <Picture className="swap-photo" src={item.photo} alt={item.name} />
+            {i === 0 && (
+              <span className="arrows">
+                <ArrowRightLeft size={20} />
+              </span>
+            )}
+          </div>
+          <span className="exchange-label">{i === 0 ? 'You give' : 'You get'}</span>
+          <h3>{item.name}</h3>
+          {full && (
+            <>
+              <div className="text-sm my-2 muted">{item.condition}</div>
+              <p className="text-sm leading-relaxed whitespace-pre-line">{item.description}</p>
+            </>
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function SwapDetails({ pair }: { pair?: Pair }) {
+  const { repo, go, open, me } = useApp()
+  const { run, busy, error } = useAction()
+  if (!pair)
+    return (
+      <Modal title="Swap unavailable">
+        <p className="modal-body">A listing changed or this swap is no longer available.</p>
+      </Modal>
+    )
+  const { partner, match } = pair
+  const accepted = match.accepted.includes(me.id)
+  const pending = match.status === 'pending'
+  const completed = match.status === 'completed'
+  return (
+    <Modal
+      title={completed ? 'Swap completed' : pending ? 'Match details' : 'Swap confirmed'}
+      wide
+      busy={busy}
+    >
+      <div className="modal-body stack">
+        <div className="flex items-center gap-3">
+          <Avatar person={partner} size={46} />
+          <div className="min-w-0">
+            <h3>{partner.name}</h3>
+            <Score person={partner} />
+            {partner.location && (
+              <p className="flex items-center gap-1 text-sm muted">
+                <MapPin size={14} />
+                {partner.location}
+              </p>
+            )}
+          </div>
+          <button className="btn outline small ml-auto" onClick={() => go('chats', match.id)}>
+            <MessageCircle size={17} />
+            {completed ? 'Chat history' : 'Message'}
+          </button>
+        </div>
+        <Exchange pair={pair} full />
+        <div className="notice flex items-center gap-3">
+          {completed ? (
+            <PartyPopper size={22} />
+          ) : pending ? (
+            <ArrowRightLeft size={20} />
+          ) : (
+            <CheckCheck size={22} />
+          )}
+          {completed
+            ? 'Swapped on ' +
+              new Date(match.updatedAt).toLocaleDateString(undefined, {
+                month: 'long',
+                day: 'numeric',
+                year: 'numeric',
+              })
+            : !pending
+              ? 'Both of you accepted. Arrange a meetup in chat, then mark the swap complete once you’ve traded items.'
+              : accepted
+                ? 'You accepted! Waiting for ' + firstName(partner) + ' to accept.'
+                : match.accepted.includes(partner.id)
+                  ? firstName(partner) + ' has accepted. Accept to reserve both items for this swap.'
+                  : 'Both of you need to accept to reserve these items. You can chat first.'}
+        </div>
+        {completed && <RatePartner pair={pair} />}
+        <ErrorNotice error={error} />
+        {pending && (
+          <div className="actions">
+            <button
+              disabled={busy}
+              className="btn outline red"
+              onClick={() => open({ kind: 'decline', id: match.id })}
+            >
+              Decline
+            </button>
+            <button
+              className="btn"
+              disabled={busy || accepted}
+              onClick={() => run(() => repo.accept(match.id))}
+            >
+              {busy ? <Spinner /> : <Check size={18} />}
+              {accepted ? 'Accepted' : 'Accept swap'}
+            </button>
+          </div>
+        )}
+        {match.status === 'confirmed' && (
+          <button className="btn" onClick={() => open({ kind: 'complete', id: match.id })}>
+            <CheckCheck size={20} />
+            Mark as completed
+          </button>
+        )}
+      </div>
+    </Modal>
+  )
+}
+
+export function Decision({ id, complete }: { id: string; complete: boolean }) {
+  const { repo, toast, go } = useApp()
+  return (
+    <Confirm
+      title={complete ? 'Have you exchanged items?' : 'Decline this match?'}
+      label={complete ? 'Complete swap' : 'Decline match'}
+      danger={!complete}
+      onConfirm={async () => {
+        if (complete) await repo.complete(id)
+        else await repo.decline(id)
+        if (complete) go('items', 'swapped')
+        else go('matches')
+        toast(complete ? 'Swap completed!' : 'Match declined. Your item is still active.')
+      }}
+    >
+      {complete
+        ? 'Confirm that you’ve both received your items. This will move the swap to your history and close the chat.'
+        : 'Both items will stay active and available for other matches. This conversation will close.'}
+    </Confirm>
+  )
+}

@@ -1,0 +1,68 @@
+export type Profile = {
+  id: string
+  name: string
+  photo: string
+  location: string
+  notifyMatches: boolean
+  notifyMessages: boolean
+  ratingCount?: number
+  ratingTotal?: number
+}
+export type ListingInput = {
+  name: string
+  photo: string
+  category: string
+  condition: string
+  description: string
+  wants: string[]
+}
+export type Listing = ListingInput & {
+  id: string
+  ownerId: string
+  status: 'active' | 'reserved' | 'swapped' | 'deleted'
+  createdAt: number
+  updatedAt: number
+  swapId?: string
+}
+export type Match = {
+  id: string
+  itemIds: [string, string]
+  userIds: [string, string]
+  status: 'pending' | 'confirmed' | 'completed' | 'declined' | 'cancelled'
+  accepted: string[]
+  createdAt: number
+  updatedAt: number
+}
+export type Message = {
+  id: string
+  matchId: string
+  senderId: string
+  text: string
+  photo: string
+  createdAt: number
+}
+export type Rating = { matchId: string; fromId: string; toId: string; stars: number }
+export type Snapshot = {
+  uid: string
+  profiles: Profile[]
+  listings: Listing[]
+  matches: Match[]
+  messages: Message[]
+  ratings?: Rating[]
+}
+export interface Repository {
+  subscribe(next: (data: Snapshot) => void, error: (e: Error) => void): () => void
+  editProfile(changes: Partial<Omit<Profile, 'id' | 'ratingCount' | 'ratingTotal'>>): Promise<void>
+  saveListing(input: ListingInput, id?: string): Promise<string>
+  deleteListing(id: string): Promise<void>
+  accept(id: string): Promise<void>
+  decline(id: string): Promise<void>
+  complete(id: string): Promise<void>
+  rate(id: string, stars: number): Promise<void>
+  sendMessage(matchId: string, text: string, photo?: string): Promise<void>
+  upload(file: Blob, kind: 'items' | 'profiles' | 'chats', matchId?: string): Promise<string>
+  signIn?(): Promise<void>
+  signOut?(): Promise<void>
+  switchUser?(id: string): Promise<void>
+  reset?(): Promise<void>
+}

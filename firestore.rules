@@ -1,0 +1,208 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function mine(uid) { return signedIn() && request.auth.uid == uid; }
+    function changedOnly(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+    function shortText(value, limit) {
+      return value is string && value.size() > 0 && value.size() <= limit;
+    }
+    function photo(url, folder) {
+      let path = '/v0/b/[^/]+/o/' + folder + '%2F' + request.auth.uid + '%2F[^/]+';
+      return shortText(url, 2048) && (
+        url.matches('https://firebasestorage[.]googleapis[.]com' + path) ||
+        (request.auth.token.aud == 'demo-giftloop' && url.matches('http://127[.]0[.]0[.]1:9199' + path))
+      );
+    }
+
+    function profilePath(id) {
+      return /databases/$(database)/documents/profiles/$(id);
+    }
+    function ratingPath(id) {
+      return /databases/$(database)/documents/profiles/$(request.auth.uid)/ratings/$(id);
+    }
+    function latestRating(target) {
+      return getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)/ratingIndex/$(target)).data.matchId;
+    }
+    function incremented(old, data, stars) {
+      return data.ratingCount is int && data.ratingTotal is int &&
+        data.ratingCount == old.get('ratingCount', 0) + 1 &&
+        data.ratingTotal == old.get('ratingTotal', 0) + stars;
+    }
+
+    match /profiles/{uid} {
+      function validProfile(data) {
+        return shortText(data.name, 100) && data.location is string && data.location.size() <= 140 &&
+          (data.photo == '' || photo(data.photo, 'profiles') ||
+           data.photo.matches('https://lh[0-9][.]googleusercontent[.]com/.*'));
+      }
+      function newRating() {
+        let path = ratingPath(latestRating(uid));
+        let review = getAfter(path).data;
+        return !exists(path) && review.toId == uid &&
+          incremented(resource.data, request.resource.data, review.stars);
+      }
+      allow read: if signedIn();
+      allow create: if mine(uid) && request.resource.data.keys().hasOnly(['name', 'photo', 'location']) &&
+        validProfile(request.resource.data);
+      allow update: if mine(uid) && changedOnly(['name', 'photo', 'location']) && validProfile(request.resource.data);
+      allow update: if signedIn() && !mine(uid) && changedOnly(['ratingCount', 'ratingTotal']) && newRating();
+
+      // Match IDs are unique within an author's private ratings collection.
+      match /ratings/{id} {
+        function validRating(r) {
+          let m = swap(id);
+          let target = profilePath(r.toId);
+          return r.keys().hasOnly(['matchId', 'fromId', 'toId', 'stars']) && r.matchId == id &&
+            r.fromId == uid && r.toId != uid && r.stars is int && r.stars >= 1 && r.stars <= 5 &&
+            m.status == 'completed' && uid in m.userIds && r.toId in m.userIds &&
+            latestRating(r.toId) == id && incremented(get(target).data, getAfter(target).data, r.stars);
+        }
+        allow read: if mine(uid);
+        allow create: if mine(uid) && validRating(request.resource.data);
+      }
+      // A write-only pointer allows the public profile rule to locate the new
+      // private rating using only the authenticated author and profile ID.
+      match /ratingIndex/{target} {
+        allow create, update: if mine(uid) && request.resource.data.keys().hasOnly(['matchId']) &&
+          request.resource.data.matchId.matches('[A-Za-z0-9-]{1,80}_[A-Za-z0-9-]{1,80}') &&
+          !exists(ratingPath(request.resource.data.matchId)) &&
+          getAfter(ratingPath(request.resource.data.matchId)).data.toId == target;
+      }
+    }
+    match /preferences/{uid} {
+      allow get: if mine(uid);
+      allow create, update: if mine(uid) &&
+        request.resource.data.keys().hasOnly(['notifyMatches', 'notifyMessages']) &&
+        request.resource.data.notifyMatches is bool && request.resource.data.notifyMessages is bool;
+    }
+
+    function item(id) {
+      return get(/databases/$(database)/documents/listings/$(id)).data;
+    }
+    function itemAfter(id) {
+      return getAfter(/databases/$(database)/documents/listings/$(id)).data;
+    }
+    function swap(id) {
+      return get(/databases/$(database)/documents/matches/$(id)).data;
+    }
+    function swapAfter(id) {
+      return getAfter(/databases/$(database)/documents/matches/$(id)).data;
+    }
+    function participant(data) {
+      return signedIn() && request.auth.uid in data.userIds;
+    }
+
+    match /listings/{id} {
+      function valid(data) {
+        let categories = [
+          'Backpack', 'Bag', 'Bicycle', 'Blanket', 'Blender', 'Board game', 'Book', 'Camera',
+          'Camera lens', 'Camping gear', 'Charger', 'Clothing', 'Coffee maker', 'Desk', 'Desk lamp',
+          'E-reader', 'Earbuds', 'Fitness gear', 'Furniture', 'Game console', 'Guitar', 'Headphones',
+          'Helmet', 'Home decor', 'Jacket', 'Jewelry', 'Keyboard', 'Kitchenware', 'Laptop',
+          'Luggage', 'Monitor', 'Mouse', 'Mug', 'Musical instrument', 'Notebook', 'Outdoor gear',
+          'Phone', 'Phone case', 'Plant', 'Power bank', 'Printer', 'Projector', 'Puzzle', 'Record player',
+          'Roller skates', 'Scooter', 'Shoes', 'Skateboard', 'Smartwatch', 'Speaker', 'Sports gear',
+          'Stationery', 'Sunglasses', 'Tablet', 'Tools', 'Toy', 'Tripod', 'TV', 'Video game',
+          'Vinyl record', 'Watch', 'Water bottle', 'Webcam', 'Yoga mat'
+        ];
+        return data.keys().hasOnly(['name', 'ownerId', 'photo', 'category', 'condition',
+          'description', 'wants', 'createdAt', 'updatedAt', 'status']) &&
+          data.status == 'active' && mine(data.ownerId) && data.updatedAt == request.time &&
+          shortText(data.name, 100) && photo(data.photo, 'items') &&
+          data.condition in ['New', 'Like new', 'Good', 'Fair'] &&
+          data.description is string && data.description.size() <= 3000 &&
+          data.category in categories && data.wants is list && data.wants.size() > 0 &&
+          data.wants.size() <= 64 && data.wants.toSet().size() == data.wants.size() &&
+          data.wants.hasOnly(categories);
+      }
+      function ownerEdit(old, data) {
+        return old.status == 'active' && mine(old.ownerId) && data.ownerId == old.ownerId &&
+          data.createdAt == old.createdAt && data.updatedAt == request.time &&
+          ((data.status == 'deleted' && data.keys().hasOnly(['ownerId', 'createdAt', 'updatedAt', 'status'])) ||
+           valid(data));
+      }
+      function pairedChange(old, data) {
+        let before = swap(data.swapId);
+        let after = swapAfter(data.swapId);
+        return changedOnly(['status', 'updatedAt', 'swapId']) && data.updatedAt == request.time &&
+          participant(after) && id in after.itemIds &&
+          ((old.status == 'active' && data.status == 'reserved' &&
+            before.status == 'pending' && after.status == 'confirmed') ||
+           (old.status == 'reserved' && old.swapId == data.swapId && data.status == 'swapped' &&
+            before.status == 'confirmed' && after.status == 'completed'));
+      }
+
+      allow read: if signedIn();
+      allow create: if signedIn() && id.matches('[a-zA-Z0-9-]{1,80}') &&
+        request.resource.data.createdAt == request.time && valid(request.resource.data);
+      allow update: if signedIn() &&
+        (ownerEdit(resource.data, request.resource.data) ||
+         ('swapId' in request.resource.data && pairedChange(resource.data, request.resource.data)));
+    }
+
+    // The two server timestamps bind an approval to the exact offers the user saw.
+    function current(m, a, b) {
+      return a.status == 'active' && b.status == 'active' &&
+        m.versions == [a.updatedAt, b.updatedAt];
+    }
+    function open(m) {
+      return current(m, itemAfter(m.itemIds[0]), itemAfter(m.itemIds[1]));
+    }
+
+    match /matches/{id} {
+      function validNew(m) {
+        let a = itemAfter(m.itemIds[0]);
+        let b = itemAfter(m.itemIds[1]);
+        return m.keys().hasOnly(['itemIds', 'userIds', 'status', 'accepted', 'createdAt', 'updatedAt', 'versions']) &&
+          m.itemIds is list && m.itemIds.size() == 2 && m.itemIds[0] < m.itemIds[1] &&
+          id == m.itemIds[0] + '_' + m.itemIds[1] &&
+          m.userIds == [a.ownerId, b.ownerId] && a.ownerId != b.ownerId && participant(m) &&
+          current(m, a, b) && a.category in b.wants && b.category in a.wants &&
+          m.status == 'pending' && m.accepted == [] &&
+          m.createdAt == request.time && m.updatedAt == request.time;
+      }
+      function locked(m, status) {
+        let a = itemAfter(m.itemIds[0]);
+        let b = itemAfter(m.itemIds[1]);
+        return a.status == status && b.status == status && a.swapId == id && b.swapId == id;
+      }
+      function progress(old, m) {
+        return changedOnly(['status', 'accepted', 'updatedAt']) && m.updatedAt == request.time && (
+          (old.status == 'pending' && current(old, item(old.itemIds[0]), item(old.itemIds[1])) && (
+            (m.status == 'declined' && m.accepted == old.accepted && open(old)) ||
+            (!(request.auth.uid in old.accepted) && m.accepted == old.accepted.concat([request.auth.uid]) &&
+              ((old.accepted.size() == 0 && m.status == 'pending' && open(old)) ||
+               (old.accepted.size() == 1 && m.status == 'confirmed' && locked(old, 'reserved'))))
+          )) ||
+          (old.status == 'confirmed' && m.status == 'completed' &&
+            m.accepted == old.accepted && locked(old, 'swapped'))
+        );
+      }
+
+      // A candidate transaction may check for a missing pair. Existing pairs are private.
+      allow get: if signedIn() && (resource == null || participant(resource.data));
+      allow list: if participant(resource.data);
+      allow create: if signedIn() && validNew(request.resource.data);
+      allow update: if participant(resource.data) && (
+        (resource.data.status in ['pending', 'declined'] &&
+          resource.data.versions != request.resource.data.versions && validNew(request.resource.data)) ||
+        progress(resource.data, request.resource.data));
+
+      match /messages/{messageId} {
+        function validMessage(data, m) {
+          return participant(m) && (m.status == 'confirmed' || (m.status == 'pending' && open(m))) &&
+            data.keys().hasOnly(['senderId', 'text', 'photo', 'createdAt']) &&
+            mine(data.senderId) && data.createdAt == request.time &&
+            data.text is string && data.text.size() <= 4000 &&
+            (data.text.size() > 0 || data.photo != '') &&
+            (data.photo == '' || photo(data.photo, 'chats%2F' + id));
+        }
+        allow read: if participant(swap(id));
+        allow create: if signedIn() && validMessage(request.resource.data, swapAfter(id));
+      }
+    }
+  }
+}

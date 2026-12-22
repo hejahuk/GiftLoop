@@ -1,0 +1,448 @@
+import { useEffect, useRef, useState } from 'react'
+import {
+  ArrowDownWideNarrow,
+  ArrowRight,
+  ArrowRightLeft,
+  Check,
+  ChevronDown,
+  Ellipsis,
+  Eye,
+  PackageOpen,
+  Pencil,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react'
+import {
+  Choice,
+  Confirm,
+  Empty,
+  ErrorNotice,
+  Modal,
+  PhotoPicker,
+  Picture,
+  Select,
+  Spinner,
+  useAction,
+} from '../components/Common'
+import { categories, conditions } from '../data/categories'
+import type { Listing } from '../data/types'
+import { stateLabel, timeAgo, useApp } from '../state'
+
+type Filter = 'active' | 'reserved' | 'swapped'
+const filters: Filter[] = ['active', 'reserved', 'swapped']
+const sorts = ['Newest first', 'Oldest first', 'Name A–Z']
+
+export function Items() {
+  const { go, open, items, detail, pairs, me } = useApp()
+  const filter: Filter = filters.find((k) => k === detail) ?? 'active'
+  const [sort, setSort] = useState(sorts[0])
+  const [menu, setMenu] = useState('')
+  const pending = pairs.filter(
+    (p) => p.match.status === 'pending' && !p.match.accepted.includes(me.id),
+  ).length
+  const filtered = items
+    .filter((i) => i.status === filter)
+    .sort((a, b) =>
+      sort === sorts[0]
+        ? b.createdAt - a.createdAt
+        : sort === sorts[1]
+          ? a.createdAt - b.createdAt
+          : a.name.localeCompare(b.name),
+    )
+  const add = (
+    <button className="btn add-btn" onClick={() => open({ kind: 'listing' })}>
+      <Plus size={21} strokeWidth={2.35} /> Add item
+    </button>
+  )
+
+  useEffect(() => {
+    function outside(e: Event) {
+      if (!(e.target as Element).closest('[data-popup]')) setMenu('')
+    }
+    function escape(e: KeyboardEvent) {
+      if (e.key === 'Escape') setMenu('')
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [])
+  function toggleMenu(id: string) {
+    setMenu(menu === id ? '' : id)
+  }
+  return (
+    <>
+      <div className="heading">
+        <h1>My Items</h1>
+        {add}
+      </div>
+      {me.notifyMatches && pending > 0 && filter === 'active' && (
+        <section className="match-banner">
+          <div className="banner-text">
+            <h2>
+              You’ve got {pending} new {pending === 1 ? 'match' : 'matches'}!
+            </h2>
+            <p>{pending === 1 ? 'Someone has' : 'People have'} what you’re looking for.</p>
+            <button onClick={() => go('matches')}>
+              View matches <ArrowRight size={18} />
+            </button>
+          </div>
+          <svg className="trail" viewBox="0 0 310 150" fill="none" aria-hidden>
+            <path
+              d="M0 160Q39 90 110 87C189 83 165 18 135 35C101 53 161 122 244 65L309 18"
+              stroke="currentColor"
+              strokeDasharray="6 8"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          </svg>
+          <img src="/images/exchange.webp" alt="" className="presents" />
+        </section>
+      )}
+      <div className="toolbar">
+        <Choice
+          choices={filters.map((id) => [
+            id,
+            stateLabel[id],
+            items.filter((it) => it.status === id).length,
+          ])}
+          active={filter}
+          onChange={(f) => go('items', f === 'active' ? '' : f)}
+        />
+        <div data-popup className="relative shrink-0 sort-wrap">
+          <button
+            className="sort"
+            aria-haspopup="true"
+            aria-expanded={menu === 'sort'}
+            aria-label={'Sort by ' + sort}
+            onClick={() => toggleMenu('sort')}
+          >
+            <ArrowDownWideNarrow size={18} />
+            <span>{sort}</span>
+            <ChevronDown size={16} />
+          </button>
+          {menu === 'sort' && (
+            <div className="popup">
+              {sorts.map((s) => (
+                <button
+                  key={s}
+                  onClick={() => {
+                    setSort(s)
+                    setMenu('')
+                  }}
+                >
+                  {s}
+                  {s === sort && <Check className="ml-auto" size={16} />}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      {filtered.length ? (
+        <section aria-label={stateLabel[filter] + ' items'} className="items-grid">
+          {filtered.map((item) => {
+            const show = () => {
+              setMenu('')
+              item.swapId ? open({ kind: 'swap', id: item.swapId }) : open({ kind: 'item', item })
+            }
+            return (
+              <article key={item.id} className="item-card">
+                <button className="card-main" onClick={show}>
+                  <div className="item-image">
+                    <Picture src={item.photo} alt="" />
+                    <span className="condition">{item.condition}</span>
+                  </div>
+                  <div className="card-info">
+                    <h2 className="truncate">{item.name}</h2>
+                    <div className="wants-label">
+                      <ArrowRightLeft size={16} /> Wants
+                    </div>
+                    <div className="tags">
+                      {item.wants.slice(0, 3).map((w) => (
+                        <span key={w}>{w}</span>
+                      ))}
+                      {item.wants.length > 3 && <span>+{item.wants.length - 3}</span>}
+                    </div>
+                  </div>
+                </button>
+                {item.status === 'active' && (
+                  <div className="card-tools" data-popup>
+                    <button
+                      aria-label={'Options for ' + item.name}
+                      aria-haspopup="true"
+                      aria-expanded={menu === item.id}
+                      className="more-btn"
+                      onClick={() => toggleMenu(item.id)}
+                    >
+                      <Ellipsis size={20} strokeWidth={2.6} />
+                    </button>
+                    {menu === item.id && (
+                      <div className="popup">
+                        <button onClick={show}>
+                          <Eye size={17} />
+                          View details
+                        </button>
+                        <button
+                          onClick={() => {
+                            setMenu('')
+                            open({ kind: 'listing', item })
+                          }}
+                        >
+                          <Pencil size={17} />
+                          Edit item
+                        </button>
+                        <button
+                          className="red"
+                          onClick={() => {
+                            setMenu('')
+                            open({ kind: 'delete', item })
+                          }}
+                        >
+                          <Trash2 size={17} />
+                          Delete item
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </article>
+            )
+          })}
+        </section>
+      ) : (
+        <Empty
+          title={
+            filter === 'active'
+              ? 'List your first item'
+              : filter === 'reserved'
+                ? 'No swaps in progress'
+                : 'No swaps yet'
+          }
+          icon={PackageOpen}
+          action={
+            filter === 'active' ? (
+              add
+            ) : (
+              <button className="btn" onClick={() => go('matches')}>
+                See matches
+              </button>
+            )
+          }
+        >
+          {filter === 'active'
+            ? 'Add a photo and choose what you’d like in return. We’ll look for a match.'
+            : filter === 'reserved'
+              ? 'Once you both accept a swap, your item will appear here.'
+              : 'Your completed swaps will appear here.'}
+        </Empty>
+      )}
+    </>
+  )
+}
+
+export function ItemDetails({ item }: { item: Listing }) {
+  const { open, pairs } = useApp()
+  const matches = pairs.filter((p) => p.mine.id === item.id)
+  return (
+    <Modal title="Item details">
+      <div className="modal-body stack">
+        <Picture src={item.photo} alt={item.name} className="detail-photo" />
+        <div>
+          <h2>{item.name}</h2>
+          <p className="muted text-sm mt-1">
+            {item.category} · {item.condition} · Listed {timeAgo(item.createdAt).toLowerCase()}
+          </p>
+        </div>
+        <p className="whitespace-pre-line">{item.description}</p>
+        <div>
+          <div className="wants-label mb-2">
+            <ArrowRightLeft size={16} />
+            Wants
+          </div>
+          <div className="tags">
+            {item.wants.map((w) => (
+              <span key={w}>{w}</span>
+            ))}
+          </div>
+        </div>
+        {matches.map(({ match, theirs }) => (
+          <button
+            className="row-link"
+            key={match.id}
+            onClick={() => open({ kind: 'swap', id: match.id })}
+          >
+            <Picture src={theirs.photo} className="thumbnail" alt="" />
+            Match with {theirs.name}
+            <ArrowRight size={18} />
+          </button>
+        ))}
+        <div className="actions">
+          <button className="btn outline red" onClick={() => open({ kind: 'delete', item })}>
+            <Trash2 size={16} /> Delete item
+          </button>
+          <button className="btn" onClick={() => open({ kind: 'listing', item })}>
+            <Pencil size={16} />
+            Edit item
+          </button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+export function DeleteItem({ item }: { item: Listing }) {
+  const { repo, open, toast } = useApp()
+  return (
+    <Confirm
+      title="Delete item?"
+      label="Delete item"
+      danger
+      onConfirm={async () => {
+        await repo.deleteListing(item.id)
+        open(null)
+        toast('Item deleted')
+      }}
+    >
+      Deleting <strong>{item.name}</strong> also closes its pending matches. This can’t be undone.
+    </Confirm>
+  )
+}
+
+export function ListingForm({ item }: { item?: Listing }) {
+  const { repo, go, toast, pairs } = useApp()
+  const { busy, run, error, setError } = useAction()
+  const [file, setFile] = useState<Blob | null>(null)
+  const [wants, setWants] = useState(item?.wants ?? [])
+  const submitLock = useRef(false)
+  function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (!file && !item?.photo) return setError('Please add a photo of your item.')
+    if (!wants.length) return setError('Choose at least one wanted item.')
+    if (submitLock.current) return
+    const values = new FormData(e.currentTarget)
+    const field = (key: string) => String(values.get(key) ?? '').trim()
+    if (!field('name')) return setError('Enter an item name.')
+    void run(async () => {
+      submitLock.current = true
+      try {
+        const photo = file ? await repo.upload(file, 'items') : item!.photo
+        await repo.saveListing(
+          {
+            name: field('name'),
+            description: field('description'),
+            category: field('category'),
+            condition: field('condition'),
+            wants,
+            photo,
+          },
+          item?.id,
+        )
+        go('items')
+        toast(item ? 'Changes saved' : 'Item listed')
+      } finally {
+        submitLock.current = false
+      }
+    })
+  }
+  return (
+    <Modal title={item ? 'Edit item' : 'Add item'} busy={busy}>
+      <form className="modal-body stack" onSubmit={submit}>
+        <PhotoPicker photo={file} setPhoto={setFile} original={item?.photo} />
+        <label className="field">
+          Item name
+          <input
+            name="name"
+            required
+            maxLength={100}
+            placeholder="e.g. Insulated water bottle"
+            defaultValue={item?.name}
+          />
+        </label>
+        <div className="form-grid">
+          <label className="field">
+            Category
+            <Select name="category" required defaultValue={item?.category ?? ''}>
+              <option disabled value="">
+                Select
+              </option>
+              {categories.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </Select>
+          </label>
+          <label className="field">
+            Condition
+            <Select name="condition" required defaultValue={item?.condition ?? ''}>
+              <option disabled value="">
+                Select
+              </option>
+              {conditions.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </Select>
+          </label>
+        </div>
+        <label className="field">
+          Description
+          <textarea
+            name="description"
+            maxLength={3000}
+            rows={3}
+            defaultValue={item?.description}
+            placeholder="Size, color, wear and anything else worth knowing"
+          />
+        </label>
+        <div>
+          <label className="field">
+            Wanted items
+            <Select
+              value=""
+              onChange={(e) => setWants([...wants, e.target.value])}
+              disabled={wants.length === categories.length}
+            >
+              <option value="" disabled>
+                {wants.length ? 'Add another item' : 'Choose what you’d like in return'}
+              </option>
+              {categories
+                .filter((c) => !wants.includes(c))
+                .map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+            </Select>
+          </label>
+          <p className="text-sm muted mt-2">Pick as many as you like. Any one can make a match.</p>
+          {wants.length > 0 && (
+            <div className="tags mt-3">
+              {wants.map((w) => (
+                <button
+                  key={w}
+                  type="button"
+                  onClick={() => setWants(wants.filter((v) => v !== w))}
+                  aria-label={'Remove ' + w}
+                >
+                  {w} <X size={14} />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        {item && pairs.some((pair) => pair.mine.id === item.id) && (
+          <p className="notice">
+            Saving changes checks for matches again and resets previous approvals.
+          </p>
+        )}
+        <ErrorNotice error={error} />
+        <button type="submit" className="btn w-full" disabled={busy}>
+          {busy && <Spinner />}
+          {item ? 'Save changes' : 'List item'}
+        </button>
+      </form>
+    </Modal>
+  )
+}
