@@ -471,3 +471,22 @@ test('swipes skip, save privately and open a real offer for review', async ({ pa
   await expect(page.getByText('Your wishlist is empty')).toBeVisible()
   await fitsScreen(page)
 })
+
+test('dragging a heart saves that card to the floating tray', async ({ page }) => {
+  await page.goto('/#explore')
+  const heart = button(page, 'Save Acoustic Guitar')
+  await heart.waitFor()
+  const box = (await heart.boundingBox())!
+  await page.mouse.move(box.x + 20, box.y + 20)
+  await page.mouse.down()
+  await page.mouse.move(box.x - 28, box.y + 46)
+  const tray = button(page, 'Open wishlist')
+  await expect(tray).toBeVisible()
+  const dest = (await tray.boundingBox())!
+  await page.mouse.move(dest.x + dest.width / 2, dest.y + dest.height / 2, { steps: 9 })
+  await page.mouse.up()
+  await expect(tray).toContainText('1')
+  await tray.click()
+  await expect(page.getByRole('article')).toHaveCount(1)
+  await expect(button(page, 'Unsave Acoustic Guitar')).toBeVisible()
+})

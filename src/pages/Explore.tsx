@@ -1,3 +1,4 @@
+import { DragItem } from '../components/DragItem'
 import { ListingChoice } from '../components/ListingChoice'
 import { useState } from 'react'
 import {
@@ -70,6 +71,7 @@ export function Explore() {
   const { data, me, pairs, open, repo, toast } = useApp()
   const [mode, setMode] = useState<'Browse' | 'Swipe' | 'Saved'>('Browse')
   const { run, busy, error } = useAction()
+  const [dragging, drag] = useState(false)
   const saved = new Set(me.saved)
   function save(id: string, value: boolean, done?: () => void) {
     void run(async () => {
@@ -187,51 +189,78 @@ export function Explore() {
       ) : mode === 'Swipe' ? (
         <SwipeDeck key={[query, category, local].join('/')} entries={results} save={save} busy={busy} />
       ) : (
-        <section className="items-grid" aria-label="Available items">
-          {results.map(({ item, owner }) => (
-            <article className="item-card" key={item.id}>
-              <button
-                className="card-main"
-                aria-label={'View ' + item.name}
-                onClick={() => open({ kind: 'explore', id: item.id })}
-              >
-                <div className="item-image">
-                  <Picture src={item.photo} alt="" />
-                  <span className="condition">{item.condition}</span>
-                  {requests.has(item.id) && <span className="request-flag">Request sent</span>}
-                </div>
-                <div className="card-info">
-                  <div className="flex items-center gap-2">
-                    <h2 className="truncate">{item.name}</h2>
-                    <ChevronRight className="ml-auto text-[var(--green)]" size={18} />
+        <>
+          <section className="items-grid" aria-label="Available items">
+            {results.map(({ item, owner }) => (
+              <article className="item-card" key={item.id}>
+                <button
+                  className="card-main"
+                  aria-label={'View ' + item.name}
+                  onClick={() => open({ kind: 'explore', id: item.id })}
+                >
+                  <div className="item-image">
+                    <Picture src={item.photo} alt="" />
+                    <span className="condition">{item.condition}</span>
+                    {requests.has(item.id) && <span className="request-flag">Request sent</span>}
                   </div>
-                  <div className="flex items-center gap-2 mt-2 mb-3 text-sm muted">
-                    <Avatar person={owner} size={25} />
-                    <span className="truncate">
-                      {firstName(owner)}
-                      {owner.location && ' · ' + owner.location}
-                    </span>
+                  <div className="card-info">
+                    <div className="flex items-center gap-2">
+                      <h2 className="truncate">{item.name}</h2>
+                      <ChevronRight className="ml-auto text-[var(--green)]" size={18} />
+                    </div>
+                    <div className="flex items-center gap-2 mt-2 mb-3 text-sm muted">
+                      <Avatar person={owner} size={25} />
+                      <span className="truncate">
+                        {firstName(owner)}
+                        {owner.location && ' · ' + owner.location}
+                      </span>
+                    </div>
+                    <div className="flex gap-2 items-center text-sm">
+                      <ArrowRightLeft className="text-[var(--green)]" size={16} />
+                      <span className="truncate">
+                        {item.wants.length
+                          ? 'Wants ' + item.wants.join(', ')
+                          : 'Wants specific listings'}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex gap-2 items-center text-sm">
-                    <ArrowRightLeft className="text-[var(--green)]" size={16} />
-                    <span className="truncate">
-                      {item.wants.length ? 'Wants ' + item.wants.join(', ') : 'Wants specific listings'}
-                    </span>
-                  </div>
-                </div>
-              </button>
-              <button
-                className="save-chip"
-                disabled={busy}
-                aria-label={(saved.has(item.id) ? 'Unsave ' : 'Save ') + item.name}
-                aria-pressed={saved.has(item.id)}
-                onClick={() => save(item.id, !saved.has(item.id))}
-              >
-                <Heart size={19} fill={saved.has(item.id) ? 'currentColor' : 'none'} />
-              </button>
-            </article>
-          ))}
-        </section>
+                </button>
+                <DragItem
+                  item={item}
+                  zone="wishlist"
+                  place={() => save(item.id, true)}
+                  onDragChange={drag}
+                  title="Tap to save or drag to the heart"
+                  className="save-chip"
+                  disabled={busy}
+                  aria-label={(saved.has(item.id) ? 'Unsave ' : 'Save ') + item.name}
+                  aria-pressed={saved.has(item.id)}
+                  onClick={() => save(item.id, !saved.has(item.id))}
+                >
+                  <Heart size={19} fill={saved.has(item.id) ? 'currentColor' : 'none'} />
+                </DragItem>
+              </article>
+            ))}
+          </section>
+          {(dragging || (mode === 'Browse' && count > 0)) && (
+            <button
+              className={'wish-tray' + (dragging ? ' catching' : '')}
+              aria-label="Open wishlist"
+              data-drop="wishlist"
+              onClick={() => {
+                setMode('Saved')
+                setLocal(false)
+                setQuery('')
+                setCategory('')
+                window.scrollTo(0, 0)
+              }}
+            >
+              {dragging && <span>Drop to save</span>}
+              <Heart size={58} fill="currentColor" strokeWidth={1} />
+              <b>{dragging ? '+' : count}</b>
+            </button>
+          )}
+        </>
       )}
     </>
   )

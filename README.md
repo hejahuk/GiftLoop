@@ -176,3 +176,5 @@ If Supabase reports “Anonymous sign-ins are disabled”, the project owner mus
 ### Swipe to Swap
 
 In Explore, switch to **Swipe**. Left skips a card for this deck, up saves it to your private wishlist, and right opens the offer picker. Sending a request always needs confirmation. The same actions work with buttons. Saves follow your Supabase account and disappear when the listing is withdrawn or reserved.
+
+Drag a card’s heart into the floating heart tray on a phone or desktop, or tap the heart to toggle it. Open the tray to see saved listings without search filters.
