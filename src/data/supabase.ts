@@ -1,3 +1,4 @@
+import { markDemoCopies, type preview } from './demoPhotos'
 import { createClient } from '@supabase/supabase-js'
 import { signInWithGoogle } from './googleAuth'
 import { sessionOptions } from './session'
@@ -24,11 +25,13 @@ function configure(): Repository {
   const urls = new Map<string, { signed: string; expires: number }>()
   const original = new Map<string, string>()
   const raw = (photo: string) => original.get(photo) ?? photo
+  const demoPreviews = new Map<string, ReturnType<typeof preview>>()
   let generation = 0
   function clearPhotos() {
     ++generation
     urls.clear()
     original.clear()
+    demoPreviews.clear()
   }
   async function pictures(state: Snapshot) {
     const current = generation
@@ -61,6 +64,7 @@ function configure(): Repository {
     for (const item of state.listings)
       item.angles = item.angles?.map((path) => urls.get(path)?.signed ?? '').filter(Boolean)
     for (const row of rows) row.photo = urls.get(row.photo)?.signed ?? ''
+    if (state.demoUsername) await markDemoCopies(state.listings, demoPreviews)
   }
   async function act(op: string, args: object = {}): Promise<string> {
     const { data, error } = await client.rpc('giftloop_act', { op, args })

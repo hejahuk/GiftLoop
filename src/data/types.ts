@@ -25,6 +25,7 @@ export type Listing = ListingInput & {
   ownerId: string
   revision?: number
   sealed?: boolean
+  demoCopyOf?: string
   status: 'active' | 'reserved' | 'swapped' | 'deleted'
   createdAt: number
   updatedAt: number

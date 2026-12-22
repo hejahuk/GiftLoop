@@ -1,3 +1,4 @@
+import { demoTrades } from '../components/DemoTrades'
 import { DemoAccounts } from '../components/DemoAccounts'
 import { EcoGarden } from '../components/EcoGarden'
 import { GoogleSignIn } from '../components/GoogleSignIn'
@@ -33,11 +34,14 @@ const notifications = [
 ] as const
 
 export function ProfilePage() {
-  const { me, items, repo, open, go, data } = useApp()
+  const { me, items, repo, open, go, data, pairs } = useApp()
   const { busy, run, error } = useAction()
   const account = useAction()
   const active = items.filter((item) => item.status === 'active').length
-  const reserved = items.filter((item) => item.status === 'reserved').length
+  const { grouped } = demoTrades(pairs, data.demoUsername)
+  const reserved = items.filter(
+    (item) => item.status === 'reserved' && !grouped.has(item.swapId ?? ''),
+  ).length
   const swapped = items.filter((item) => item.status === 'swapped').length
   return (
     <>

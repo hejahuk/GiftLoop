@@ -1,3 +1,4 @@
+import { demoTrades, EarlierTrades } from '../components/DemoTrades'
 import { BeforeAfter } from '../components/BeforeAfter'
 import { ItemSpin } from '../components/ItemSpin'
 import { Unwrap } from '../components/Unwrap'
@@ -55,7 +56,8 @@ export function Matches() {
         (sameCity(me.location, p.partner.location) &&
           (!p.loop || sameCity(me.location, p.loop[2].person.location)))),
   )
-  const confirmed = pairs.filter((p) => p.match.status === 'confirmed')
+  const { earlier, grouped } = demoTrades(pairs, data.demoUsername)
+  const confirmed = pairs.filter((p) => p.match.status === 'confirmed' && !grouped.has(p.match.id))
   const visible = active === 'pending' ? pending : confirmed
   return (
     <>
@@ -158,6 +160,7 @@ export function Matches() {
                   <ChevronRight size={17} />
                 </div>
               </button>
+              <EarlierTrades trades={earlier.get(pair.match.id)} />
             </article>
           ))}
         </div>

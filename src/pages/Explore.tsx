@@ -39,7 +39,13 @@ const ExploreMap = lazy(() => import('../components/ExploreMap'))
 function catalog(data: Snapshot) {
   const owners = new Map(data.profiles.map((p) => [p.id, p]))
   return data.listings
-    .filter((item) => item.ownerId !== data.uid && item.status === 'active' && owners.has(item.ownerId))
+    .filter(
+      (item) =>
+        item.ownerId !== data.uid &&
+        item.status === 'active' &&
+        owners.has(item.ownerId) &&
+        !(data.demoUsername && item.demoCopyOf),
+    )
     .map((item) => ({ item, owner: owners.get(item.ownerId)! }))
     .sort((a, b) => b.item.createdAt - a.item.createdAt)
 }

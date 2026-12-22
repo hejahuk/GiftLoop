@@ -1,3 +1,5 @@
+import { repeatedPhoto } from '../data/demoPhotos'
+import { demoTrades, EarlierTrades } from '../components/DemoTrades'
 import { AngleEditor, ItemSpin, type Angle } from '../components/ItemSpin'
 import { GiftMascot } from '../components/GiftMascot'
 import { useEffect, useRef, useState } from 'react'
@@ -82,9 +84,11 @@ function WantedTags({ item, compact = false }: { item: Listing; compact?: boolea
 
 export function Items() {
   const { go, open, items, detail, pairs, me, data, repo } = useApp()
+  const { earlier, grouped } = demoTrades(pairs, data.demoUsername)
+  const cards = items.filter((i) => !grouped.has(i.swapId ?? ''))
   const counts = {
     active: items.filter((item) => item.status === 'active').length,
-    reserved: items.filter((item) => item.status === 'reserved').length,
+    reserved: cards.filter((item) => item.status === 'reserved').length,
     swapped: items.filter((item) => item.status === 'swapped').length,
   }
   // A bare My Items link should still show listings after the last active item is reserved.
@@ -97,7 +101,7 @@ export function Items() {
   const pending = awaiting.length
   const hasLoop = awaiting.some((p) => !!p.loop)
   const hasRequest = awaiting.some((p) => !p.loop && p.match.requestedBy === p.partner.id)
-  const filtered = items
+  const filtered = cards
     .filter((i) => i.status === filter)
     .sort((a, b) =>
       sort === sorts[0]
@@ -227,7 +231,11 @@ export function Items() {
             }
             return (
               <article key={item.id} className="item-card">
-                <button className="card-main" onClick={show}>
+                <button
+                  className="card-main"
+                  style={item.swapId && earlier.has(item.swapId) ? { height: 'auto' } : undefined}
+                  onClick={show}
+                >
                   <div className="item-image">
                     <Picture src={item.photo} alt="" />
                   </div>
@@ -253,6 +261,7 @@ export function Items() {
                     )}
                   </div>
                 </button>
+                {item.swapId && <EarlierTrades trades={earlier.get(item.swapId)} />}
                 {item.status === 'active' && (
                   <div className="card-tools" data-popup>
                     <button
@@ -473,6 +482,24 @@ export function ListingForm({
           if (!response.ok)
             throw new Error('Couldn’t load the sample photo. Choose another photo or try again.')
           upload = await response.blob()
+        }
+        if (data.demoUsername && !mystery) {
+          const others = items.filter(
+            (i) =>
+              i.id !== item?.id &&
+              !i.mystery &&
+              i.status !== 'swapped' &&
+              i.category === field('category'),
+          )
+          const normalize = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ')
+          if (
+            others.some((i) => normalize(i.name) === normalize(field('name'))) ||
+            (upload && (await repeatedPhoto(upload, others)))
+          ) {
+            throw new Error(
+              'This demo item is already active or arranged. Choose a different item or edit the existing listing.',
+            )
+          }
         }
         const photo = upload ? await repo.upload(upload, mystery ? 'mystery' : 'items') : item!.photo
         const uploaded: string[] = []
