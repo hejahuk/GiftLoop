@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const photo = 'public/images/mug.jpg'
 const toy = 'Wooden train set'
@@ -445,6 +445,52 @@ test('the interactive gift loads on demand and yields to reduced motion', async 
   await expect(poster).toBeVisible()
   await button(page, 'View matches').click()
   await expect(page.getByRole('heading', { name: 'Matches', exact: true })).toBeVisible()
+})
+
+async function expectFullPhoto(photo: Locator) {
+  await expect(photo).toBeVisible()
+  const fits = await photo.evaluate(async (img: HTMLImageElement) => {
+    await img.decode()
+    const fit = getComputedStyle(img).objectFit
+    const scaledHeight = (img.clientWidth * img.naturalHeight) / img.naturalWidth
+    return fit === 'contain' || fit === 'scale-down' || Math.abs(img.clientHeight - scaledHeight) <= 1
+  })
+  expect(fits, 'The entire item should fit in its photo frame').toBe(true)
+}
+
+test('full item photos stay visible from Explore through the Swap Room', async ({ page }) => {
+  await page.goto('/#explore')
+  await expectFullPhoto(button(page, 'View Acoustic Guitar').locator('.item-image img'))
+  await button(page, 'Swipe').click()
+  const guitar = page.getByRole('img', { name: 'Acoustic Guitar' })
+  await expectFullPhoto(guitar)
+  const gap = await guitar.evaluate((img) => {
+    const caption = document.querySelector('.deck-caption')!
+    return caption.getBoundingClientRect().top - img.getBoundingClientRect().bottom
+  })
+  expect(gap, 'Swipe captions should sit below the photo').toBeGreaterThanOrEqual(-1)
+  for (const action of ['Skip', 'Save', 'Interested']) {
+    await expect(button(page, action)).toBeEnabled()
+  }
+  await button(page, 'Interested').press('Enter')
+  const room = page.getByRole('dialog')
+  await expectFullPhoto(room.getByRole('img', { name: 'Acoustic Guitar' }))
+  await button(page, 'Close').click()
+  await navigate(page, 'Matches')
+  const speaker = page.getByRole('img', { name: 'JBL Portable Speaker' })
+  await expectFullPhoto(speaker)
+  await speaker.click()
+  const photos = room.locator('.exchange img.swap-photo')
+  await expect(photos).toHaveCount(2)
+  for (const photo of await photos.all()) await expectFullPhoto(photo)
+  await button(page, 'Enlarge photo of JBL Portable Speaker').click()
+  const expanded = page.getByRole('dialog', { name: 'JBL Portable Speaker' })
+  await expectFullPhoto(expanded.getByRole('img', { name: 'JBL Portable Speaker' }))
+  await page.keyboard.press('Escape')
+  await expect(expanded).toHaveCount(0)
+  await expect(photos).toHaveCount(2)
+  await expect(button(page, 'Accept swap')).toBeEnabled()
+  await fitsScreen(page)
 })
 
 test('swipes skip, save privately and open a real offer for review', async ({ page }) => {

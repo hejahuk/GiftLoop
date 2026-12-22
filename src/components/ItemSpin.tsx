@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Rotate3D, X } from 'lucide-react'
+import { useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { ChevronLeft, ChevronRight, Maximize2, Rotate3D, X } from 'lucide-react'
 import type { Listing } from '../data/types'
-import { compressPhoto, ErrorNotice, Picture, Spinner, useAction, usePreview } from './Common'
+import { compressPhoto, ErrorNotice, Modal, Picture, Spinner, useAction, usePreview } from './Common'
 import './spin.css'
 
 export type Angle = Blob | string
@@ -75,6 +76,39 @@ export function AngleEditor({
   )
 }
 
+export function EnlargePhoto({
+  item,
+  src = item.photo,
+  children,
+}: {
+  item: Listing
+  src?: string
+  children: ReactNode
+}) {
+  const [expanded, setExpanded] = useState(false)
+  if (!src || item.sealed) return <>{children}</>
+  return (
+    <>
+      <button
+        type="button"
+        className="enlarge-photo"
+        aria-label={'Enlarge photo of ' + item.name}
+        aria-haspopup="dialog"
+        onClick={() => setExpanded(true)}
+      >
+        {children}
+      </button>
+      {expanded &&
+        createPortal(
+          <Modal title={item.name} wide onClose={() => setExpanded(false)}>
+            <Picture className="w-full max-h-[72dvh] object-contain" src={src} alt={item.name} />
+          </Modal>,
+          document.body,
+        )}
+    </>
+  )
+}
+
 export function ItemSpin({ item, small = false }: { item: Listing; small?: boolean }) {
   const frames = [item.photo, ...(item.angles ?? [])]
   const [index, set] = useState(0)
@@ -82,7 +116,12 @@ export function ItemSpin({ item, small = false }: { item: Listing; small?: boole
   const position = index % frames.length
   const move = (n: number) => set(((n % frames.length) + frames.length) % frames.length)
   const style = small ? 'swap-photo' : 'detail-photo'
-  if (frames.length === 1) return <Picture className={style} src={item.photo} alt={item.name} />
+  if (frames.length === 1)
+    return (
+      <EnlargePhoto item={item}>
+        <Picture className={style} src={item.photo} alt={item.name} />
+      </EnlargePhoto>
+    )
   return (
     <section className="item-spin" aria-label={'Rotate ' + item.name}>
       <div
@@ -110,11 +149,6 @@ export function ItemSpin({ item, small = false }: { item: Listing; small?: boole
             <Picture src={src} alt={item.name} />
           </div>
         ))}
-        {!small && (
-          <span>
-            <Rotate3D size={17} /> Drag to rotate
-          </span>
-        )}
       </div>
       <div className="angle-controls">
         <button aria-label="Previous angle" onClick={() => move(position - 1)}>
@@ -126,7 +160,11 @@ export function ItemSpin({ item, small = false }: { item: Listing; small?: boole
         <button aria-label="Next angle" onClick={() => move(position + 1)}>
           <ChevronRight size={19} />
         </button>
+        <EnlargePhoto item={item} src={frames[position]}>
+          <Maximize2 size={16} />
+        </EnlargePhoto>
       </div>
+      {!small && <p className="mt-1 text-center muted text-xs">Drag to rotate</p>}
     </section>
   )
 }

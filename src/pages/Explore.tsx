@@ -222,10 +222,12 @@ export function Explore() {
                 >
                   <div className={item.mystery ? 'item-image mystery-photo' : 'item-image'}>
                     <Picture src={item.photo} alt="" />
-                    <span className="condition">{item.mystery ?? item.condition}</span>
-                    {requests.has(item.id) && <span className="request-flag">Request sent</span>}
                   </div>
                   <div className="card-info">
+                    <div className="item-meta">
+                      <span className="condition">{item.mystery ?? item.condition}</span>
+                      {requests.has(item.id) && <span className="request-flag">Request sent</span>}
+                    </div>
                     <div className="flex items-center gap-2">
                       <h2 className="truncate">{item.name}</h2>
                       <ChevronRight className="ml-auto text-[var(--green)]" size={18} />

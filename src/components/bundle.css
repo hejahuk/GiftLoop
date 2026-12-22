@@ -59,7 +59,7 @@
 .bundle-box img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   border-radius: 11px;
   box-shadow: 0 3px 8px #2d362815;
   border: 2px solid white;
@@ -104,7 +104,7 @@
   border-radius: 8px;
   width: 100%;
   height: 72px;
-  object-fit: cover;
+  object-fit: contain;
   pointer-events: none;
 }
 .bundle-rack span {

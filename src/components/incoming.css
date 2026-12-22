@@ -19,7 +19,8 @@
   height: 34px;
   border-radius: 7px;
   border: 2px solid white;
-  object-fit: cover;
+  object-fit: contain;
+  background: white;
   transform: translateX(var(--x, 0)) rotate(var(--turn, -5deg));
 }
 .incoming-box :nth-child(2):not(svg) {

@@ -98,6 +98,8 @@ export function Modal({
       ref={dialog}
       className={wide ? 'wide' : ''}
       onCancel={(e) => {
+        // A photo preview can sit above an open offer. Dismiss only the top dialog.
+        e.stopPropagation()
         e.preventDefault()
         if (!busy) onClose ? onClose() : open(null)
       }}

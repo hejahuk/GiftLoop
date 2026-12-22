@@ -4,6 +4,7 @@ import type { Listing } from '../data/types'
 import { firstName, useApp, type Pair } from '../state'
 import { ErrorNotice, Modal, Picture, Spinner, useAction } from './Common'
 import { DragItem } from './DragItem'
+import { EnlargePhoto } from './ItemSpin'
 import './bundle.css'
 
 export function BundleView({ pair, full }: { pair: Pair; full: boolean }) {
@@ -20,7 +21,13 @@ export function BundleView({ pair, full }: { pair: Pair; full: boolean }) {
             </span>
             {group.map((item) => (
               <div className="bundle-line" key={item.id}>
-                <Picture className="thumbnail" src={item.photo} alt="" />
+                {full ? (
+                  <EnlargePhoto item={item}>
+                    <Picture className="thumbnail" src={item.photo} alt={item.name} />
+                  </EnlargePhoto>
+                ) : (
+                  <Picture className="thumbnail" src={item.photo} alt="" />
+                )}
                 <div>
                   <strong>{item.name}</strong>
                   {full && <span className="block text-xs muted">{item.condition}</span>}

@@ -63,7 +63,7 @@ function WantedTags({ item, compact = false }: { item: Listing; compact?: boolea
           key={other.id}
           onClick={() => open({ kind: 'explore', id: other.id, offerId: item.id })}
         >
-          <Picture src={other.photo} alt="" className="size-6 rounded-full object-cover" />
+          <Picture src={other.photo} alt="" className="size-6 object-contain" />
           {other.name}
           {retry ? ' · Request again' : ''}
           <ArrowRight size={14} />
@@ -230,11 +230,13 @@ export function Items() {
                 <button className="card-main" onClick={show}>
                   <div className="item-image">
                     <Picture src={item.photo} alt="" />
-                    <span className="condition">
-                      {item.mystery ? 'Mystery · ' + item.mystery : item.condition}
-                    </span>
                   </div>
                   <div className="card-info">
+                    <div className="item-meta">
+                      <span className="condition">
+                        {item.mystery ? 'Mystery · ' + item.mystery : item.condition}
+                      </span>
+                    </div>
                     <h2 className="truncate">{item.name}</h2>
                     {swap ? (
                       <div className="wants-label">

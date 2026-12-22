@@ -38,7 +38,7 @@
   inset: 0;
   height: 100%;
   width: 100%;
-  object-fit: cover;
+  object-fit: contain;
   background: #f0f1e9;
 }
 .compare-frame input {

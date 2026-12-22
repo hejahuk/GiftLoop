@@ -34,7 +34,7 @@
 .loop-stack > * {
   width: 40px;
   height: 40px;
-  object-fit: cover;
+  object-fit: contain;
   background: var(--mint);
   border: 2px solid white;
   border-radius: 50%;
@@ -87,7 +87,7 @@
   height: 100%;
   border: 3px solid white;
   box-shadow: 0 2px 8px #0a472221;
-  object-fit: cover;
+  object-fit: contain;
   border-radius: 32%;
 }
 .loop-node > div > svg {
@@ -156,7 +156,7 @@
 }
 .loop-info > :first-child {
   width: 32%;
-  object-fit: cover;
+  object-fit: contain;
   aspect-ratio: 1;
   border-radius: 10px;
 }

@@ -34,7 +34,8 @@
   width: 48px;
   height: 54px;
   border-radius: 9px;
-  object-fit: cover;
+  object-fit: contain;
+  background: white;
   border: 3px solid white;
 }
 @media (prefers-reduced-motion: no-preference) {

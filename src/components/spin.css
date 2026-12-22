@@ -1,6 +1,12 @@
+.enlarge-photo {
+  display: block;
+  cursor: zoom-in;
+}
+.enlarge-photo:has(.detail-photo, .swap-photo) {
+  width: 100%;
+}
 .angle-editor summary,
-.angle-controls,
-.spin-stage span:not(.fallback) {
+.angle-controls {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -39,22 +45,20 @@
   height: 100%;
   object-fit: contain;
 }
-.spin-stage span:not(.fallback) {
-  position: absolute;
-  bottom: 10px;
-  left: 10px;
-  padding: 5px 10px;
-  background: white;
-  border-radius: 16px;
-  font-size: 0.78rem;
-  pointer-events: none;
-}
 .angle-controls {
   justify-content: center;
+  flex-wrap: wrap;
   margin-top: 5px;
   gap: 3px;
   font-variant-numeric: tabular-nums;
   font-size: 0.8rem;
+}
+.swap-photo + .angle-controls button {
+  width: clamp(30px, 8vw, 38px);
+  height: clamp(30px, 8vw, 38px);
+}
+.swap-photo + .angle-controls span {
+  min-width: 34px;
 }
 .angle-controls button {
   display: grid;

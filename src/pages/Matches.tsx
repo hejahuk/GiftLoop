@@ -180,24 +180,24 @@ function Exchange({
   const confirmed = full && match.status === 'confirmed'
   if (pair.bundle) return <BundleView pair={pair} full={full} />
   return (
-    <div className="exchange">
+    <div className="exchange photo-pair">
       {[mine, theirs].map((item, i) => (
         <div key={item.id} className="min-w-0">
+          {full &&
+            match.status !== 'completed' &&
+            (match.accepted.includes(item.ownerId) ? (
+              <span className="room-status accepted">
+                <Check size={14} /> Accepted
+              </span>
+            ) : (
+              <span className="room-status">Reviewing</span>
+            ))}
           <div className="relative">
             {full ? (
               <ItemSpin item={item} small />
             ) : (
               <Picture className="swap-photo" src={item.photo} alt={item.name} />
             )}
-            {full &&
-              match.status !== 'completed' &&
-              (match.accepted.includes(item.ownerId) ? (
-                <span className="room-status accepted">
-                  <Check size={14} /> Accepted
-                </span>
-              ) : (
-                <span className="room-status">Reviewing</span>
-              ))}
             {i === 0 && (
               <span className={confirmed ? 'arrows room-success' : 'arrows'}>
                 {confirmed ? <Check size={21} strokeWidth={3} /> : <ArrowRightLeft size={20} />}

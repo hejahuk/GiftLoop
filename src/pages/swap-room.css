@@ -2,16 +2,13 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  position: absolute;
-  top: 8px;
-  left: 8px;
+  margin-bottom: 8px;
   color: var(--ink);
-  background: white;
+  background: #f0f3ee;
   border-radius: 18px;
   font-weight: 650;
   font-size: 0.75rem;
   padding: 4px 9px;
-  box-shadow: 0 1px 5px #12362214;
 }
 .room-status.accepted,
 .arrows.room-success {
@@ -69,8 +66,6 @@
   .room-status {
     font-size: 0.69rem;
     gap: 2px;
-    left: 6px;
-    top: 6px;
     padding-inline: 6px;
   }
 }
