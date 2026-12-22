@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { signInWithGoogle } from './googleAuth'
+import { sessionOptions } from './session'
 import { demo } from './demo'
 import type { Repository, Snapshot } from './types'
 
@@ -12,7 +13,7 @@ function configure(): Repository {
     throw new Error('Provide both the Supabase URL and a public publishable key.')
   const client = createClient(url, key, {
     auth: {
-      persistSession: false,
+      ...sessionOptions(url, location.hostname, native),
       autoRefreshToken: true,
       detectSessionInUrl: false,
       flowType: 'pkce',

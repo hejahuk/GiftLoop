@@ -13,6 +13,7 @@ function session(id: 'guest' | 'member') {
     user: {
       id,
       is_anonymous: id === 'guest',
+      app_metadata: { provider: id === 'guest' ? 'anonymous' : 'google' },
       user_metadata: id === 'guest' ? {} : { full_name: 'Alice Chang' },
     },
   }
@@ -20,7 +21,7 @@ function session(id: 'guest' | 'member') {
 
 // Keep the Supabase SDK, popup and callback real. Only the external services are simulated.
 async function openProfile(page: Page, result: 'success' | 'denied' | 'disabled' | 'android') {
-  const calls = { settings: 0, authorize: 0, token: 0, logout: 0 }
+  const calls = { signup: 0, settings: 0, authorize: 0, token: 0, logout: 0 }
   const context = page.context()
   let challenge: string | null = null
   await context.routeWebSocket('wss://mock.supabase.co/**', () => {})
@@ -33,12 +34,15 @@ async function openProfile(page: Page, result: 'success' | 'denied' | 'disabled'
     const id = member ? 'member' : 'guest'
     switch (pathname) {
       case '/auth/v1/signup':
+        calls.signup++
         return route.fulfill({ json: session('guest') })
       case '/auth/v1/settings':
         calls.settings++
         return route.fulfill({ json: { external: { google: result !== 'disabled' } } })
       case '/auth/v1/authorize': {
         calls.authorize++
+        // The guest credentials and pending PKCE verifier must stay in memory.
+        await expectStorage(page)
         expect(searchParams.get('provider')).toBe('google')
         expect(searchParams.get('code_challenge_method')?.toLowerCase()).toBe('s256')
         challenge = searchParams.get('code_challenge')
@@ -57,11 +61,21 @@ async function openProfile(page: Page, result: 'success' | 'denied' | 'disabled'
       }
       case '/auth/v1/token': {
         calls.token++
+        if (searchParams.get('grant_type') === 'refresh_token') {
+          expect(request.postDataJSON().refresh_token).toBe('member-refresh')
+          return route.fulfill({ json: { ...session('member'), refresh_token: 'rotated-refresh' } })
+        }
         expect(searchParams.get('grant_type')).toBe('pkce')
         const { auth_code, code_verifier } = request.postDataJSON()
         expect(auth_code).toBe('test-code')
         expect(createHash('sha256').update(code_verifier).digest('base64url')).toBe(challenge)
-        return route.fulfill({ json: session('member') })
+        return route.fulfill({
+          json: {
+            ...session('member'),
+            provider_token: 'google-access',
+            provider_refresh_token: 'google-refresh',
+          },
+        })
       }
       case '/auth/v1/logout':
         calls.logout++
@@ -91,29 +105,62 @@ async function openProfile(page: Page, result: 'success' | 'denied' | 'disabled'
   return calls
 }
 
-async function expectNoStorage(page: Page) {
-  expect(
-    await page.evaluate(async () => [
-      localStorage.length,
-      sessionStorage.length,
-      (await indexedDB.databases()).length,
-    ]),
-  ).toEqual([0, 0, 0])
+async function expectStorage(page: Page, signedIn = false) {
+  const storage = await page.evaluate(async () => ({
+    local: localStorage.length,
+    tab: Object.values(sessionStorage),
+    databases: (await indexedDB.databases()).length,
+  }))
+  expect(storage.local).toBe(0)
+  expect(storage.tab.join('')).not.toContain('provider_token')
+  expect(storage.tab.join('')).not.toContain('provider_refresh_token')
+  expect(storage.databases).toBe(0)
+  expect(storage.tab).toEqual(signedIn ? [expect.stringContaining('member-token')] : [])
 }
 
-test('Google sign-in exchanges a PKCE code, switches profile and signs out to guest', async ({
-  page,
-}) => {
+test('Google sign-in survives a localhost reload in this tab until sign-out', async ({ page }) => {
   const calls = await openProfile(page, 'success')
+  const member = page.getByRole('heading', { name: 'Alice Chang' })
+  const guest = page.getByRole('heading', { name: 'Guest' })
+  await expectStorage(page)
   await signIn(page).click()
-  await expect(page.getByRole('heading', { name: 'Alice Chang' })).toBeVisible()
-  await expectNoStorage(page)
+  await expect(member).toBeVisible()
+  await expectStorage(page, true)
+
+  await page.reload()
+  await expect(member).toBeVisible()
+  await expectStorage(page, true)
+  expect(calls).toEqual({ signup: 1, settings: 1, authorize: 1, token: 1, logout: 0 })
+
   await page.getByRole('button', { name: 'Sign out' }).click()
   await expect(page.getByRole('heading', { name: 'My Items' })).toBeVisible()
   await profile(page).click()
-  await expect(page.getByRole('heading', { name: 'Guest' })).toBeVisible()
-  expect(calls).toEqual({ settings: 1, authorize: 1, token: 1, logout: 1 })
-  await expectNoStorage(page)
+  await expect(guest).toBeVisible()
+  await expectStorage(page)
+  await page.reload()
+  await expect(guest).toBeVisible()
+  await expectStorage(page)
+  expect(calls).toEqual({ signup: 3, settings: 1, authorize: 1, token: 1, logout: 1 })
+})
+
+test('an expired localhost session renews on reload without another Google sign-in', async ({
+  page,
+}) => {
+  const calls = await openProfile(page, 'success')
+  const member = page.getByRole('heading', { name: 'Alice Chang' })
+  await signIn(page).click()
+  await expect(member).toBeVisible()
+  await page.evaluate(() => {
+    const key = sessionStorage.key(0)!
+    const stored = JSON.parse(sessionStorage.getItem(key)!)
+    sessionStorage.setItem(key, JSON.stringify({ ...stored, expires_at: 1 }))
+  })
+  await page.reload()
+  await expect(member).toBeVisible()
+  expect(await page.evaluate(() => JSON.parse(Object.values(sessionStorage)[0]).refresh_token)).toBe(
+    'rotated-refresh',
+  )
+  expect(calls).toEqual({ signup: 1, settings: 1, authorize: 1, token: 2, logout: 0 })
 })
 
 for (const outcome of ['disabled', 'denied'] as const) {
@@ -124,12 +171,13 @@ for (const outcome of ['disabled', 'denied'] as const) {
     await expect(page.getByRole('heading', { name: 'Guest' })).toBeVisible()
     await expect(signIn(page)).toBeEnabled()
     expect(calls).toEqual({
+      signup: 1,
       settings: 1,
       authorize: outcome === 'disabled' ? 0 : 1,
       token: 0,
       logout: 0,
     })
-    await expectNoStorage(page)
+    await expectStorage(page)
   })
 }
 
@@ -168,6 +216,6 @@ test('Android opens the system browser and accepts only the GiftLoop OAuth deep 
   const calls = await openProfile(page, 'android')
   await signIn(page).click()
   await expect(page.getByRole('heading', { name: 'Alice Chang' })).toBeVisible()
-  expect(calls).toEqual({ settings: 1, authorize: 1, token: 1, logout: 0 })
-  await expectNoStorage(page)
+  expect(calls).toEqual({ signup: 1, settings: 1, authorize: 1, token: 1, logout: 0 })
+  await expectStorage(page)
 })

@@ -14,7 +14,7 @@ cp .env.example .env
 npm run dev
 ```
 
-Open the URL printed by Vite. Leave both variables blank for a temporary demo. It has four sample users, works entirely in memory and resets on refresh. Tabs are independent. No app data or authentication tokens are saved to localStorage, sessionStorage or IndexedDB. If Supabase fails, choose **Open temporary demo** on the error screen to use sample data. Reload to retry Supabase. Demo edits never sync.
+Open the URL printed by Vite. Leave both variables blank for a temporary demo. It has four sample users, works entirely in memory and resets on refresh. Tabs are independent. The demo never saves data to browser storage. If Supabase fails, choose **Open temporary demo** on the error screen to use sample data. Reload to retry Supabase. Demo edits never sync.
 
 ## Android demo with Tauri 2
 
@@ -78,7 +78,9 @@ com.hejahuk.giftloop://auth/callback
 
 Serve `/oauth-callback.html` as a static file at the app origin. Allow the sign-in popup and keep the original tab open. On Android, keep the app running until the system browser returns to GiftLoop. The original tab or WebView uses its in-memory PKCE verifier to exchange the returned code. Check that Profile displays the Google account, sign out, and sign back in to confirm your profile returns. Use separate browser profiles for two-person swap testing.
 
-**Session behavior.** Auth tokens stay in memory. A reload creates a new guest identity. Guest listings remain in Supabase but the old guest loses access. Google sign-in switches accounts and does not transfer guest listings. Sign in before posting to retain access. This migration starts with empty live tables. It does not import or erase data left by older browser or Firebase versions.
+**Session behavior.** On `localhost`, `127.0.0.1` and `[::1]`, Google sign-in survives refreshes in the same browser tab. GiftLoop keeps the signed-in Supabase session in `sessionStorage`, scoped to the app origin and project. Sign out to clear it. Google provider tokens, PKCE verifiers, guest sessions and swap data stay out of browser storage. Deployed web and native builds keep authentication in memory.
+
+Refreshing as a guest creates a new guest identity. Guest listings remain in Supabase but the old guest loses access. Google sign-in switches accounts and does not transfer guest listings. Sign in before posting to retain access. This migration starts with empty live tables. It does not import or erase data left by older browser or Firebase versions.
 
 ## Demo walkthrough
 
@@ -97,7 +99,7 @@ For a fresh match, list a Toy as Min and select Mug, Backpack and Phone as wante
 ## Verification and hosting
 
 - `npm test` runs demo tests and applies the SQL migration to in-memory PostgreSQL with simulated Supabase roles, Auth and Storage tables. It checks matching, access control, conflicting confirmations, chat, ratings and read markers.
-- `npm run test:oauth` exercises the Supabase SDK with simulated provider responses. It checks PKCE, account switching, cancellation, disabled Google sign-in and empty browser storage.
+- `npm run test:oauth` exercises the Supabase SDK with simulated provider responses. It checks PKCE, account switching, cancellation, disabled Google sign-in, localhost session restoration, token renewal and sign-out cleanup.
 - `npm run test:e2e` runs the temporary demo in mobile and desktop Chromium. Install with `npx playwright install chromium` if system Chromium is unavailable.
 - `npm run build` checks TypeScript and produces `dist/`. Use `npm run preview` for a local production check. Serve the app at the root of an HTTPS origin.
 - Firebase Hosting remains an optional static host. With the Firebase CLI installed and a hosting project selected, `npm run deploy` deploys hosting only. It never deploys database or storage rules.
