@@ -527,3 +527,28 @@ test('an item can be turned through ordered photo angles', async ({ page }) => {
   await expect(page.locator('.angle-controls')).toContainText('1 / 3')
   await fitsScreen(page)
 })
+
+test('a bundle is dragged into a box and the whole trade completes with both approvals', async ({
+  page,
+}) => {
+  await page.goto('/#explore')
+  await button(page, 'View Acoustic Guitar').click()
+  await button(page, 'Build a bundle').click()
+  await button(page, 'Pack Insulated Water Bottle').dragTo(page.locator('[data-drop="give"]'))
+  await expect(page.locator('[data-drop="give"]')).toContainText('Insulated Water Bottle')
+  await button(page, 'Pack Instax Mini 11').click()
+  await button(page, 'Send bundle').click()
+  const room = page.getByRole('dialog')
+  await expect(room).toContainText('3-item bundle')
+  await button(page, 'Accept swap').click()
+  await button(page, 'Close').click()
+  await switchDemoUser(page, 'Mia Park')
+  await navigate(page, 'Matches')
+  await page.getByRole('button', { name: /3-item bundle/ }).click()
+  await expect(room).toContainText('Instax Mini 11')
+  await fitsScreen(page)
+  await button(page, 'Accept swap').click()
+  await button(page, 'Mark as completed').click()
+  await button(page, 'Complete swap').click()
+  await expect(page.getByRole('heading', { name: 'Acoustic Guitar' })).toBeVisible()
+})

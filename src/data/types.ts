@@ -30,7 +30,7 @@ export type Listing = ListingInput & {
 }
 export type Match = {
   id: string
-  itemIds: [string, string] | [string, string, string]
+  itemIds: string[]
   userIds: [string, string] | [string, string, string]
   status: 'pending' | 'confirmed' | 'completed' | 'declined' | 'cancelled'
   accepted: string[]
@@ -71,6 +71,7 @@ export interface Repository {
   saveInterest(id: string, saving: boolean): Promise<void>
   saveListing(input: ListingInput, id?: string): Promise<string>
   counter(id: string, offerId: string, revision?: number, offerRevision?: number): Promise<string>
+  bundle(selection: Listing[], previous?: Match): Promise<string>
   proposeLoop(itemIds: [string, string, string], itemRevisions?: number[]): Promise<string>
   request(id: string, targetId: string): Promise<string>
   deleteListing(id: string): Promise<void>

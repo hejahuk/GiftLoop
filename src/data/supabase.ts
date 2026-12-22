@@ -255,6 +255,13 @@ function configure(): Repository {
     },
     counter: (id, offerId, revision, offerRevision) =>
       change('counter', { id, offerId, revision, offerRevision }),
+    bundle: (selection, previous) =>
+      change('bundle', {
+        id: previous?.id,
+        revision: previous?.revision ?? 1,
+        itemIds: selection.map((i) => i.id),
+        itemRevisions: selection.map((i) => i.revision ?? 1),
+      }),
     proposeLoop: (itemIds, itemRevisions) => change('loop', { itemIds, itemRevisions }),
     request: (id, targetId) => change('request', { id, targetId }),
     deleteListing: (id) => decide('delete', id),

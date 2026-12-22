@@ -1,4 +1,5 @@
 import { ItemSpin } from '../components/ItemSpin'
+import { BundleView } from '../components/Bundle'
 import { useState } from 'react'
 import './swap-room.css'
 import { LoopEntry, LoopRoom } from '../components/LoopFinder'
@@ -176,6 +177,7 @@ function Exchange({
   const { mine, theirs, match } = pair
   const [initialStatus] = useState(match.status)
   const confirmed = full && match.status === 'confirmed'
+  if (pair.bundle) return <BundleView pair={pair} full={full} />
   const justConfirmed = initialStatus === 'pending' && confirmed
   return (
     <div className={'exchange' + (justConfirmed ? ' just-confirmed' : '')}>
@@ -281,6 +283,15 @@ export function SwapDetails({ pair }: { pair?: Pair }) {
             {completed ? 'Chat history' : 'Message'}
           </button>
         </div>
+        {pending && !pair.bundle && (
+          <button
+            className="change-offer self-start"
+            onClick={() => open({ kind: 'bundle', target: pair.theirs.id, previous: match.id })}
+          >
+            <Repeat2 size={16} />
+            Build a bundle
+          </button>
+        )}
         {requestText(pair) && (
           <p className="text-sm font-medium text-[var(--green)]">{requestText(pair)}</p>
         )}
@@ -301,11 +312,11 @@ export function SwapDetails({ pair }: { pair?: Pair }) {
                 year: 'numeric',
               })
             : !pending
-              ? 'Both items are reserved. Pick a public meeting place in chat.'
+              ? 'All items are reserved. Pick a public meeting place in chat.'
               : accepted
                 ? 'You accepted! Waiting for ' + firstName(partner) + ' to accept.'
                 : match.accepted.includes(partner.id)
-                  ? firstName(partner) + ' has accepted. Accept to reserve both items for this swap.'
+                  ? firstName(partner) + ' has accepted. Accept to reserve all items for this swap.'
                   : 'Both of you need to accept to reserve these items. You can chat first.'}
         </div>
         {completed && <RatePartner pair={pair} />}
@@ -362,7 +373,7 @@ export function Decision({ id, complete }: { id: string; complete: boolean }) {
           : 'All three items will stay active. This invitation and its group chat will close.'
         : complete
           ? 'Confirm that you’ve both received your items. This will move the swap to your history and close the chat.'
-          : 'Both items will stay active and available for other matches. The chat will close. You can request another swap in Explore.'}
+          : 'All items will stay active and available for other matches. The chat will close. You can request another swap in Explore.'}
     </Confirm>
   )
 }

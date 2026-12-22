@@ -9,9 +9,17 @@ export type Panel =
   | { kind: 'delete' | 'item'; item: Listing }
   | { kind: 'swap' | 'decline' | 'complete' | 'counter'; id: string }
   | { kind: 'alerts' | 'user' | 'profile' | 'reset' }
+  | { kind: 'bundle'; target: string; previous?: string }
   | { kind: 'finder'; local: boolean }
   | { kind: 'photo'; url: string }
-export type Pair = { match: Match; mine: Listing; theirs: Listing; partner: Profile; loop?: Loop }
+export type Pair = {
+  bundle?: { give: Listing[]; get: Listing[] }
+  match: Match
+  mine: Listing
+  theirs: Listing
+  partner: Profile
+  loop?: Loop
+}
 
 export function pairsFor(data: Snapshot): Pair[] {
   const items = new Map(data.listings.map((i) => [i.id, i]))
@@ -21,6 +29,17 @@ export function pairsFor(data: Snapshot): Pair[] {
     const index = match.userIds.indexOf(data.uid)
     if (index === -1 || ['declined', 'cancelled'].includes(match.status)) continue
     const count = match.itemIds.length
+    if (count > 2 && match.userIds.length === 2) {
+      const partner = people.get(match.userIds[1 - index])
+      const list = match.itemIds
+        .map((id) => items.get(id))
+        .filter((i): i is Listing => !!i && (match.status !== 'pending' || i.status === 'active'))
+      const give = list.filter((i) => i.ownerId === data.uid)
+      const get = list.filter((i) => i.ownerId === partner?.id)
+      if (partner && give.length && get.length && give.length + get.length === count)
+        pairs.push({ match, mine: give[0], theirs: get[0], partner, bundle: { give, get } })
+      continue
+    }
     if (count !== match.userIds.length) continue
     // Each member receives the next person's item, wrapping at the end.
     function member(offset: number) {
@@ -58,7 +77,14 @@ export function swapNames({ partner, loop }: Pair) {
   return loop ? firstName(partner) + ' and ' + firstName(loop[2].person) : partner.name
 }
 
-export function requestText({ match, partner, mine, theirs, loop }: Pair) {
+export function requestText({ match, partner, mine, theirs, loop, bundle }: Pair) {
+  if (bundle && match.status === 'pending')
+    return (
+      (match.requestedBy === partner.id ? firstName(partner) + ' offered' : 'You offered') +
+      ' a ' +
+      match.itemIds.length +
+      '-item bundle.'
+    )
   if (loop && match.status === 'pending') {
     const inviter = loop.find(({ person }) => person.id === match.requestedBy)
     if (match.accepted.length === 2)

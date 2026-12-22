@@ -33,7 +33,13 @@ export function findLoops(data: Snapshot, local: boolean): Loop[] {
   const excluded = new Set<string>()
   for (const match of data.matches) {
     const i = match.userIds.indexOf(me.id)
-    if (i < 0 || match.itemIds.length !== 3 || match.status === 'cancelled') continue
+    if (
+      i < 0 ||
+      match.userIds.length !== 3 ||
+      match.itemIds.length !== 3 ||
+      match.status === 'cancelled'
+    )
+      continue
     excluded.add([...match.itemIds.slice(i), ...match.itemIds.slice(0, i)].join('/'))
   }
   const results: Loop[] = []

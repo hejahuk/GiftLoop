@@ -184,3 +184,7 @@ Drag a card’s heart into the floating heart tray on a phone or desktop, or tap
 ### 3D item viewer
 
 In the listing editor, expand **3D item viewer** and upload up to 11 additional angles in rotation order. The cover is frame one. Drag horizontally in the detail view or use the arrow buttons to turn the item. This viewer steps through the actual photos and does not infer unseen surfaces.
+
+### Build a bundle
+
+Choose a listing in Explore or open a pending two-person swap and select **Build a bundle**. Drag items to your box or tap to toggle them. Include three to eight items total, up to four per side. A replacement opens a separate conversation for that set and requires both approvals. Every item is reserved in a single transaction. An edit or competing reservation cancels the entire pending bundle.

@@ -1,0 +1,125 @@
+.bundle-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 0.85rem;
+  margin: 10px 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.bundle-line > div {
+  flex: 1 1 72px;
+  min-width: 0;
+}
+.bundle-line p {
+  width: 100%;
+  white-space: pre-wrap;
+}
+.bundle-line .thumbnail {
+  width: 52px;
+  height: 52px;
+}
+.bundle-box {
+  border-radius: 18px;
+  background: #edf7ed;
+  border: 1.5px dashed #8ab8a1;
+  text-align: center;
+  padding: 13px;
+  min-width: 0;
+}
+.bundle-box[data-drop='get'] {
+  background: #fcf4e9;
+  border-color: #d7b485;
+}
+.bundle-box h3 {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  align-items: center;
+  font-size: 0.95rem;
+  color: var(--deep);
+}
+.bundle-box small {
+  font-weight: 600;
+  color: var(--muted);
+}
+.bundle-box > div {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+}
+.bundle-box button,
+.bundle-box > div > img {
+  position: relative;
+  width: min(22%, 68px);
+  aspect-ratio: 1;
+  margin-top: 9px;
+}
+.bundle-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 11px;
+  box-shadow: 0 3px 8px #2d362815;
+  border: 2px solid white;
+}
+.bundle-box button svg,
+.bundle-rack b {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  background: white;
+  border-radius: 50%;
+  color: var(--deep);
+}
+.bundle-box p {
+  font-size: 0.8rem;
+  line-height: 1.4;
+  margin-top: 8px;
+  color: #395748;
+}
+.bundle-rack {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 4px 0 16px;
+}
+.bundle-rack button {
+  position: relative;
+  border-radius: 12px;
+  padding: 3px;
+  flex: 0 0 min(30%, 92px);
+  min-width: 0;
+  cursor: grab;
+  border: 2px solid transparent;
+  touch-action: pan-x;
+}
+.bundle-rack button[aria-pressed='true'] {
+  border-color: var(--green);
+  background: var(--mint);
+}
+.bundle-rack img {
+  border-radius: 8px;
+  width: 100%;
+  height: 72px;
+  object-fit: cover;
+  pointer-events: none;
+}
+.bundle-rack span {
+  display: block;
+  font-weight: 700;
+  font-size: 0.77rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 4px;
+}
+.bundle-rack b {
+  padding: 3px;
+}
+.bundle-rack button[aria-pressed='true'] b {
+  color: white;
+  background: var(--green);
+}

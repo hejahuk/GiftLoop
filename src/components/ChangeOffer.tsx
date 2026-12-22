@@ -22,7 +22,9 @@ export function ChangeOffer({ id }: { id: string }) {
   const { partner, mine, theirs } = pair
   const returnToSwap = () => open({ kind: 'swap', id })
   const existing = new Map(
-    pairs.filter((p) => !p.loop && p.theirs.id === theirs.id).map((p) => [p.mine.id, p.match.id]),
+    pairs
+      .filter((p) => !p.loop && !p.bundle && p.theirs.id === theirs.id)
+      .map((p) => [p.mine.id, p.match.id]),
   )
   const offers = items
     .filter((i) => i.id !== mine.id && i.status === 'active')

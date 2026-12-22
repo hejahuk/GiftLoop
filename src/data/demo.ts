@@ -129,9 +129,11 @@ function currentSwap(state: Snapshot, uid: string, id: string) {
   const valid =
     match.status === 'confirmed'
       ? items.every((item) => item.status === 'reserved' && item.swapId === id)
-      : items.length === 3
-        ? canLoop(items)
-        : canMatch(items[0], items[1])
+      : match.userIds.length === 2 && items.length > 2
+        ? items.every((i) => i.status === 'active' && match.userIds.includes(i.ownerId))
+        : items.length === 3
+          ? canLoop(items)
+          : canMatch(items[0], items[1])
   if (!valid) throw new Error('One of these items is no longer available.')
   return { match, items }
 }
@@ -303,6 +305,56 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
         match.status = 'declined'
         match.updatedAt = time
         return next
+      })
+    },
+    bundle(selection, previous) {
+      return write((state, uid) => {
+        const ids = selection.map((i) => i.id)
+        const list = resolveItems(state, ids)
+        const members = [...new Set(list.map((i) => i.ownerId))].sort()
+        const n = list.filter((i) => i.ownerId === uid).length
+        if (
+          ids.length < 3 ||
+          members.length !== 2 ||
+          !n ||
+          n > 4 ||
+          ids.length - n > 4 ||
+          list.some((i) => i.status !== 'active') ||
+          new Set(ids).size !== ids.length
+        )
+          throw Error('Choose 1 to 4 active items each from two people.')
+        if (list.some((i, k) => (i.revision ?? 1) !== (selection[k].revision ?? 1)))
+          throw Error('A listing changed. Review the bundle again.')
+        const id = 'bundle_' + ids.sort().join('_')
+        const existing = state.matches.find((m) => m.id === id)
+        if (existing && existing.status !== 'declined' && existing.status !== 'cancelled')
+          throw Error('These items already have a trade together.')
+        const time = Date.now()
+        if (previous) {
+          const { match } = pendingSwap(state, uid, previous.id)
+          if (
+            match.userIds.length !== 2 ||
+            !match.userIds.every((u) => members.includes(u)) ||
+            (match.revision ?? 1) !== (previous.revision ?? 1)
+          )
+            throw Error('The offer changed. Review it again.')
+          match.status = 'declined'
+          match.updatedAt = time
+        }
+        const result: Match = {
+          id,
+          itemIds: ids,
+          userIds: [members[0], members[1]],
+          revision: existing ? (existing.revision ?? 1) + 1 : 1,
+          status: 'pending',
+          accepted: [],
+          requestedBy: uid,
+          createdAt: time,
+          updatedAt: time,
+        }
+        if (existing) Object.assign(existing, result)
+        else state.matches.push(result)
+        return id
       })
     },
     proposeLoop(itemIds, itemRevisions = [1, 1, 1]) {

@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Compass,
   MapPin,
+  PackagePlus,
   Map as MapIcon,
   Heart,
   LayoutGrid,
@@ -407,6 +408,13 @@ export function ExploreDetails({ id, offerId }: { id: string; offerId?: string }
           <p className="muted text-sm mt-1 mb-3">
             You can suggest any active item. You both need to accept before it’s reserved.
           </p>
+          <button
+            className="change-offer mb-3"
+            onClick={() => open({ kind: 'bundle', target: target.id })}
+          >
+            <PackagePlus size={17} />
+            Build a bundle
+          </button>
           <div className="listing-choices">
             {offers.map((item) => {
               const match = pairFor(item)

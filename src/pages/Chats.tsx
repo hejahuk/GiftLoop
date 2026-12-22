@@ -48,7 +48,11 @@ export function Chats() {
                     {unread && <i className="dot" />}
                   </strong>
                   <span className="block text-sm truncate text-[var(--green)]">
-                    {pair.loop ? 'Three-way swap · ' + theirs.name : mine.name + ' ↔ ' + theirs.name}
+                    {pair.bundle
+                      ? 'Bundle · ' + match.itemIds.length + ' items'
+                      : pair.loop
+                        ? 'Three-way swap · ' + theirs.name
+                        : mine.name + ' ↔ ' + theirs.name}
                   </span>
                   <span className={'block truncate text-sm ' + (unread ? 'font-bold' : 'muted')}>
                     {last
@@ -121,7 +125,11 @@ function Conversation({ pair }: { pair: Pair }) {
         <div className="min-w-0 grow">
           <h3 className="truncate">{swapNames(pair)}</h3>
           <p className="text-xs muted truncate">
-            {pair.loop ? 'Three-way swap · ' + theirs.name : mine.name + ' ↔ ' + theirs.name}
+            {pair.bundle
+              ? 'Bundle · ' + match.itemIds.length + ' items'
+              : pair.loop
+                ? 'Three-way swap · ' + theirs.name
+                : mine.name + ' ↔ ' + theirs.name}
           </p>
         </div>
         <button className="btn small outline" onClick={() => open({ kind: 'swap', id: match.id })}>

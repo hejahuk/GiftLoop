@@ -11,6 +11,7 @@ import {
   UserRound,
   UsersRound,
 } from 'lucide-react'
+import { BundleEditor } from './components/Bundle'
 import { demo } from './data/demo'
 import { repository } from './data/supabase'
 import type { Repository, Snapshot } from './data/types'
@@ -230,7 +231,14 @@ function notifications({ pairs, me, data }: ReturnType<typeof useApp>) {
       let text =
         requestText(pair) ||
         mine.name + ' matched with ' + firstName(partner) + '’s ' + theirs.name + '.'
-      if (match.status === 'confirmed')
+      if (pair.bundle && match.status !== 'pending')
+        text =
+          (match.status === 'confirmed' ? 'Confirmed' : 'Completed') +
+          ' · ' +
+          match.itemIds.length +
+          '-item bundle with ' +
+          firstName(partner)
+      else if (match.status === 'confirmed')
         text =
           (data.demoUsername ? 'Swap arranged with ' : 'Swap confirmed with ') +
           swapNames(pair) +
@@ -376,6 +384,8 @@ function Overlay({ panel }: { panel: Panel }) {
   const app = useApp()
   const { open, go, pairs } = app
   switch (panel.kind) {
+    case 'bundle':
+      return <BundleEditor target={panel.target} previous={panel.previous} />
     case 'finder':
       return <LoopFinder local={panel.local} />
     case 'listing':

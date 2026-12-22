@@ -320,7 +320,7 @@ export function Items() {
 
 export function ItemDetails({ item }: { item: Listing }) {
   const { open, pairs } = useApp()
-  const matches = pairs.filter((p) => p.mine.id === item.id)
+  const matches = pairs.filter((p) => p.match.itemIds.includes(item.id))
   return (
     <Modal title="Item details">
       <div className="modal-body stack">
@@ -560,7 +560,7 @@ export function ListingForm({
           )}
         </div>
         <ExactPicker ids={wantedItemIds} setIds={setWantedItemIds} />
-        {item && pairs.some((pair) => pair.mine.id === item.id) && (
+        {item && pairs.some((pair) => pair.match.itemIds.includes(item.id)) && (
           <p className="notice">
             Saving changes checks for matches again and resets previous approvals.
           </p>
