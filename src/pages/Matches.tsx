@@ -1,3 +1,4 @@
+import { ItemSpin } from '../components/ItemSpin'
 import { useState } from 'react'
 import './swap-room.css'
 import { LoopEntry, LoopRoom } from '../components/LoopFinder'
@@ -181,7 +182,11 @@ function Exchange({
       {[mine, theirs].map((item, i) => (
         <div key={item.id} className="min-w-0">
           <div className="relative">
-            <Picture className="swap-photo" src={item.photo} alt={item.name} />
+            {full ? (
+              <ItemSpin item={item} small />
+            ) : (
+              <Picture className="swap-photo" src={item.photo} alt={item.name} />
+            )}
             {full &&
               match.status !== 'completed' &&
               (match.accepted.includes(item.ownerId) ? (

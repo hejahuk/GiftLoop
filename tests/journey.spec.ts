@@ -6,7 +6,7 @@ const phone = 'Blue phone'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const navigate = (page: Page, name: string) =>
   page.getByRole('navigation').getByText(name, { exact: true }).click()
-const gallery = (page: Page) => page.locator('input[type=file]:not([capture])')
+const gallery = (page: Page) => page.locator('input[type=file]:not([capture]):not([multiple])')
 
 async function fitsScreen(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
@@ -502,5 +502,28 @@ test('coarse map groups listings and respects nearby filters', async ({ page }) 
   await expect(oak).toHaveCount(0)
   await page.locator('.area-list').getByText('Acoustic Guitar').click()
   await expect(page.getByRole('dialog', { name: 'Listing details' })).toBeVisible()
+  await fitsScreen(page)
+})
+
+test('an item can be turned through ordered photo angles', async ({ page }) => {
+  await page.goto('/')
+  await button(page, 'Add item').click()
+  await gallery(page).setInputFiles(photo)
+  await expect(page.getByRole('img', { name: 'Photo preview' })).toBeVisible()
+  await page.getByText('3D item viewer', { exact: false }).click()
+  await page
+    .locator('input[multiple]')
+    .setInputFiles(['public/images/shoes.jpg', 'public/images/guitar.jpg'])
+  await button(page, 'Remove angle 3').waitFor()
+  await page.getByLabel('Item name').fill('Spin sample')
+  await page.getByLabel('Category').selectOption({ label: 'Toy' })
+  await page.getByLabel('Condition').selectOption({ label: 'Good' })
+  await page.getByLabel('Wanted items').selectOption({ label: 'Phone' })
+  await button(page, 'List item').click()
+  await page.getByRole('heading', { name: 'Spin sample' }).click()
+  await button(page, 'Previous angle').click()
+  await expect(page.locator('.angle-controls')).toContainText('3 / 3')
+  await button(page, 'Next angle').click()
+  await expect(page.locator('.angle-controls')).toContainText('1 / 3')
   await fitsScreen(page)
 })

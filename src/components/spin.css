@@ -1,0 +1,70 @@
+.angle-editor summary,
+.angle-controls,
+.spin-stage span:not(.fallback) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--green);
+  font-weight: 700;
+  font-size: 0.88rem;
+}
+.angle-editor summary {
+  cursor: pointer;
+}
+.angle-editor summary small {
+  margin-left: auto;
+  color: var(--muted);
+}
+.angle-editor label:focus-within {
+  outline: 2px solid var(--green);
+}
+.spin-stage {
+  position: relative;
+  overflow: hidden;
+  touch-action: pan-y;
+  cursor: ew-resize;
+  background: #f4f6f2;
+  user-select: none;
+}
+.spin-stage > div {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.spin-stage > div[aria-hidden='true'] {
+  visibility: hidden;
+}
+.spin-stage img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.spin-stage span:not(.fallback) {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  padding: 5px 10px;
+  background: white;
+  border-radius: 16px;
+  font-size: 0.78rem;
+  pointer-events: none;
+}
+.angle-controls {
+  justify-content: center;
+  margin-top: 5px;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8rem;
+}
+.angle-controls button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  background: var(--mint);
+  border-radius: 50%;
+}
+.angle-controls span {
+  min-width: 42px;
+  text-align: center;
+}

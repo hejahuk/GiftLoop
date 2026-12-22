@@ -33,8 +33,14 @@ function configure(): Repository {
   async function pictures(state: Snapshot) {
     const current = generation
     const rows = [...state.listings, ...state.messages, ...state.profiles].filter((row) => row.photo)
+    const angles = state.listings.flatMap((item) => item.angles ?? [])
     const paths = [
-      ...new Set(rows.map((r) => r.photo).filter((p) => (urls.get(p)?.expires ?? 0) < Date.now())),
+      ...new Set(
+        rows
+          .map((r) => r.photo)
+          .concat(angles)
+          .filter((p) => (urls.get(p)?.expires ?? 0) < Date.now()),
+      ),
     ]
     if (paths.length) {
       const { data, error } = await bucket.createSignedUrls(paths, 3600)
@@ -47,6 +53,8 @@ function configure(): Repository {
         }
       }
     }
+    for (const item of state.listings)
+      item.angles = item.angles?.map((path) => urls.get(path)?.signed ?? '').filter(Boolean)
     for (const row of rows) row.photo = urls.get(row.photo)?.signed ?? ''
   }
   async function act(op: string, args: object = {}): Promise<string> {
@@ -238,8 +246,12 @@ function configure(): Repository {
       if (error) throw new Error(error.message)
       await reload()
     },
-    saveListing(input, id) {
-      return change('save', { ...input, id, photo: raw(input.photo) })
+    async saveListing(input, id) {
+      const args = { ...input, id, photo: raw(input.photo), angles: input.angles?.map(raw) }
+      const { data, error } = await client.rpc('giftloop_publish', { args })
+      if (error) throw new Error(error.message)
+      await reload()
+      return data
     },
     counter: (id, offerId, revision, offerRevision) =>
       change('counter', { id, offerId, revision, offerRevision }),

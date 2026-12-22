@@ -1,3 +1,4 @@
+import { ItemSpin } from '../components/ItemSpin'
 import { DragItem } from '../components/DragItem'
 import { ListingChoice } from '../components/ListingChoice'
 import { lazy, Suspense, useState } from 'react'
@@ -373,7 +374,7 @@ export function ExploreDetails({ id, offerId }: { id: string; offerId?: string }
   return (
     <Modal title="Listing details" busy={busy}>
       <div className="modal-body stack">
-        <Picture className="detail-photo" src={target.photo} alt={target.name} />
+        <ItemSpin item={target} />
         <div>
           <h2>{target.name}</h2>
           <p className="muted text-sm mt-1">

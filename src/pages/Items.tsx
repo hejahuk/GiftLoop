@@ -1,3 +1,4 @@
+import { AngleEditor, ItemSpin, type Angle } from '../components/ItemSpin'
 import { GiftMascot } from '../components/GiftMascot'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -323,7 +324,7 @@ export function ItemDetails({ item }: { item: Listing }) {
   return (
     <Modal title="Item details">
       <div className="modal-body stack">
-        <Picture src={item.photo} alt={item.name} className="detail-photo" />
+        <ItemSpin item={item} />
         <div>
           <h2>{item.name}</h2>
           <p className="muted text-sm mt-1">
@@ -398,6 +399,8 @@ export function ListingForm({
       : undefined,
   )
   const { busy, run, error, setError } = useAction()
+  const [angles, setAngles] = useState<Angle[]>(item?.angles ?? [])
+  const [processing, processAngles] = useState(false)
   const [file, setFile] = useState<Blob | null>(null)
   const [wants, setWants] = useState<string[]>(item?.wants ?? (sample ? [...sample.wants] : []))
   const [wantedItemIds, setWantedItemIds] = useState(
@@ -414,7 +417,7 @@ export function ListingForm({
       )
     )
       return setError('Remove unavailable items or choose another listing.')
-    if (submitLock.current) return
+    if (processing || submitLock.current) return
     const values = new FormData(e.currentTarget)
     const field = (key: string) => String(values.get(key) ?? '').trim()
     if (!field('name')) return setError('Enter an item name.')
@@ -429,6 +432,9 @@ export function ListingForm({
           upload = await response.blob()
         }
         const photo = upload ? await repo.upload(upload, 'items') : item!.photo
+        const uploaded: string[] = []
+        for (const angle of angles)
+          uploaded.push(typeof angle === 'string' ? angle : await repo.upload(angle, 'items'))
         await repo.saveListing(
           {
             name: field('name'),
@@ -437,6 +443,7 @@ export function ListingForm({
             condition: field('condition'),
             wants,
             wantedItemIds,
+            angles: uploaded,
             photo,
           },
           item?.id,
@@ -473,6 +480,7 @@ export function ListingForm({
           </p>
         )}
         <PhotoPicker photo={file} setPhoto={setFile} original={item?.photo ?? sample?.photo} />
+        <AngleEditor angles={angles} change={setAngles} processing={processAngles} />
         <label className="field">
           Item name
           <input
@@ -558,7 +566,7 @@ export function ListingForm({
           </p>
         )}
         <ErrorNotice error={error} />
-        <button type="submit" className="btn w-full" disabled={busy}>
+        <button type="submit" className="btn w-full" disabled={busy || processing}>
           {busy && <Spinner />}
           {item ? 'Save changes' : 'List item'}
         </button>

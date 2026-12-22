@@ -25,3 +25,29 @@ test('wishlist entries are private, isolated, idempotent and removed on withdraw
   await act(a, 'delete', { id })
   assert.deepEqual(await saved(b), [])
 })
+
+test('publishing preserves ordered angles and rejects other owners’ files', async (t) => {
+  const { as, db, person, view } = await swapDatabase(t, 10)
+  const a = await person('A'),
+    b = await person('B')
+  const path = (user: string) => user + '/items/' + crypto.randomUUID() + '.jpg'
+  const publish = async (angles: string[]) => {
+    await as(a)
+    await db.query('select public.giftloop_publish($1::jsonb)', [
+      JSON.stringify({
+        angles,
+        name: 'Camera',
+        description: '',
+        photo: path(a),
+        condition: 'Good',
+        category: 'Camera',
+        wants: ['Bag'],
+      }),
+    ])
+  }
+  await assert.rejects(publish([path(b)]))
+  await assert.rejects(publish(Array(12).fill(path(a))))
+  const photos = [path(a), path(a)]
+  await publish(photos)
+  assert.deepEqual((await view(b)).listings[0].angles, photos)
+})

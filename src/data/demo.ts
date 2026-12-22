@@ -260,7 +260,10 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
         ) {
           throw new Error('Please shorten the listing or choose fewer wanted items.')
         }
+        const angles = input.angles ?? existing?.angles ?? []
+        if (angles.length > 11) throw Error('Choose up to 11 extra angles.')
         const fields = {
+          angles,
           revision: existing ? (existing.revision ?? 1) + 1 : 1,
           name,
           category,

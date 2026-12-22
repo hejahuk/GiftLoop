@@ -10,6 +10,7 @@ export type Profile = {
   ratingTotal?: number
 }
 export type ListingInput = {
+  angles?: string[]
   name: string
   photo: string
   category: string

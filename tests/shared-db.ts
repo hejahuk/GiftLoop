@@ -33,6 +33,7 @@ export async function swapDatabase(t: TestContext, migration = 6) {
     '007_counteroffers',
     '008_offer_revisions',
     '009_wishlist',
+    '010_angles',
   ].slice(0, migration)) {
     const source = readFileSync('supabase/migrations/' + file + '.sql', 'utf8')
     await db.exec(source.replace(/^create extension .*;$/gm, ''))

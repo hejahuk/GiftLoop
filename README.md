@@ -180,3 +180,7 @@ In Explore, switch to **Swipe**. Left skips a card for this deck, up saves it to
 Drag a card’s heart into the floating heart tray on a phone or desktop, or tap the heart to toggle it. Open the tray to see saved listings without search filters.
 
 **Explore → Map** groups listings around city or district centers. The app never requests GPS or sends profile text to a geocoder. OpenStreetMap receives tile coordinates when you open the map. Areas without a recognized location remain in the list. The bundled city index uses [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), filtered to capitals and larger cities and rounded to two decimals. Rebuild with `python3 scripts/map-cities.py cities15000.zip` using the [GeoNames export](https://download.geonames.org/export/dump/).
+
+### 3D item viewer
+
+In the listing editor, expand **3D item viewer** and upload up to 11 additional angles in rotation order. The cover is frame one. Drag horizontally in the detail view or use the arrow buttons to turn the item. This viewer steps through the actual photos and does not infer unseen surfaces.
