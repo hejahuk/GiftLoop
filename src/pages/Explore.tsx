@@ -73,7 +73,7 @@ function SearchItems({ query, setQuery }: { query: string; setQuery: (value: str
 }
 
 export function Explore() {
-  const { data, me, pairs, open, repo, toast } = useApp()
+  const { data, me, pairs, open, repo, toast, go } = useApp()
   const [mode, setMode] = useState<'Browse' | 'Swipe' | 'Saved' | 'Map'>('Browse')
   const { run, busy, error } = useAction()
   const [dragging, drag] = useState(false)
@@ -158,8 +158,20 @@ export function Explore() {
           Add your city to find nearby listings.
         </Empty>
       ) : !all.length ? (
-        <Empty icon={Compass} title="No other listings yet">
-          Items from other people will appear here as soon as they list them.
+        <Empty
+          icon={Compass}
+          title="No other listings yet"
+          action={
+            data.demoUsername && (
+              <button className="btn" onClick={() => go('items')}>
+                My Items
+              </button>
+            )
+          }
+        >
+          {data.demoUsername
+            ? 'Explore shows active listings from other profiles. Find your own items and arranged swaps in My Items.'
+            : 'Only active items from other people appear here. Items reserved for swaps leave Explore.'}
         </Empty>
       ) : mode === 'Saved' && !count ? (
         <Empty

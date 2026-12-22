@@ -37,6 +37,7 @@ export function ProfilePage() {
   const { busy, run, error } = useAction()
   const account = useAction()
   const active = items.filter((item) => item.status === 'active').length
+  const reserved = items.filter((item) => item.status === 'reserved').length
   const swapped = items.filter((item) => item.status === 'swapped').length
   return (
     <>
@@ -70,9 +71,15 @@ export function ProfilePage() {
               )}
             </div>
             <div className="border-t border-[var(--line)] pt-2">
-              <button className="row-link" onClick={() => go('items')}>
+              <button className="row-link" onClick={() => go('items', 'active')}>
                 <PackageOpen size={20} /> Active listings{' '}
                 <span className="muted ml-auto">{active}</span>
+                <ChevronRight size={17} />
+              </button>
+              <button className="row-link" onClick={() => go('items', 'reserved')}>
+                <ArrowRightLeft size={20} />{' '}
+                {data.demoUsername ? 'Arranged items' : 'Items in progress'}
+                <span className="muted ml-auto">{reserved}</span>
                 <ChevronRight size={17} />
               </button>
               <button className="row-link" onClick={() => go('items', 'swapped')}>

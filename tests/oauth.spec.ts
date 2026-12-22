@@ -257,3 +257,70 @@ test('a live offer lands in the box once and loading an existing match does not 
   await expect(page.getByRole('heading', { name: 'Guest' })).toBeVisible()
   await expect(box).toHaveCount(0)
 })
+
+test('shared demo profiles open their existing items even when no listings are active', async ({
+  page,
+}) => {
+  await openProfile(page, 'success')
+  await page.setViewportSize({ width: 320, height: 630 })
+  const profiles = [
+    { id: 'guest', name: 'Alex Lim', location: 'Singapore' },
+    { id: 'partner', name: 'Emma Tan', location: 'Singapore' },
+  ]
+  const listings = [
+    { id: 'headphones', ownerId: 'guest', name: 'Wireless Headphones' },
+    { id: 'bottle', ownerId: 'partner', name: 'Water Bottle' },
+  ].map((item) => ({
+    ...item,
+    status: 'reserved',
+    swapId: 'trade',
+    condition: 'Excellent',
+    wants: [],
+    photo: '',
+    createdAt: 1,
+  }))
+  const trade = {
+    id: 'trade',
+    userIds: ['guest', 'partner'],
+    accepted: ['guest', 'partner'],
+    itemIds: ['headphones', 'bottle'],
+    status: 'confirmed',
+    createdAt: 1,
+    updatedAt: 1,
+  }
+  await page.route('**/rpc/giftloop_snapshot_v2', (route) =>
+    route.fulfill({
+      json: {
+        uid: 'guest',
+        demoUsername: 'alex',
+        profiles,
+        listings,
+        matches: [trade],
+        messages: [],
+      },
+    }),
+  )
+  await page.goto('/#items')
+  await page.reload()
+  const button = (name: RegExp) => page.getByRole('button', { name })
+  await expect(button(/^Arranged/)).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText('Wireless Headphones')).toBeVisible()
+  await expect(page.getByText('List your first item')).toHaveCount(0)
+  await button(/^Active/).click()
+  await expect(page.getByText('No active listings')).toBeVisible()
+  await expect(button(/^Arranged/).locator('span')).toBeVisible()
+  await button(/^View arranged/).click()
+  await expect(page.getByText('Wireless Headphones')).toBeVisible()
+  await profile(page).click()
+  await button(/^Arranged items/).click()
+  await expect(page.getByText('Wireless Headphones')).toBeVisible()
+  await page.getByRole('navigation').getByText('Explore').click()
+  await expect(page.getByText('No other listings yet')).toBeVisible()
+  await expect(page.getByText('Water Bottle')).toHaveCount(0)
+  for (const item of listings) item.status = 'swapped'
+  trade.status = 'completed'
+  await page.goto('/#items')
+  await page.reload()
+  await expect(button(/^Swapped/)).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText('Wireless Headphones')).toBeVisible()
+})

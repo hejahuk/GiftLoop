@@ -32,7 +32,7 @@ import { demoProfiles } from '../data/presenters'
 import { categories, conditions, valueBands } from '../data/categories'
 import type { Listing } from '../data/types'
 import { ExactPicker } from './Explore'
-import { needsResponse, stateLabel, timeAgo, useApp } from '../state'
+import { needsResponse, stateLabel, swapNames, timeAgo, useApp } from '../state'
 
 type Filter = 'active' | 'reserved' | 'swapped'
 const filters: Filter[] = ['active', 'reserved', 'swapped']
@@ -82,7 +82,15 @@ function WantedTags({ item, compact = false }: { item: Listing; compact?: boolea
 
 export function Items() {
   const { go, open, items, detail, pairs, me, data, repo } = useApp()
-  const filter: Filter = filters.find((k) => k === detail) ?? 'active'
+  const counts = {
+    active: items.filter((item) => item.status === 'active').length,
+    reserved: items.filter((item) => item.status === 'reserved').length,
+    swapped: items.filter((item) => item.status === 'swapped').length,
+  }
+  // A bare My Items link should still show listings after the last active item is reserved.
+  const firstAvailable = filters.find((id) => counts[id]) ?? 'active'
+  const filter = filters.find((id) => id === detail) ?? firstAvailable
+  const labels = { ...stateLabel, reserved: data.demoUsername ? 'Arranged' : stateLabel.reserved }
   const [sort, setSort] = useState(sorts[0])
   const [menu, setMenu] = useState('')
   const awaiting = pairs.filter(needsResponse)
@@ -173,15 +181,11 @@ export function Items() {
           <GiftMascot />
         </section>
       )}
-      <div className="toolbar">
+      <div className="toolbar item-toolbar">
         <Choice
-          choices={filters.map((id) => [
-            id,
-            data.demoUsername && id === 'reserved' ? 'Arranged' : stateLabel[id],
-            items.filter((it) => it.status === id).length,
-          ])}
+          choices={filters.map((id) => [id, labels[id], counts[id]])}
           active={filter}
-          onChange={(f) => go('items', f === 'active' ? '' : f)}
+          onChange={(f) => go('items', f)}
         />
         <div data-popup className="relative shrink-0 sort-wrap">
           <button
@@ -214,8 +218,9 @@ export function Items() {
         </div>
       </div>
       {filtered.length ? (
-        <section aria-label={stateLabel[filter] + ' items'} className="items-grid">
+        <section aria-label={labels[filter] + ' items'} className="items-grid">
           {filtered.map((item) => {
+            const swap = item.swapId && pairs.find((pair) => pair.match.id === item.swapId)
             const show = () => {
               setMenu('')
               item.swapId ? open({ kind: 'swap', id: item.swapId }) : open({ kind: 'item', item })
@@ -231,10 +236,19 @@ export function Items() {
                   </div>
                   <div className="card-info">
                     <h2 className="truncate">{item.name}</h2>
-                    <div className="wants-label">
-                      <ArrowRightLeft size={16} /> Wants
-                    </div>
-                    <WantedTags item={item} compact />
+                    {swap ? (
+                      <div className="wants-label">
+                        <ArrowRightLeft size={16} />
+                        {labels[item.status]} with {swapNames(swap)}
+                      </div>
+                    ) : (
+                      <>
+                        <div className="wants-label">
+                          <ArrowRightLeft size={16} /> Wants
+                        </div>
+                        <WantedTags item={item} compact />
+                      </>
+                    )}
                   </div>
                 </button>
                 {item.status === 'active' && (
@@ -281,6 +295,25 @@ export function Items() {
             )
           })}
         </section>
+      ) : filter === 'active' && items.length > 0 ? (
+        <Empty
+          icon={PackageOpen}
+          title="No active listings"
+          action={
+            <button className="btn" onClick={() => go('items', firstAvailable)}>
+              {counts.reserved
+                ? data.demoUsername
+                  ? 'View arranged items'
+                  : 'View items in progress'
+                : 'View swap history'}{' '}
+              <ArrowRight size={17} />
+            </button>
+          }
+        >
+          {counts.reserved
+            ? 'Items leave Active when a swap is arranged. You can still open the exchange details.'
+            : 'You’ve swapped all your items. You can still see them in your swap history.'}
+        </Empty>
       ) : (
         <Empty
           title={

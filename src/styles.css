@@ -579,8 +579,12 @@ nav .dot {
   .filters button {
     padding-inline: 7px;
   }
-  .filters button:not([aria-pressed='true']) span {
-    display: none;
+  .item-toolbar .filters button {
+    padding-inline: 5px;
+    gap: 3px;
+  }
+  .item-toolbar {
+    flex-wrap: wrap;
   }
   .btn.add-btn {
     padding-inline: 13px;

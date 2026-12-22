@@ -32,7 +32,7 @@ export function DemoAccounts({ welcome = false }: { welcome?: boolean }) {
         )}
         <p className="muted">
           {switching
-            ? 'Choose another profile to see their side of the swap. Your progress is saved.'
+            ? 'Each profile keeps its own swaps. The cards show the original sample items.'
             : 'Choose a demo profile and experience how GiftLoop works.'}
         </p>
         {welcome && (
@@ -65,7 +65,7 @@ export function DemoAccounts({ welcome = false }: { welcome?: boolean }) {
                 </span>
                 <span className="demo-details" id={'demo-' + person.username}>
                   <strong>{person.name}</strong>
-                  <span>Has {person.title}</span>
+                  <span>Sample · {person.title}</span>
                   <span>Wants {person.wants[0]}</span>
                 </span>
                 <span className="demo-enter">
