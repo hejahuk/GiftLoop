@@ -20,6 +20,9 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          cmdline-tools-version: 17093898
       - name: Prepare Android and Rust
         run: |
           sdkmanager "ndk;27.2.12479018" "platforms;android-37.0" "build-tools;37.0.0" "build-tools;36.0.0"
