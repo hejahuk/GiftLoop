@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { swapDatabase } from './shared-db'
 import type { Room, Summary } from '../src/plaza/room'
 async function event(t: TestContext) {
-  const store = await swapDatabase(t, 21)
+  const store = await swapDatabase(t, 22)
   const { db, as, person } = store
   const a = await person('Mia', 'guest'),
     b = await person('Sam', 'guest'),
@@ -113,4 +113,97 @@ test('allocate two independent pairs and recalculate on departure', async (t) =>
   assert.equal(Object.keys((await act(b, 'get')).from).length, 4)
   await act(b, 'leave')
   assert.equal(Object.keys((await act(a, 'get')).from).length, 2)
+})
+
+test('walking and preview access use the authenticated seat and stop on removal', async (t) => {
+  const { a, b, c, act, create, join, as, db } = await event(t)
+  const first = await create()
+  assert.deepEqual(await act(b, 'get', { village: 1 }), { joinRequired: true })
+  const guest = await join(b, 'Pine')
+  assert.equal(guest.people[1].plot, 1)
+  const step = async (user: string, x: number) => {
+    await as(user)
+    return db.query('select public.giftloop_walk($1,$2,0,1)', [first.stream, x])
+  }
+  await step(b, 3)
+  await assert.rejects(step(a, 13), /check constraint/)
+  const snapshot = await act(a, 'get')
+  assert.equal(snapshot.people[1].step?.x, 3)
+  await assert.rejects(step(c, 0), /unavailable/)
+  assert.equal((await db.query('select * from public.giftloop_steps')).rows.length, 0)
+  await assert.rejects(act(a, 'offer', { gift: 'Kit', image: 'http://example.org' }), /JPEG/)
+  const image = 'data:image/jpeg;base64,/9j/eg=='
+  const offer = await act(a, 'offer', {
+    gift: 'Kit',
+    description: 'Has a spare cable',
+    condition: 'Good',
+    image,
+  })
+  const photo = async (user: string) => {
+    await as(user)
+    return (
+      await db.query<{ photo: string }>('select public.giftloop_room_image($1,$2,$3) photo', [
+        first.stream,
+        first.me,
+        offer.people[0].image,
+      ])
+    ).rows[0].photo
+  }
+  assert.equal(await photo(b), image)
+  assert.equal(await photo(c), null)
+  await act(b, 'offer', { gift: 'Mug' })
+  await act(a, 'pick', { wants: [guest.me] })
+  await act(b, 'pick', { wants: [first.me] })
+  await act(b, 'ready', { ready: true })
+  const edited = await act(a, 'offer', { gift: 'Kit', description: 'No cable', image: 'keep' })
+  assert.equal(edited.people[0].description, 'No cable')
+  assert.deepEqual(edited.from, {})
+  assert.equal(edited.people[1].ready, false)
+  await act(a, 'kick', { seat: guest.me })
+  assert.equal(await photo(b), null)
+  await assert.rejects(step(b, 2), /unavailable/)
+  assert.equal((await join(c, 'Sam')).people[1].plot, 1)
+})
+test('real listings need owner consent and version checks before durable reservation', async (t) => {
+  const { a, b, c, act, create, join, save, db, view } = await event(t)
+  const camera = await save(a, 'Camera', ['Book', 'Toy', 'Mug'])
+  const book = await save(b, 'Book', ['Guitar', 'Toy', 'Mug'])
+  const guitar = await save(c, 'Guitar', ['Camera', 'Toy', 'Mug'])
+  const seats = [await create(), await join(b, 'Sam'), await join(c, 'Min')]
+  await assert.rejects(act(a, 'offer', { listing: book, version: 1 }), /available listings/)
+  const users = [a, b, c],
+    ids = [camera, book, guitar]
+  for (const [i, user] of users.entries())
+    await act(user, 'offer', { listing: ids[i], version: 1, gift: 'forged' })
+  for (const [i, user] of users.entries()) await act(user, 'pick', { wants: [seats[(i + 1) % 3].me] })
+  for (const user of users) await act(user, 'ready', { ready: true })
+  const result = await act(a, 'start')
+  assert.equal(result.people[0].gift, 'Camera')
+  await assert.rejects(act(a, 'arrange', { agree: true, round: result.start }), /Wait for results/)
+  await db.exec("reset role; update giftloop.rooms set starts=now()-interval '30 seconds'")
+  const round = (await act(a, 'get')).start
+  for (const user of [a, b]) await act(user, 'arrange', { agree: true, round })
+  assert.equal((await view(a)).listings.find((i) => i.id === camera)?.status, 'active')
+  const handover = await act(c, 'arrange', { agree: true, round })
+  const trade = handover.people[2].trade
+  assert.ok(trade)
+  for (const user of users) {
+    const state = await view(user)
+    const pair = state.matches.find((m) => m.id === trade)!
+    assert.equal(pair.status, 'confirmed')
+    assert.equal(pair.receipts?.length, 0)
+    assert.equal(state.listings.filter((i) => i.swapId === trade).length, 3)
+  }
+  await act(a, 'close')
+  assert.equal((await view(a)).matches.find((m) => m.id === trade)?.status, 'confirmed')
+})
+test('an edited marketplace item leaves the village and clears decisions before a transfer', async (t) => {
+  const { a, act, create, save } = await event(t)
+  const camera = await save(a, 'Camera', ['Book', 'Toy', 'Mug'])
+  await create()
+  await act(a, 'offer', { listing: camera, version: 1 })
+  await save(a, 'Headphones', ['Book', 'Toy', 'Mug'], camera)
+  const fresh = await act(a, 'get')
+  assert.equal(fresh.people[0].gift, '')
+  assert.equal(fresh.people[0].listing, undefined)
 })

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ChevronLeft, DoorOpen, KeyRound, Lock, Play, Radio, UsersRound } from 'lucide-react'
 import { useApp, readableError } from '../state'
 import { useAction, ErrorNotice } from '../components/Common'
+import { SharePhoto } from './Offer'
 import { Presentation } from './Presentation'
 import { themes, type Theme } from './model'
 import type { Plaza, Summary } from './room'
@@ -52,6 +53,7 @@ function Lobby({ api }: { api: Plaza }) {
   const { me, data, go, detail } = useApp()
   const [title, setTitle] = useState('')
   const [name, setName] = useState(data.guest ? '' : me.name.slice(0, 24))
+  const [sharePhoto, setShare] = useState(false)
   const [listed, setListed] = useState(false)
   const [capacity, setCapacity] = useState(8)
   const [theme, setTheme] = useState<Theme>('plaza')
@@ -89,7 +91,14 @@ function Lobby({ api }: { api: Plaza }) {
         onSubmit={(e) => {
           e.preventDefault()
           void run(async () => {
-            const result = await api.request('create', { title, name, theme, listed, capacity })
+            const result = await api.request('create', {
+              title,
+              name,
+              theme,
+              listed,
+              capacity,
+              sharePhoto,
+            })
             if ('code' in result) go('live', result.code)
           })
         }}
@@ -125,6 +134,7 @@ function Lobby({ api }: { api: Plaza }) {
             onChange={(e) => setName(e.target.value)}
           />
         </label>
+        <SharePhoto enabled={sharePhoto} change={setShare} />
         <div className="live-fields">
           <label>
             Setting

@@ -144,3 +144,14 @@ Tests performed: Production build against hosted Supabase, followed by the same 
 Test results: Local production rehearsal passed in 30.2 seconds. Initial public checks saw stale assets and two lobby timeouts during rollout. After verifying the new bundle, two public rehearsals passed in 33.7 and 29.8 seconds. Separate browser contexts at 1366, 440 and 390 pixels joined, recovered a guest after reload, selected a three-person cycle, confirmed, revealed the expected gifts, reset and closed the room. Only the private rehearsal rooms were used.<br>
 Known limitations: The pre-join membership probes return a handled denial before the invite form. Rehearsals used Chrome with emulated phone sizes. Physical phones, QR camera scanning, audio synchrony, vibration and projection hardware remain unverified. The phone animation uses a shared time, without camera-based screen location.<br>
 Next feature: Paused at the requested push checkpoint.
+
+## Village listings and consent
+
+Feature: Live room gift details and connections to real marketplace listings<br>
+Status: TESTING<br>
+Files changed: supabase/migrations/022_village.sql, src/plaza, tests/rooms.test.ts, tests/shared-db.ts<br>
+Functionality implemented: Share a current listing or submit room-only details and a JPEG preview. Optional profile photo sharing. Separate unanimous post-result reservation creates a real swap with chat and separate receipts. Room movement uses seat-scoped updates.<br>
+Tests performed: Six PostgreSQL integration tests, TypeScript compilation.<br>
+Test results: Passed, including authorization, changed offers, stale listings, a three-owner reservation and persistence after the host closes the room.<br>
+Known limitations: Hosted integration and visual checks pending. A room image expires with room access.<br>
+Next feature: Walkable village and live avatar movement.

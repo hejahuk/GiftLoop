@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
-import { Check, ChevronLeft, Copy, Gift, Radio, X } from 'lucide-react'
+import { Check, ChevronLeft, Copy, Radio, X } from 'lucide-react'
 import { ErrorNotice, Spinner } from '../components/Common'
 import { useApp } from '../state'
 import { useRoom } from './connection'
 import { World } from './World'
 import { Projector } from './Presentation'
+import { Offering, Reservation, SharePhoto } from './Offer'
 import { Transfer } from './Transfer'
 import type { Plaza, Room, Action } from './room'
 import type { Stand } from './model'
@@ -45,64 +46,6 @@ function Invite({ room }: { room: Room }) {
   )
 }
 
-function Offering({ self, busy, save }: { self: Stand; busy: boolean; save: (gift: string) => void }) {
-  const [gift, setGift] = useState(self.gift)
-  const [editing, setEditing] = useState(!self.gift)
-  if (!editing)
-    return (
-      <div className="room-row">
-        <span>
-          <small>Your gift</small>
-          <b>{self.gift}</b>
-        </span>
-        <button className="back-link" onClick={() => setEditing(true)}>
-          Edit
-        </button>
-      </div>
-    )
-  return (
-    <form
-      className="offer-form"
-      onSubmit={(e) => {
-        e.preventDefault()
-        save(gift.trim())
-      }}
-    >
-      <label>
-        What are you bringing?
-        <input
-          value={gift}
-          placeholder="e.g. A film camera"
-          maxLength={60}
-          required
-          onChange={(e) => setGift(e.target.value)}
-        />
-      </label>
-      <p className="text-sm">
-        {self.gift
-          ? 'Changing your gift clears picks for it and resets confirmations.'
-          : 'This gift stays in the room. Marketplace listings and physical receipts are separate.'}
-      </p>
-      <div className="flex gap-2">
-        <button disabled={busy || !gift.trim() || gift.trim() === self.gift} className="btn small">
-          <Gift size={16} />
-          {self.gift ? 'Update gift' : 'Add gift'}
-        </button>
-        {self.gift && (
-          <button
-            type="button"
-            className="btn small outline"
-            disabled={busy}
-            onClick={() => setEditing(false)}
-          >
-            Cancel
-          </button>
-        )}
-      </div>
-    </form>
-  )
-}
-
 function History({ room }: { room: Room }) {
   return (
     <div className="rounds">
@@ -126,7 +69,16 @@ function History({ room }: { room: Room }) {
 
 export function Session({ api, code }: { api: Plaza; code: string }) {
   const { go, me, data } = useApp()
-  const { room, busy, error, offset, send, warning, loading } = useRoom(api, code)
+  const [sharePhoto, setShare] = useState(false)
+  const { room: state, busy, error, offset, send, warning, loading } = useRoom(api, code)
+  const room = state && {
+    ...state,
+    people: state.people.map((p) => {
+      const item =
+        p.listing && data.listings.find((i) => i.id === p.listing && i.revision === p.version)
+      return item ? { ...p, photo: item.photo, gift: item.name } : p
+    }),
+  }
   const [name, setName] = useState(data.guest ? '' : me.name.slice(0, 24))
   const [done, setDone] = useState(false)
   const start = room?.start
@@ -156,7 +108,7 @@ export function Session({ api, code }: { api: Plaza; code: string }) {
             className="live-panel join-invite"
             onSubmit={(e) => {
               e.preventDefault()
-              void send('join', { name })
+              void send('join', { name, sharePhoto })
             }}
           >
             <div className="eyebrow">Room {code}</div>
@@ -173,6 +125,7 @@ export function Session({ api, code }: { api: Plaza; code: string }) {
                 onChange={(e) => setName(e.target.value)}
               />
             </label>
+            <SharePhoto enabled={sharePhoto} change={setShare} />
             <p>
               People in this room can see your nickname, gift and picks. Keep personal details private.
             </p>
@@ -242,10 +195,19 @@ export function Session({ api, code }: { api: Plaza; code: string }) {
           {open && (
             <section className="live-panel">
               <Offering
-                key={self.gift}
+                key={JSON.stringify([
+                  self.gift,
+                  self.listing,
+                  self.version,
+                  self.description,
+                  self.image,
+                  self.category,
+                  self.condition,
+                  self.brand,
+                ])}
                 self={self}
                 busy={busy}
-                save={(gift) => void send('offer', { gift })}
+                save={(args) => send('offer', args)}
               />
               {self.gift && (
                 <>
@@ -266,9 +228,12 @@ export function Session({ api, code }: { api: Plaza; code: string }) {
                           aria-pressed={!!rank}
                           onClick={() => toggle(p)}
                         >
+                          {p.photo && <img src={p.photo} alt="" />}
                           <span>
                             <b>{p.gift}</b>
-                            <small>{p.name}</small>
+                            <small>
+                              {[p.name, p.category, p.condition].filter(Boolean).join(' · ')}
+                            </small>
                           </span>
                           <i>{rank || '+'}</i>
                         </button>
@@ -319,6 +284,13 @@ export function Session({ api, code }: { api: Plaza; code: string }) {
                 </>
               )}
             </section>
+          )}
+          {!open && done && (
+            <Reservation
+              room={room}
+              busy={busy}
+              agree={(agree) => void send('arrange', { agree, round: room.start })}
+            />
           )}
           {((!open && done) || open) && room.history.length > 0 && (
             <section className="live-panel">

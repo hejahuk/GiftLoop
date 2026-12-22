@@ -83,7 +83,9 @@ export function Transfer({ room, offset }: { room: Room; offset: number }) {
           <div>
             {!!incoming && (
               <img
-                src="/gift-mascot.webp"
+                src={
+                  arrived ? incoming?.photo || '/gift-mascot.webp' : self.photo || '/gift-mascot.webp'
+                }
                 alt=""
                 style={
                   flying
@@ -99,7 +101,12 @@ export function Transfer({ room, offset }: { room: Room; offset: number }) {
               {result ? (arrived || elapsed >= 1500 ? result.gift : self.gift) : 'Spectator view'}
             </strong>
           </div>
-          {result && arrived && <p>From {result.giver}</p>}
+          {result && arrived && (
+            <p>
+              From {result.giver} ·{' '}
+              {[incoming?.category, incoming?.condition].filter(Boolean).join(' · ')}
+            </p>
+          )}
           <small>Visual exchange only. Confirm physical receipt separately.</small>
         </div>
       )}

@@ -14,6 +14,7 @@ import {
 import { colors, type Quality, type Network, type Theme, type Stand } from './model'
 import type { Controls, Playback } from './scene'
 import './world.css'
+import { Specs } from './Offer'
 
 type Props = {
   network: Network
@@ -240,6 +241,7 @@ export function World({ network, theme = 'plaza', start, offset = 0, me, choose 
               {current.name}
               {current.gift ? ' · ' + current.gift : ''}
             </h3>
+            <Specs gift={current} />
             {incoming && target ? (
               <p>
                 {arrived ? 'Sent' : 'Gives'} to <b>{target.name}</b> · {arrived ? 'Received' : 'Gets'}{' '}

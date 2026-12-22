@@ -277,3 +277,83 @@ button.room-row:hover {
     padding: 9px 4px;
   }
 }
+
+.live-panel textarea {
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+  font: 500 1rem/1.4 inherit;
+  padding: 11px 12px;
+  border: 1px solid #d1cde0;
+  border-radius: 12px;
+  background: #fbfafd;
+}
+.live-panel label.share-photo {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 9px;
+}
+.share-photo img {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.share-photo input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--green);
+}
+.gift-facts {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-block: 8px;
+}
+.gift-facts span {
+  background: var(--mint);
+  color: var(--green);
+  font-weight: 700;
+  border-radius: 8px;
+  font-size: 0.76rem;
+  padding: 4px 8px;
+}
+.gift-story {
+  white-space: pre-wrap;
+  font-size: 0.94rem;
+  overflow-wrap: anywhere;
+  max-height: 140px;
+  overflow: auto;
+  margin-bottom: 6px;
+}
+.offer-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.offer-preview img,
+.room-row img,
+.transfer img {
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 12px;
+  width: 65px;
+}
+.offer-preview p {
+  font-size: 0.91rem;
+}
+.room-row img {
+  width: 44px;
+}
+.offer-form .photo-picker {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.offer-form .photo-preview {
+  width: 76px;
+  height: 76px;
+}
+.offer-form .photo-picker .btn {
+  padding-inline: 10px;
+}

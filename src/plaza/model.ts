@@ -2,13 +2,29 @@ import { allocate, discover, type Loop } from '../data/loops'
 import type { Profile, Listing } from '../data/types'
 
 export const themes = {
-  plaza: 'Exchange plaza',
+  plaza: 'Riverside village',
   winter: 'Christmas village',
   campus: 'Campus quad',
   party: 'Gift party',
 }
 export type Theme = keyof typeof themes
+export type Step = { seat: string; x: number; z: number; heading: number; stamp: number }
 export type Stand = {
+  plot?: number
+  listing?: string
+  version?: number
+  category?: string
+  condition?: string
+  description?: string
+  brand?: string
+  size?: string
+  colour?: string
+  wanted?: string[]
+  image?: string
+  avatarPath?: string
+  arrange?: boolean
+  trade?: string
+  step?: Step
   id: string
   name: string
   gift: string
@@ -46,6 +62,12 @@ export function listingNetwork(loop: Loop): Network {
       id: person.id,
       name: person.name,
       gift: item.name,
+      category: item.category,
+      condition: item.condition,
+      description: item.description,
+      brand: item.terms?.brand,
+      colour: item.terms?.colour,
+      size: item.terms?.size,
       photo: item.photo,
       avatar: person.photo,
       wants: loop.filter((other) => item.wants.includes(other.item.category)).map((m) => m.person.id),
