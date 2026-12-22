@@ -1,6 +1,6 @@
 # GiftLoop verification log
 
-Entries describe the tested scope only. COMPLETED applies to the named increment. Provider and physical-device work are tracked separately. All work is local to upgrade/giftloop.
+Entries describe the tested scope only. COMPLETED applies to the named increment. Provider and physical-device work are tracked separately. The checkpoint is on the GitHub branch `upgrade/giftloop`. The default branch and hosted services remain unchanged.
 
 ## Baseline
 
@@ -100,3 +100,14 @@ Tests performed: 26 Node checks, expired code, replay, outsider and rollback tes
 Test results: All 26 passed. Eight initial journeys passed. Fixed a missing confirmed bundle label and passed four more browser checks.<br>
 Known limitations: Camera QR reading uses the phone scanner with manual entry. Dispute resolution requires an operator. No real handover or email tested.<br>
 Next feature: Interactive network and live rooms.
+
+## GitHub checkpoint
+
+Feature: Wrap up and push the current handover milestone<br>
+Status: COMPLETED<br>
+Files changed: PROGRESS.md, README.md, docs/PERFORMANCE.md, tests/journey.spec.ts<br>
+Functionality implemented: Preserved the upgrade commits on a separate GitHub branch. Updated setup and migration notes. Stopped feature development at the user's request.<br>
+Tests performed: Production build, npm test, npm run test:oauth, npm run test:e2e -- --workers=4 --fully-parallel, npm audit --omit=dev, git diff --check.<br>
+Test results: Build passed. All 85 Node and PostgreSQL tests, 10 simulated-provider checks and 66 browser journeys passed. The first full browser run found four ambiguous file-input selectors. Using the labeled controls fixed them. The complete rerun passed in 56.8 seconds. Production dependency audit reported zero known advisories.<br>
+Known limitations: Three.js emits a size warning for the lazy mascot chunk. MediaPipe writes CPU initialization diagnostics to the console. No live Supabase migration, hosted email, real iPhone or Android release verification. Remaining roadmap features are not included in this checkpoint.<br>
+Next feature: Paused after this checkpoint. See ROADMAP.md for the remaining work.
