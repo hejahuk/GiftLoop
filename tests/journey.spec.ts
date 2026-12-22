@@ -408,3 +408,20 @@ test('page and dialog transitions are brief, run once and respect reduced motion
     await page.getByRole('dialog').evaluate((el) => el.getAnimations({ subtree: true }).length),
   ).toBe(0)
 })
+
+test('page and dialog navigation leaves only one active page and preserves Back', async ({ page }) => {
+  await page.goto('/')
+  const warnings: string[] = []
+  page.on('console', (message) => {
+    if (message.text().includes('same key')) warnings.push(message.text())
+  })
+  await navigate(page, 'Explore')
+  await button(page, 'View Acoustic Guitar').click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(page.getByRole('main')).toHaveCount(1)
+  expect(warnings).toEqual([])
+  await page.goBack()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'My Items' })).toBeVisible()
+  await expect(page.getByRole('main')).toHaveCount(1)
+})

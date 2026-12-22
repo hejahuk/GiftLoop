@@ -101,6 +101,7 @@ function Session({ repo, tryDemo }: { repo: Repository; tryDemo: () => void }) {
 }
 function Workspace({ repo, data }: { repo: Repository; data: Snapshot }) {
   const [{ route, detail }, setRoute] = useState(getRoute)
+  const activeHash = useRef(window.location.hash)
   const [panel, open] = useState<Panel | null>(null)
   const [note, setNote] = useState<{ text: string; error: boolean }>()
   const timer = useRef<number>(0)
@@ -114,7 +115,9 @@ function Workspace({ repo, data }: { repo: Repository; data: Snapshot }) {
   }
   function go(to: Route, id = '') {
     open(null)
+    // Apply internal navigation once. A delayed hashchange must not close a newly opened dialog.
     window.location.hash = to + (id ? '/' + id : '')
+    activeHash.current = window.location.hash
     setRoute({ route: to, detail: id })
     window.scrollTo(0, 0)
   }
@@ -125,11 +128,14 @@ function Workspace({ repo, data }: { repo: Repository; data: Snapshot }) {
   }
   useEffect(() => {
     function changed() {
+      if (activeHash.current === window.location.hash) return
+      activeHash.current = window.location.hash
       open(null)
       setRoute(getRoute())
       window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', changed)
+    changed()
     return () => {
       window.removeEventListener('hashchange', changed)
       window.clearTimeout(timer.current)
@@ -191,7 +197,10 @@ function Workspace({ repo, data }: { repo: Repository; data: Snapshot }) {
       }}
     >
       <Header />
-      <main key={route} className={'frame main ' + (route === 'chats' && detail ? 'chat-page' : '')}>
+      <main
+        key={'page-' + route}
+        className={'frame main ' + (route === 'chats' && detail ? 'chat-page' : '')}
+      >
         <Page />
       </main>
       {panel && <Overlay panel={panel} key={panel.kind} />}
