@@ -115,7 +115,7 @@ Next feature: Paused after this checkpoint. See ROADMAP.md for the remaining wor
 ## Exchange plaza and visual redesign
 
 Feature: Home, Loop Finder, interactive world and presentation<br>
-Status: TESTING<br>
+Status: COMPLETED<br>
 Files changed: src/plaza, src/design.css, app navigation, theme tokens, demo chooser, My Items, Loop Finder, public/plaza.webp, tests/plaza.spec.ts<br>
 Functionality implemented: A custom Three.js exchange plaza with selectable stands, touring controls, item paths, four themes, lightweight view and an eight-scene sample using discover and allocate. The home illustration is a still render of this scene. Ordinary loop invitations keep their original review step.<br>
 Tests performed: TypeScript, Playwright at desktop and phone widths, component screenshots and WebGL fallback.<br>
@@ -126,10 +126,21 @@ Next feature: Server-authoritative live sessions and cross-device timing.
 ## Live rooms
 
 Feature: Room lifecycle, exact gift preferences and timed transfer<br>
-Status: TESTING<br>
+Status: COMPLETED<br>
 Files changed: src/plaza, src/data, supabase/migrations/021_plaza.sql, Playwright configuration, session and room tests, README and architecture<br>
 Functionality implemented: Private and public rooms, invitations, projector, choices, host controls and migration, room history, server-side matching and confirmation, same-tab guest reload, synchronized reveal and optional audio and vibration.<br>
 Tests performed: Production build, npm test, test:oauth and test:e2e, targeted session storage checks.<br>
 Test results: Build passed, 88 unit and database tests passed, 10 simulated sign-in checks passed, 72 browser checks passed. An opt-in three-browser rehearsal is included for a configured server.<br>
 Known limitations: Up to eight seats including the host. Offers are room-only names. No camera mapping of physical screens or hardware tests. A lazy Three.js chunk exceeds the build warning threshold.<br>
 Next feature: Verify the configured deployment and stop at this checkpoint.
+
+## Version 10 release verification
+
+Feature: Deploy and verify the live rooms checkpoint<br>
+Status: COMPLETED<br>
+Files changed: PROGRESS.md and the existing Sites deployment bundle<br>
+Functionality implemented: Released [PR #2](https://github.com/hejahuk/GiftLoop/pull/2) at de60b61 to [the existing GiftLoop site](https://giftloop-swap.tiledrook8.chatgpt.site/#items) and applied migration 021. Both the Supabase and Android workflows succeeded.<br>
+Tests performed: Production build against hosted Supabase, followed by the same private three-guest test on the public URL. Checked the published script, My Items, the demo, the WebGL canvas and the live lobby.<br>
+Test results: Local production rehearsal passed in 30.2 seconds. Initial public checks saw stale assets and two lobby timeouts during rollout. After verifying the new bundle, two public rehearsals passed in 33.7 and 29.8 seconds. Separate browser contexts at 1366, 440 and 390 pixels joined, recovered a guest after reload, selected a three-person cycle, confirmed, revealed the expected gifts, reset and closed the room. Only the private rehearsal rooms were used.<br>
+Known limitations: The pre-join membership probes return a handled denial before the invite form. Rehearsals used Chrome with emulated phone sizes. Physical phones, QR camera scanning, audio synchrony, vibration and projection hardware remain unverified. The phone animation uses a shared time, without camera-based screen location.<br>
+Next feature: Paused at the requested push checkpoint.
