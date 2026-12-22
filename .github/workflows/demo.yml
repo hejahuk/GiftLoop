@@ -1,0 +1,39 @@
+name: GiftLoop demo accounts
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/demo.yml'
+      - 'scripts/demo/**'
+permissions:
+  contents: read
+concurrency:
+  group: giftloop-demo-accounts
+  cancel-in-progress: false
+
+jobs:
+  provision:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check project capabilities
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          DIRECT_AUTH: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY != '' || secrets.SUPABASE_SECRET_KEY != '' }}
+          HOSTED_FUNCTIONS: ${{ secrets.SUPABASE_ACCESS_TOKEN != '' }}
+        run: |
+          set -euo pipefail
+          echo "Hosted Auth Admin configured: $DIRECT_AUTH"
+          echo "Edge deployment configured: $HOSTED_FUNCTIONS"
+          test -n "$SUPABASE_DB_URL"
+          psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=on <<'SQL'
+          select name,installed_version from pg_available_extensions where name in ('http','supabase_vault');
+          select table_name,has_table_privilege('auth.'||table_name,'TRIGGER') as can_protect,
+            has_table_privilege('auth.'||table_name,'INSERT') as can_import
+            from information_schema.tables where table_schema='auth' and table_name in ('users','identities','mfa_factors');
+          SQL
