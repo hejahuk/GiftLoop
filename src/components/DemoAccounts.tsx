@@ -1,4 +1,3 @@
-import { GiftMascot } from './GiftMascot'
 import { useState } from 'react'
 import { Check, ShieldCheck } from 'lucide-react'
 import { demoProfiles, nextSamples } from '../data/presenters'
@@ -24,17 +23,18 @@ export function DemoAccounts({ welcome = false }: { welcome?: boolean }) {
   const chooser = (
     <section className={welcome ? 'demo-chooser welcome' : 'demo-chooser'} aria-label="Demo profiles">
       <div className="demo-copy">
-        {welcome && <GiftMascot welcome />}
-        {!switching && (
-          <h2>
-            Try GiftLoop — <span>No sign-up needed</span>
-          </h2>
-        )}
-        <p className="muted">
-          {switching
-            ? 'Switch profiles to see their side of a swap. Only available items appear in Explore.'
-            : 'Choose a demo profile and experience how GiftLoop works.'}
-        </p>
+        <div>
+          {!switching && (
+            <h2>
+              Try GiftLoop — <span>No sign-up needed</span>
+            </h2>
+          )}
+          <p className="muted">
+            {switching
+              ? 'Switch profiles to see their side of a swap. Only available items appear in Explore.'
+              : 'Choose a profile to try a swap with sample items.'}
+          </p>
+        </div>
         {welcome && (
           <div className="demo-google">
             <p className="text-sm font-semibold">Using your own items?</p>

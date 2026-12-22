@@ -1,4 +1,5 @@
 import { markDemoCopies, type preview } from './demoPhotos'
+import { plazaClient } from '../plaza/client'
 import { emailFlow } from './email'
 import { createClient } from '@supabase/supabase-js'
 import { signInWithGoogle } from './googleAuth'
@@ -14,9 +15,10 @@ function configure(): Repository {
   if (!url && !key) return demo
   if (!url || !key || key.startsWith('sb_secret_'))
     throw new Error('Provide both the Supabase URL and a public publishable key.')
+  const { rememberRoom, ...options } = sessionOptions(url, window.isSecureContext, native)
   const client = createClient(url, key, {
     auth: {
-      ...sessionOptions(url, window.isSecureContext, native),
+      ...options,
       autoRefreshToken: true,
       detectSessionInUrl: false,
       flowType: 'pkce',
@@ -113,6 +115,7 @@ function configure(): Repository {
     await change(op, { id })
   }
   return {
+    plaza: plazaClient(client, rememberRoom),
     subscribe(next, fail, transition) {
       transitionView = transition ?? (() => {})
       let stopped = false

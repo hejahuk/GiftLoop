@@ -1,0 +1,233 @@
+.world {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  container-type: inline-size;
+}
+.view-options,
+.segmented,
+.network-footer,
+.lens,
+.stand-list,
+.stand-list button,
+.stand-details {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.view-options,
+.network-footer {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.view-options select {
+  background: white;
+  max-width: 105px;
+  border-radius: 12px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+.segmented {
+  background: #e9e9f5;
+  padding: 4px;
+  border-radius: 13px;
+  gap: 2px;
+}
+.segmented button {
+  padding: 7px 12px;
+  border-radius: 10px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #555770;
+}
+.segmented button[aria-pressed='true'] {
+  background: white;
+  color: var(--green);
+  box-shadow: 0 2px 6px #251b601c;
+}
+.theatre {
+  isolation: isolate;
+  overflow: hidden;
+  position: relative;
+  height: clamp(316px, 73cqw, 540px);
+  border-radius: 22px;
+  background: linear-gradient(#cdc5ff 0%, #f3efff 82%);
+  display: grid;
+  place-items: center;
+}
+.theatre.campus {
+  background: linear-gradient(#b7e5ff, #ecfcdf);
+}
+.theatre.winter {
+  background: linear-gradient(#97c4fa, #f6feff);
+}
+.theatre.party {
+  background: linear-gradient(#7c62cf, #ffd8e9);
+}
+.theatre canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+.theatre canvas:active {
+  cursor: grabbing;
+}
+.stand-name {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 50px;
+  background: white;
+  color: var(--ink);
+  font-size: clamp(0.66rem, 2.3cqw, 0.88rem);
+  font-weight: 800;
+  padding: 3px 7px;
+  box-shadow: 0 3px 8px #27307422;
+  border: 2px solid transparent;
+  transition: none;
+}
+.stand-name span {
+  max-width: 14cqw;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stand-name img {
+  width: 20px;
+  height: 20px;
+  border-radius: 100%;
+  object-fit: cover;
+  margin-left: -3px;
+}
+.stand-name i {
+  width: 8px;
+  height: 8px;
+  border-radius: 100%;
+}
+.stand-name[aria-pressed='true'] {
+  box-shadow: 0 0 0 3px #ffe791;
+}
+.theatre[data-ready='false'] .stand-name {
+  visibility: hidden;
+}
+.lens {
+  position: absolute;
+  bottom: 10px;
+  background: white;
+  padding: 2px;
+  border-radius: 14px;
+  box-shadow: 0 4px 12px #42356a22;
+  gap: 2px;
+  z-index: 21;
+}
+.lens button {
+  display: grid;
+  place-items: center;
+  width: 39px;
+  height: 38px;
+  border-radius: 12px;
+}
+.lens button:hover,
+.stand-list button:hover {
+  background: var(--mint);
+}
+.stand-list {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.stand-list button {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: white;
+  padding: 7px 11px;
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.stand-list button[aria-pressed='true'] {
+  background: var(--mint);
+  border-color: var(--green);
+  color: var(--green);
+}
+.stand-list img {
+  width: 27px;
+  height: 27px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.stand-list.simple {
+  display: grid;
+  grid-template-columns: 1fr;
+}
+.stand-list.simple button {
+  padding: 12px;
+}
+.stand-list.simple small {
+  display: block;
+  font-size: 0.86rem;
+}
+.stand-list.simple em {
+  margin-left: auto;
+  font-style: normal;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+}
+.stand-details {
+  padding: 13px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  gap: 12px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.stand-details > div {
+  flex: 1;
+  min-width: 140px;
+}
+.stand-details img {
+  width: clamp(52px, 18cqw, 94px);
+  border-radius: 12px;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: #f6f6fa;
+}
+.stand-details p,
+.network-footer {
+  font-size: 0.9rem;
+}
+.stand-details small {
+  color: var(--muted);
+}
+@container (max-width:420px) {
+  .stand-name img,
+  .stand-name i {
+    display: none;
+  }
+  .stand-name {
+    padding: 3px 6px;
+  }
+  .network-footer strong {
+    font-size: 0.8rem;
+  }
+  .network-footer .btn {
+    padding: 0 10px;
+    font-size: 0.78rem;
+  }
+}

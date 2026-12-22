@@ -111,3 +111,25 @@ Tests performed: Production build, npm test, npm run test:oauth, npm run test:e2
 Test results: Build passed. All 85 Node and PostgreSQL tests, 10 simulated-provider checks and 66 browser journeys passed. The first full browser run found four ambiguous file-input selectors. Using the labeled controls fixed them. The complete rerun passed in 56.8 seconds. Production dependency audit reported zero known advisories.<br>
 Known limitations: Three.js emits a size warning for the lazy mascot chunk. MediaPipe writes CPU initialization diagnostics to the console. No live Supabase migration, hosted email, real iPhone or Android release verification. Remaining roadmap features are not included in this checkpoint.<br>
 Next feature: Paused after this checkpoint. See ROADMAP.md for the remaining work.
+
+## Exchange plaza and visual redesign
+
+Feature: Home, Loop Finder, interactive world and presentation<br>
+Status: TESTING<br>
+Files changed: src/plaza, src/design.css, app navigation, theme tokens, demo chooser, My Items, Loop Finder, public/plaza.webp, tests/plaza.spec.ts<br>
+Functionality implemented: A custom Three.js exchange plaza with selectable stands, touring controls, item paths, four themes, lightweight view and an eight-scene sample using discover and allocate. The home illustration is a still render of this scene. Ordinary loop invitations keep their original review step.<br>
+Tests performed: TypeScript, Playwright at desktop and phone widths, component screenshots and WebGL fallback.<br>
+Test results: Six new checks passed. Corrected desktop nav alignment and preserved simulator labelling on mobile.<br>
+Known limitations: No physical phone or projector test. The eight scenes use simulated exchanges.<br>
+Next feature: Server-authoritative live sessions and cross-device timing.
+
+## Live rooms
+
+Feature: Room lifecycle, exact gift preferences and timed transfer<br>
+Status: TESTING<br>
+Files changed: src/plaza, src/data, supabase/migrations/021_plaza.sql, Playwright configuration, session and room tests, README and architecture<br>
+Functionality implemented: Private and public rooms, invitations, projector, choices, host controls and migration, room history, server-side matching and confirmation, same-tab guest reload, synchronized reveal and optional audio and vibration.<br>
+Tests performed: Production build, npm test, test:oauth and test:e2e, targeted session storage checks.<br>
+Test results: Build passed, 88 unit and database tests passed, 10 simulated sign-in checks passed, 72 browser checks passed. An opt-in three-browser rehearsal is included for a configured server.<br>
+Known limitations: Up to eight seats including the host. Offers are room-only names. No camera mapping of physical screens or hardware tests. A lazy Three.js chunk exceeds the build warning threshold.<br>
+Next feature: Verify the configured deployment and stop at this checkpoint.

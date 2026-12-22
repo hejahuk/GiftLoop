@@ -29,6 +29,14 @@ test('secure web tabs restore signed-in sessions on reload and clear them on log
   first.storage.setItem(first.key + '-code-verifier', 'verifier')
   first.storage.setItem(first.key, JSON.stringify({ user: { id: 'guest', is_anonymous: true } }))
   assert.equal(tab.size, 0)
+  const guest = sessionOptions(project, true, false)
+  assert.ok(guest.storage && guest.storageKey && guest.rememberRoom)
+  guest.storage.setItem(guest.storageKey, JSON.stringify({ user: { id: 'guest', is_anonymous: true } }))
+  guest.rememberRoom('1234ABCD', Date.now() + 60000)
+  const again = load()
+  assert.equal(JSON.parse(again.storage.getItem(again.key)!).user.id, 'guest')
+  guest.rememberRoom('1234ABCD', 0)
+  assert.equal(tab.size, 0)
 
   const session = { user: { id: 'member' }, access_token: 'access', refresh_token: 'refresh' }
   first.storage.setItem(first.key, JSON.stringify({ ...session, provider_token: 'google' }))

@@ -1,3 +1,5 @@
+import { lazy, Suspense } from 'react'
+import { Radio } from 'lucide-react'
 import { EmailAccess } from './components/EmailAccess'
 import { discover, ringKey, loopIds } from './data/loops'
 import { IncomingOffer } from './components/IncomingOffer'
@@ -44,10 +46,12 @@ import { LoopFinder } from './components/LoopFinder'
 import { Chats } from './pages/Chats'
 import { ProfileEdit, ProfilePage, ResetDemo, UserSwitch } from './pages/Profile'
 
+const Live = lazy(() => import('./plaza/Live'))
 const pages = {
   items: { label: 'My Items', icon: LayoutGrid, page: Items },
   explore: { label: 'Explore', icon: Compass, page: Explore },
   matches: { label: 'Matches', icon: ArrowRightLeft, page: Matches },
+  live: { label: 'Live', icon: Radio, page: Live },
   chats: { label: 'Chats', icon: MessageCircle, page: Chats },
   profile: { label: 'Profile', icon: UserRound, page: ProfilePage },
 }
@@ -249,7 +253,9 @@ function Workspace({ repo, data }: { repo: Repository; data: Snapshot }) {
         key={'page-' + route}
         className={'frame main ' + (route === 'chats' && detail ? 'chat-page' : '')}
       >
-        <Page />
+        <Suspense fallback={<Spinner />}>
+          <Page />
+        </Suspense>
       </main>
       {panel && <Overlay panel={panel} key={panel.kind} />}
       {note && (
@@ -369,6 +375,7 @@ function Header() {
               >
                 <Icon size={20} strokeWidth={route === key ? 2.3 : 2} />
                 <span>{label}</span>
+                {key === 'live' && <i className="live-dot" />}
                 {key === 'matches' && count > 0 && me.notifyMatches && (
                   <span className="badge">{count}</span>
                 )}

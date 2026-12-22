@@ -6,7 +6,17 @@ GiftLoop finds cashless swaps between two people and circular exchanges with up 
 
 ## Upgrade checkpoint
 
-This branch adds account, listing, image recognition, matching and physical handover features to the existing React, Vite, Tailwind and Supabase app. The later live room and presentation work is still on the roadmap.
+This branch adds account, listing, image recognition, matching and physical handover features to the existing React, Vite, Tailwind and Supabase app. [Live rooms](https://giftloop-swap.tiledrook8.chatgpt.site/#live) support private or public events with up to eight people. [Watch the 3D demo](https://giftloop-swap.tiledrook8.chatgpt.site/#live/show) for a simulated walkthrough.
+
+### Run a live swap
+
+1. Choose **Live** with a guest or personal account. Give your room a name and choose a theme and size. The host can use **Projector** without contributing a gift. The host counts toward capacity.
+2. Share the QR code, invitation link or eight-character code. Use a nickname. Anyone with the invitation can enter a private room. Public rooms also appear in the lobby.
+3. Enter one room-only gift per player. Choose up to three gifts from the others in preference order. For a circle, have each player select the next player's gift and the last player select the first.
+4. Review the proposed giver and recipient, then confirm on each participating screen. The host starts the countdown. Leave the tab visible. Sound and supported vibration are optional. Results describe a visual exchange only. Verify actual handovers separately.
+5. Use **New round** to clear offers and keep the last ten results. **Close room** removes the room for everyone. Access expires after four hours. For a walkthrough without live guests, select **Watch demo** and use the scene controls.
+
+Use migration 021 with anonymous authentication and Realtime. Set GIFTLOOP_ROOM_URL to a configured app URL and run npm run test:rooms for an opt-in three-session check. It creates a temporary private room with guests and closes it after the test. Camera-based screen calibration is outside this release.
 
 - **Add item** accepts camera or gallery photos. You can crop the cover, reorder extra photos and save a draft. A signed-in draft is local to this browser. A guest or temporary demo draft is held in memory. Use **Discard draft** on shared computers.
 - **Suggest from photo** runs a local object detector. Review any suggestions and supply the brand, condition and value yourself. First use downloads the model and runtime from the app host. The build copies MediaPipe's WASM files from the locked npm dependency.
@@ -14,7 +24,7 @@ This branch adds account, listing, image recognition, matching and physical hand
 - **Profile** includes email access on configured projects, private preference settings and unblock controls. Reports go to the private reports table for operator review.
 - **Confirm handover** records only the current participant's confirmation. Public meetup scheduling, calendar export and optional short-lived codes are available after reservation. Enter the supplier's code manually or use a phone QR reader. Codes expire after five minutes. Cancellation releases reservations before the first receipt. Disputes freeze completion pending operator review.
 
-**Before a hosted rollout** back up the database and test migrations 016 through 020 in order on a staging copy of version 015. Use the updated client alongside these migrations. Old clients cannot complete exchanges after the new handover guard is installed. Merging SQL changes into main can start the automatic migration workflow. No hosted database is required for local tests.
+**Before a hosted rollout** back up the database and test migrations 016 through 021 in order on a staging copy of version 015. Use the updated client alongside these migrations. Old clients cannot complete exchanges after the new handover guard is installed. Merging SQL changes into main can start the automatic migration workflow. No hosted database is required for local tests.
 
 ## Quick start
 
@@ -93,9 +103,9 @@ com.hejahuk.giftloop://auth/callback
 
 Serve `/oauth-callback.html` as a static file at the app origin. Allow the sign-in popup and keep the original tab open. On Android, keep the app running until the system browser returns to GiftLoop. The original tab or WebView uses its in-memory PKCE verifier to exchange the returned code. Check that Profile displays the Google account, sign out, and sign back in to confirm your profile returns. Use separate browser profiles for two-person swap testing.
 
-**Session behavior.** On the hosted HTTPS site and localhost, Google or email sign-in survives refreshes in the same browser tab. GiftLoop keeps the signed-in Supabase session in `sessionStorage`, scoped to the app origin and project. Sign out to clear it. Google provider tokens, PKCE verifiers, guest sessions and swap data stay out of browser storage. Native builds and insecure browser contexts keep authentication in memory.
+**Session behavior.** On the hosted HTTPS site and localhost, Google or email sign-in survives refreshes in the same browser tab. GiftLoop keeps the signed-in Supabase session in `sessionStorage`, scoped to the app origin and project. Sign out to clear it. Google provider tokens, PKCE verifiers, ordinary guest sessions and swap data stay out of browser storage. Native builds and insecure browser contexts keep authentication in memory.
 
-Refreshing as a guest creates a new guest identity. Guest listings remain in Supabase but the old guest loses access. Google sign-in switches accounts and does not transfer guest listings. Sign in before posting to retain access. This migration starts with empty live tables. It does not import or erase data left by older browser or Firebase versions.
+Joining or creating a live room allows the guest session to resume in this secure tab until leaving the last room or its expiry. Otherwise refreshing as a guest creates a new guest identity. Guest listings remain in Supabase but the old guest loses access. Google sign-in switches accounts and does not transfer guest listings. Sign in before posting to retain access. This migration starts with empty live tables. It does not import or erase data left by older browser or Firebase versions.
 
 ## Swap Room
 
