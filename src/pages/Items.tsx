@@ -1,3 +1,4 @@
+import { draft } from '../data/drafts'
 import { ListingOptions, Specs, Availability } from '../components/ListingOptions'
 import { termsFrom } from '../data/terms'
 import { repeatedPhoto } from '../data/demoPhotos'
@@ -471,6 +472,49 @@ export function ListingForm({
   const [wantedItemIds, setWantedItemIds] = useState(
     item?.wantedItemIds ?? (wantedId ? [wantedId] : []),
   )
+  const formRef = useRef<HTMLFormElement>(null)
+  const [draftNote, setDraftNote] = useState('')
+  const allowDraft =
+    !item && !mystery && !wantedId && !returnToOffer && !data.demoUsername && !boxTarget
+  const persist = !repo.switchUser && !data.guest
+  async function manageDraft(action: 'save' | 'restore' | 'discard') {
+    const form = formRef.current!
+    if (action === 'save') {
+      const fields = [...new FormData(form)].filter(
+        (pair): pair is [string, string] => typeof pair[1] === 'string',
+      )
+      await draft(data.uid, persist, { fields, photo: file, angles, wants, targets: wantedItemIds })
+      setDraftNote(persist ? 'Saved on this device.' : 'Saved until this tab reloads.')
+    } else if (action === 'discard') {
+      await draft(data.uid, persist, null)
+      setDraftNote('Draft discarded.')
+    } else {
+      const saved = await draft(data.uid, persist)
+      if (!saved) throw Error('No draft saved for this account.')
+      for (const field of form.elements) {
+        if (
+          !(
+            field instanceof HTMLInputElement ||
+            field instanceof HTMLTextAreaElement ||
+            field instanceof HTMLSelectElement
+          ) ||
+          !field.name
+        )
+          continue
+        const values = saved.fields.filter(([k]) => k === field.name).map(([, v]) => v)
+        if (field instanceof HTMLInputElement && field.type === 'checkbox')
+          field.checked = !!values.length
+        else if (field instanceof HTMLSelectElement && field.multiple) {
+          for (const option of field.options) option.selected = values.includes(option.value)
+        } else field.value = values[0] ?? ''
+      }
+      setFile(saved.photo)
+      setAngles(saved.angles)
+      setWants(saved.wants)
+      setWantedItemIds(saved.targets)
+      setDraftNote('Draft restored.')
+    }
+  }
   const submitLock = useRef(false)
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -539,6 +583,7 @@ export function ListingForm({
           },
           item?.id,
         )
+        if (allowDraft && draftNote) await draft(data.uid, persist, null).catch(() => {})
         if (returnToRoom) returnToRoom()
         else go('items')
         const added = wantedItemIds.filter((id) => !item?.wantedItemIds?.includes(id)).length
@@ -557,7 +602,32 @@ export function ListingForm({
   }
   return (
     <Modal title={item ? 'Edit item' : 'Add item'} busy={busy} onClose={returnToRoom}>
-      <form className="modal-body stack" onSubmit={submit}>
+      <form ref={formRef} className="modal-body stack" onSubmit={submit}>
+        {allowDraft && (
+          <details className="access">
+            <summary>Listing draft</summary>
+            <p className="muted text-sm">
+              {persist
+                ? 'One draft for this account stays on this device until discarded or posted.'
+                : 'This draft lasts until you reload.'}{' '}
+              Restoring replaces this form.
+            </p>
+            <div className="flex gap-3 flex-wrap mt-2">
+              {(['save', 'restore', 'discard'] as const).map((action) => (
+                <button
+                  key={action}
+                  className="btn small outline"
+                  disabled={busy || processing}
+                  type="button"
+                  onClick={() => run(() => manageDraft(action))}
+                >
+                  {action[0].toUpperCase() + action.slice(1)} draft
+                </button>
+              ))}
+            </div>
+            <p role="status">{draftNote}</p>
+          </details>
+        )}
         {data.guest && (
           <p className="notice">
             Guest access ends on refresh. Sign in with Google from Profile before posting to keep access

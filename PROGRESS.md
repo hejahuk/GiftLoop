@@ -56,3 +56,14 @@ Tests performed: Node demo and database tests, Playwright publish, rank, offer, 
 Test results: 12 Node checks and 8 browser checks passed after fixing an ambiguous field label.  
 Known limitations: Legacy save RPC remains compatible with existing callers. Expiry cleanup is lazy. Device verification outstanding.  
 Next feature: Drafts and photos.
+
+## Phase 3 · Photo and draft tools
+
+Feature: Phase 3 · Photo and draft tools  
+Status: TESTING  
+Files changed: Common, Crop, ItemSpin, Items, drafts.ts, upgrade.spec.ts  
+Functionality implemented: User-initiated camera lens hint, square crop controls, extra angle ordering, explicit save, restore and discard in account-scoped IndexedDB or demo memory.  
+Tests performed: Chrome mobile and desktop camera attributes, real JPEG processing, invalid file, draft restore, discard and missing draft state. TypeScript.  
+Test results: 4/4 passed.  
+Known limitations: Physical camera selection depends on browser support. Persistent storage in a live account still needs a staging trial.  
+Next feature: Opt-in local image suggestions.
