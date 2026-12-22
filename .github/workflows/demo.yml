@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/demo.yml'
-      - 'scripts/demo/**'
+      - 'scripts/demo/provision.py'
 permissions:
   contents: read
 concurrency:
@@ -16,24 +16,53 @@ jobs:
   provision:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
+    env:
+      PROJECT_ORIGIN: https://eqarlrroilizcljbpvam.supabase.co
+      DEMO_STACK: ${{ github.workspace }}/../giftloop-demo-bootstrap
+      DEMO_PROFILES: ${{ github.workspace }}/../giftloop-profiles.json
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Check project capabilities
-        env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          DIRECT_AUTH: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY != '' || secrets.SUPABASE_SECRET_KEY != '' }}
-          HOSTED_FUNCTIONS: ${{ secrets.SUPABASE_ACCESS_TOKEN != '' }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Create isolated Auth workspace
         run: |
           set -euo pipefail
-          echo "Hosted Auth Admin configured: $DIRECT_AUTH"
-          echo "Edge deployment configured: $HOSTED_FUNCTIONS"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet 'psycopg[binary]==3.2.9'
+          node --input-type=module -e "import { demoProfiles } from './src/data/presenters.ts'; console.log(JSON.stringify(demoProfiles))" > "$DEMO_PROFILES"
+          mkdir -p "$DEMO_STACK"
+          cd "$DEMO_STACK"
+          supabase init
+          # No project link, production secrets, or source migrations in this workspace.
+          supabase start -x studio,storage-api,imgproxy,postgres-meta,edge-runtime,logflare,vector,supavisor,realtime > "$RUNNER_TEMP/local-stack.log" 2>&1 || {
+            echo "::error::The temporary Supabase stack did not start."
+            exit 1
+          }
+      - name: Create pre-confirmed accounts through Auth Admin and import only these identities
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
           test -n "$SUPABASE_DB_URL"
-          psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=on <<'SQL'
-          select name,installed_version from pg_available_extensions where name in ('http','supabase_vault');
-          select table_name,has_table_privilege('auth.'||table_name,'TRIGGER') as can_protect,
-            has_table_privilege('auth.'||table_name,'INSERT') as can_import
-            from information_schema.tables where table_schema='auth' and table_name in ('users','identities','mfa_factors');
-          SQL
+          for i in {1..24}; do
+            if [ "$(psql "$SUPABASE_DB_URL" -XAtc "select to_regprocedure('public.giftloop_demo_login(text,text,text)') is not null")" = t ]; then
+              exec "$RUNNER_TEMP/venv/bin/python" scripts/demo/provision.py
+            fi
+            sleep 5
+          done
+          echo "::error::Install the demo migrations before provisioning."
+          exit 1
+      - name: Discard isolated Auth workspace
+        if: always()
+        run: |
+          if test -d "$DEMO_STACK/supabase"; then
+            cd "$DEMO_STACK"
+            supabase stop --no-backup
+          fi

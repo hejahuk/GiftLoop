@@ -12,6 +12,7 @@ export const categories = [
   'Charger',
   'Clothing',
   'Coffee maker',
+  'Coffee mug',
   'Desk',
   'Desk lamp',
   'E-reader',
@@ -55,13 +56,16 @@ export const categories = [
   'Tablet',
   'Tools',
   'Toy',
+  'Travel bag',
   'Tripod',
   'TV',
+  'Umbrella',
   'Video game',
   'Vinyl record',
   'Watch',
   'Water bottle',
   'Webcam',
+  'Wireless mouse',
   'Yoga mat',
 ]
-export const conditions = ['New', 'Like new', 'Good', 'Fair']
+export const conditions = ['New', 'Like new', 'Excellent', 'Good', 'Fair']
