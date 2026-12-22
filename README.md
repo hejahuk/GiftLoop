@@ -196,3 +196,7 @@ Inside **Build a bundle → Swap table**, switch between the two inventories. Dr
 Under **Add item → Mystery Box**, choose an estimated value band in Singapore dollars and wanted categories. GiftLoop matches only reciprocal boxes in the same band. No cash changes hands. The category, condition, wants and band are public. A private table and separate Storage path conceal names, descriptions and photos until after completion. Regular listings, bundles, exact requests and loops cannot use these sealed items. The demo profiles are shared, so anyone switching to the owner’s profile can see its contents.
 
 Once a mystery exchange is marked complete, swipe the red ribbon to the right or press **Unwrap gift** in the swap details. Reveals are independent and saved per recipient. Reopen a completed gift from **My Items → Swapped**.
+
+### Exchange moments
+
+A live offer appears in a small trading box. On mutual approval, the two photos briefly join into the GiftLoop symbol. These animations respect reduced motion and do not replay when you open history. Open a completed swap in **My Items → Swapped → Before & after** and drag the divider or use arrow keys to compare what you gave and received. For bundles you can choose which items to compare.

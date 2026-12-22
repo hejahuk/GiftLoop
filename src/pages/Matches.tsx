@@ -1,3 +1,4 @@
+import { BeforeAfter } from '../components/BeforeAfter'
 import { ItemSpin } from '../components/ItemSpin'
 import { Unwrap } from '../components/Unwrap'
 import { BundleView } from '../components/Bundle'
@@ -325,7 +326,12 @@ export function SwapDetails({ pair }: { pair?: Pair }) {
                   ? firstName(partner) + ' has accepted. Accept to reserve all items for this swap.'
                   : 'Both of you need to accept to reserve these items. You can chat first.'}
         </div>
-        {completed && <RatePartner pair={pair} />}
+        {completed && (
+          <>
+            <BeforeAfter pair={pair} />
+            <RatePartner pair={pair} />
+          </>
+        )}
         <ErrorNotice error={error} />
         {pending && (
           <div className="actions">

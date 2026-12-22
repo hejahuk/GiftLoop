@@ -1,3 +1,4 @@
+import { BeforeAfter } from '../components/BeforeAfter'
 import { useMemo, useState } from 'react'
 import {
   ArrowRight,
@@ -258,7 +259,10 @@ export function LoopRoom({ pair, loop }: { pair: Pair; loop: Loop }) {
         <Diagram loop={loop} accepted={match.accepted} />
         <RouteList loop={loop} accepted={match.accepted} />
         {complete ? (
-          <RatePartner pair={pair} />
+          <>
+            <BeforeAfter pair={pair} />
+            <RatePartner pair={pair} />
+          </>
         ) : (
           <p className="text-sm muted" role="status">
             {pending

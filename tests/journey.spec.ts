@@ -657,3 +657,17 @@ test('only a new confirmation brings the two item photos together once', async (
   await page.getByText('Wireless Headphones', { exact: true }).click()
   await expect(cheer).toHaveCount(0)
 })
+
+test('before and after compares the completed swap from the viewer’s side', async ({ page }) => {
+  await page.goto('/#items/swapped')
+  await page.getByText('Ceramic Mug', { exact: true }).click()
+  await page.getByText('Before & after').click()
+  const slider = page.getByRole('slider', { name: 'Compare swap photos' })
+  await slider.press('End')
+  await expect(slider).toHaveValue('100')
+  await expect(page.getByRole('img', { name: 'Gave Ceramic Mug' })).toBeVisible()
+  await slider.press('Home')
+  await expect(slider).toHaveValue('0')
+  await expect(page.getByRole('img', { name: 'Received Black Desk Lamp' })).toBeVisible()
+  await fitsScreen(page)
+})
