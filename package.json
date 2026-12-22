@@ -13,7 +13,9 @@
     "tauri": "tauri",
     "android:apk": "tauri android build --apk --debug --target aarch64 --ci",
     "android:dev": "tauri android dev",
-    "desktop:dev": "tauri dev"
+    "desktop:dev": "tauri dev",
+    "test:oauth": "playwright test -c playwright.oauth.config.ts",
+    "setup:google": "node --env-file-if-exists=.env scripts/setup-google.mjs"
   },
   "keywords": [],
   "author": "",

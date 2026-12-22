@@ -23,6 +23,7 @@ import {
   timeAgo,
   useApp,
 } from './state'
+import { GoogleSignIn } from './components/GoogleSignIn'
 import { Avatar, Empty, Modal, Spinner } from './components/Common'
 import { DeleteItem, ItemDetails, Items, ListingForm } from './pages/Items'
 import { Decision, Matches, SwapDetails } from './pages/Matches'
@@ -67,6 +68,7 @@ function Session({ repo, tryDemo }: { repo: Repository; tryDemo: () => void }) {
             <button className="btn" onClick={() => location.reload()}>
               Try again
             </button>
+            <GoogleSignIn repo={repo} />
             {repo !== demo && (
               <button className="text-sm font-bold underline" onClick={tryDemo}>
                 Open temporary demo

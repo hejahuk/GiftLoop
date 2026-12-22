@@ -34,12 +34,10 @@ Install the resulting debug APK on an ARM64 Android phone by opening the file or
 
 For a cloud build, open **Actions → Android APK → Run workflow** on GitHub and download the **GiftLoop-Android** artifact. The workflow also runs on app changes pushed to main. It defaults to demo mode. To use Supabase, set the two public environment variables below as GitHub Actions repository variables before starting the build. GitHub has no access to your ignored local .env.
 
-For Android Google sign-in, allow `com.hejahuk.giftloop://auth/callback` under Supabase Auth → URL Configuration → Redirect URLs. Google opens in the system browser. Keep GiftLoop running until it returns because the PKCE verifier lives in memory.
-
 ## Connect Supabase
 
 1. Use the automatic migration workflow below or run [001_giftloop.sql](supabase/migrations/001_giftloop.sql) **once** in SQL Editor as a database administrator. The migration expects Auth, Storage and the default `supabase_realtime` publication. It creates a private schema, authenticated RPCs, a row-protected change feed, and a private bucket named `giftloop`. Leave the `giftloop` schema out of the Data API’s exposed schemas.
-2. Enable **Authentication → Providers → Anonymous sign-ins** for automatic guest access. For returning users, configure the Google provider and authorize the Supabase callback URL in Google Cloud. Under Auth URL Configuration, allow the exact development and production app URLs, including their trailing slash.
+2. Enable **Authentication → Providers → Anonymous sign-ins** for automatic guest access. For returning users, follow [Google sign-in](#google-sign-in) below.
 3. In the project’s Connect dialog, copy the API URL and **publishable** key into the local `.env`. The legacy anon key also works in the second variable.
 
 ```dotenv
@@ -48,7 +46,37 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_YOUR_KEY
 ```
 
 4. Restart Vite. For a hosted build, set the same variables at build time and rebuild. Vite embeds these values in public JavaScript. **Never put the database password, secret key or service-role key in Vite variables.** The application needs none of them.
-5. Open two browsers and use **Profile → Sign in with Google** with separate accounts. Create reciprocal listings and confirm each account sees the match, messages and completion. Sign in again after refreshing to reopen the same account.
+
+## Google sign-in
+
+GiftLoop opens on **My Items**. In a Supabase build, choose **Profile → Sign in with Google**. The demo uses sample accounts. No separate application server is required.
+
+### Create a Google client
+
+1. In [Google Auth Platform](https://console.cloud.google.com/auth/clients), configure the consent screen and create a **Web application** OAuth client. Both the website and Android app use this client through hosted Supabase. Use the basic email and profile scopes. If your project is in testing, add the demo accounts as test users.
+2. Add `https://<project-ref>.supabase.co/auth/v1/callback` to Google's **Authorized redirect URIs**, replacing the placeholder with your project reference. Copy the exact callback URL from Supabase → Authentication → Providers → Google.
+3. Enable the provider using either the command or the dashboard below. SQL migrations do not configure OAuth.
+
+### Configure with the setup command
+
+On a trusted machine, copy the optional fields from [.env.example](.env.example) into the ignored .env. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `SUPABASE_ACCESS_TOKEN` (a [Supabase personal access token](https://supabase.com/dashboard/account/tokens) with Auth configuration read/write access). List the exact web origins in `GIFTLOOP_WEB_ORIGINS`, separated by commas. Include the deployed HTTPS origin and any development ports you use. Run `npm run setup:google` once.
+
+The command updates the Google provider credentials on the project specified by `VITE_SUPABASE_URL`. It adds the web and Android callbacks and preserves existing redirects. Remove the setup credentials when finished. Keep secrets out of all `VITE_` variables, Android builds, source control and chat. Only the public Supabase URL and publishable key are needed to run GiftLoop.
+
+### Configure in the dashboard
+
+Enter the client ID and secret in Supabase → Authentication → Providers → Google, enable the provider and save. This route requires no setup credentials in .env. In Authentication → URL Configuration → Redirect URLs, allow these entries, replacing the production origin with your own. The wildcard covers a per-request identifier.
+
+```text
+http://localhost:5173/oauth-callback.html?request=*
+http://127.0.0.1:5173/oauth-callback.html?request=*
+https://your-app.example/oauth-callback.html?request=*
+com.hejahuk.giftloop://auth/callback
+```
+
+### Try it
+
+Serve `/oauth-callback.html` as a static file at the app origin. Allow the sign-in popup and keep the original tab open. On Android, keep the app running until the system browser returns to GiftLoop. The original tab or WebView uses its in-memory PKCE verifier to exchange the returned code. Check that Profile displays the Google account, sign out, and sign back in to confirm your profile returns. Use separate browser profiles for two-person swap testing.
 
 **Session behavior.** Auth tokens stay in memory. A reload creates a new guest identity. Guest listings remain in Supabase but the old guest loses access. Google sign-in switches accounts and does not transfer guest listings. Sign in before posting to retain access. This migration starts with empty live tables. It does not import or erase data left by older browser or Firebase versions.
 
@@ -69,6 +97,7 @@ For a fresh match, list a Toy as Min and select Mug, Backpack and Phone as wante
 ## Verification and hosting
 
 - `npm test` runs demo tests and applies the SQL migration to in-memory PostgreSQL with simulated Supabase roles, Auth and Storage tables. It checks matching, access control, conflicting confirmations, chat, ratings and read markers.
+- `npm run test:oauth` exercises the Supabase SDK with simulated provider responses. It checks PKCE, account switching, cancellation, disabled Google sign-in and empty browser storage.
 - `npm run test:e2e` runs the temporary demo in mobile and desktop Chromium. Install with `npx playwright install chromium` if system Chromium is unavailable.
 - `npm run build` checks TypeScript and produces `dist/`. Use `npm run preview` for a local production check. Serve the app at the root of an HTTPS origin.
 - Firebase Hosting remains an optional static host. With the Firebase CLI installed and a hosting project selected, `npm run deploy` deploys hosting only. It never deploys database or storage rules.

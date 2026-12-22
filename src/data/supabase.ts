@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { signInWithGoogle } from './googleAuth'
 import { demo } from './demo'
 import type { Repository, Snapshot } from './types'
 
@@ -13,8 +14,8 @@ function configure(): Repository {
     auth: {
       persistSession: false,
       autoRefreshToken: true,
-      detectSessionInUrl: !native,
-      flowType: native ? 'pkce' : 'implicit',
+      detectSessionInUrl: false,
+      flowType: 'pkce',
     },
   })
   const bucket = client.storage.from('giftloop')
@@ -60,7 +61,12 @@ function configure(): Repository {
       if (error) throw error
       user = data.user!
     }
-    await act('init', { name: user.user_metadata.full_name || 'GiftLoop guest' })
+    await act('init', {
+      name:
+        user.user_metadata.full_name ||
+        user.user_metadata.name ||
+        (user.is_anonymous ? 'GiftLoop guest' : 'GiftLoop member'),
+    })
     return user
   }
   let ready: ReturnType<typeof start> | undefined
@@ -85,14 +91,18 @@ function configure(): Repository {
         void (ready ??= start())
           .then((user) => {
             if (stopped) return
+            let active = true
             let version = 0
             async function load() {
+              if (!active) return
               const request = ++version
               try {
                 const { data, error } = await client.rpc('giftloop_snapshot')
                 if (error || !data) throw new Error(error?.message ?? 'No Supabase profile found.')
+                if (!active || data.uid !== user.id) return
                 await pictures(data)
-                if (!stopped && request === version) next({ ...data, guest: user!.is_anonymous })
+                if (!stopped && request === version)
+                  next({ ...data, guest: user.is_anonymous, email: user.email })
               } catch (e) {
                 if (request === version) report(e)
               }
@@ -111,6 +121,7 @@ function configure(): Repository {
             const timer = setInterval(load, 30000)
             window.addEventListener('online', load)
             dispose = () => {
+              active = false
               ++version
               clearInterval(timer)
               window.removeEventListener('online', load)
@@ -133,18 +144,9 @@ function configure(): Repository {
         dispose()
       }
     },
-    async signIn() {
-      if (native) {
-        const { googleInBrowser } = await import('./nativeAuth')
-        await googleInBrowser(client)
-        reconnect()
-        return
-      }
-      const { error } = await client.auth.signInWithOAuth({
-        provider: 'google',
-        options: { redirectTo: location.origin + location.pathname },
-      })
-      if (error) throw error
+    async signIn(signal) {
+      await signInWithGoogle(client, url, key, native, signal)
+      reconnect()
     },
     async signOut() {
       const { error } = await client.auth.signOut({ scope: 'local' })

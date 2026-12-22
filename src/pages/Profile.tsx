@@ -1,3 +1,4 @@
+import { GoogleSignIn } from '../components/GoogleSignIn'
 import { Score } from '../components/Rating'
 import { useState } from 'react'
 import {
@@ -5,7 +6,6 @@ import {
   Check,
   ChevronRight,
   History,
-  LogIn,
   LogOut,
   MapPin,
   MessageCircle,
@@ -124,26 +124,26 @@ export function ProfilePage() {
                 <h2 className="mb-2">Account</h2>
                 {data.guest ? (
                   <>
-                    <p className="muted text-sm">
-                      Guest access ends on refresh. Sign in before listing to use a permanent account.
+                    <p className="muted mb-3 text-sm">
+                      {items.length
+                        ? 'Signing in switches accounts. Your guest listings will stay with this temporary guest account.'
+                        : 'Sign in before listing to access your swaps on another device. Guest access ends on refresh.'}
                     </p>
-                    <button
-                      className="btn mt-3"
-                      disabled={account.busy}
-                      onClick={() => account.run(() => repo.signIn!())}
-                    >
-                      <LogIn size={18} />
-                      Sign in with Google
-                    </button>
+                    <GoogleSignIn repo={repo} />
                   </>
                 ) : (
-                  <button
-                    className="row-link red"
-                    disabled={account.busy}
-                    onClick={() => account.run(() => repo.signOut!())}
-                  >
-                    {account.busy ? <Spinner /> : <LogOut size={19} />} Sign out
-                  </button>
+                  <>
+                    <p className="muted text-sm break-all">
+                      Signed in with Google{data.email && ' · ' + data.email}
+                    </p>
+                    <button
+                      className="row-link red"
+                      disabled={account.busy}
+                      onClick={() => account.run(() => repo.signOut!())}
+                    >
+                      {account.busy ? <Spinner /> : <LogOut size={19} />} Sign out
+                    </button>
+                  </>
                 )}
               </>
             )}
