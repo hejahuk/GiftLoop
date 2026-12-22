@@ -41,3 +41,17 @@ test('bundles validate both owners, hold all items together, preserve chat and r
   await act(b, 'rate', { id, stars: 5 })
   assert.equal((await view(b)).ratings?.[0].toId, a)
 })
+
+test('a one-for-one table proposal is an exact request with both approvals cleared', async (t) => {
+  const { person, save, view, act } = await swapDatabase(t, 11)
+  const a = await person('A'),
+    b = await person('B')
+  const x = await save(a, 'Camera', ['Mug']),
+    y = await save(b, 'Book', ['Toy'])
+  const id = await act(a, 'bundle', { itemIds: [y, x], itemRevisions: [1, 1] })
+  const snapshot = await view(a)
+  assert.deepEqual(snapshot.listings.find((i) => i.id === x)?.wantedItemIds, [y])
+  assert.deepEqual(snapshot.matches[0].accepted, [])
+  assert.equal(snapshot.matches[0].id, id)
+  assert.equal((await view(b)).matches[0].requestedBy, a)
+})

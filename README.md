@@ -188,3 +188,5 @@ In the listing editor, expand **3D item viewer** and upload up to 11 additional 
 ### Build a bundle
 
 Choose a listing in Explore or open a pending two-person swap and select **Build a bundle**. Drag items to your box or tap to toggle them. Include three to eight items total, up to four per side. A replacement opens a separate conversation for that set and requires both approvals. Every item is reserved in a single transaction. An edit or competing reservation cancels the entire pending bundle.
+
+Inside **Build a bundle → Swap table**, switch between the two inventories. Drag a card to its owner’s side or tap it. A trade of one item each uses a normal exact request. A larger selection uses bundle approval.

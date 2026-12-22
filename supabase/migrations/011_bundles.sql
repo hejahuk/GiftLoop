@@ -17,7 +17,7 @@ begin
   t:=floor(extract(epoch from clock_timestamp())*1000);
   if op='bundle' then
     total:=jsonb_array_length(args->'itemIds');
-    if total is null or total not between 3 and 8 then raise exception 'Choose 3 to 8 items'; end if;
+    if total is null or total not between 2 and 8 then raise exception 'Choose 2 to 8 items'; end if;
     select array_agg(distinct i.id order by i.id),array_agg(distinct i."ownerId" order by i."ownerId"),
       jsonb_agg(i.revision order by q.n),count(*) filter(where i."ownerId"=actor)
       into ids,owners,versions,n_given
@@ -38,6 +38,12 @@ begin
       if not found or previous.revision is distinct from (args->>'revision')::int then
         raise exception 'The offer changed. Review it again.' using errcode='GL409'; end if;
       perform act_as(actor,'decline',jsonb_build_object('id',previous.id));
+    end if;
+    -- A table reduced to one item each is an ordinary exact request.
+    if total=2 then
+      return act_as(actor,'request',jsonb_build_object(
+        'id',(select id from items where id=any(ids) and "ownerId"=actor),
+        'targetId',(select id from items where id=any(ids) and "ownerId"<>actor)));
     end if;
     insert into pairs("itemIds","userIds","requestedBy","createdAt","updatedAt")
       values(ids,owners,actor,t,t)

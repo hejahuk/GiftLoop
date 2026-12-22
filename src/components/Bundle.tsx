@@ -127,6 +127,8 @@ export function BundleEditor({ target, previous }: { target: string; previous?: 
   const { busy, error, run } = useAction()
   const list = data.listings.filter((i) => i.status === 'active')
   const current = pairs.find((p) => p.match.id === previous && p.match.status === 'pending' && !p.loop)
+  const [table, setTable] = useState(!!current?.bundle)
+  const [side, setSide] = useState<'give' | 'get'>('give')
   const [prior] = useState(current?.match)
   const other = list.find((i) => i.id === target && i.ownerId !== me.id)
   const person = data.profiles.find((p) => p.id === other?.ownerId)
@@ -171,22 +173,62 @@ export function BundleEditor({ target, previous }: { target: string; previous?: 
   return (
     <Modal title="Build a bundle" wide onClose={close} busy={busy}>
       <div className="modal-body stack">
-        <p className="text-sm">
-          Drag or tap items to offer them together. Both people must agree to the whole bundle.
-        </p>
-        <Basket group={give} zone="give" title="Your box" remove={toggle} />
-        <Rack list={mine} group={give} zone="give" disabled={busy} toggle={toggle} />
+        <div className="discovery-tabs trade-modes">
+          <button aria-pressed={!table} onClick={() => setTable(false)}>
+            My box
+          </button>
+          <button aria-pressed={table} onClick={() => setTable(true)}>
+            Swap table
+          </button>
+        </div>
+        {table ? (
+          <>
+            <p className="text-sm">
+              Drag each item to its owner’s side or tap to add it. Tap a placed item to take it off the
+              table.
+            </p>
+            <div className="swap-table">
+              <Basket group={give} zone="give" title="You" remove={toggle} />
+              <Basket group={get} zone="get" title={firstName(person)} remove={toggle} />
+            </div>
+            <div className="table-pick">
+              <button aria-pressed={side === 'give'} onClick={() => setSide('give')}>
+                Your items
+              </button>
+              <button aria-pressed={side === 'get'} onClick={() => setSide('get')}>
+                {firstName(person)}’s items
+              </button>
+            </div>
+            <Rack
+              list={list.filter((i) => i.ownerId === (side === 'give' ? me.id : person.id))}
+              group={side === 'give' ? give : get}
+              zone={side}
+              disabled={busy}
+              toggle={toggle}
+            />
+          </>
+        ) : (
+          <>
+            <p className="text-sm">
+              Drag or tap items to pack your box. Switch to the table to change both sides.
+            </p>
+            <Basket group={give} zone="give" title="Your box" remove={toggle} />
+            <Rack list={mine} group={give} zone="give" disabled={busy} toggle={toggle} />
+            <Basket group={get} zone="get" title={'From ' + firstName(person)} />
+          </>
+        )}
         {mine.length < 2 && (
           <button className="row-link" onClick={() => open({ kind: 'listing' })}>
             <Plus size={18} />
             List another item
           </button>
         )}
-        <Basket group={get} zone="get" title={'From ' + firstName(person)} />
         <p className="text-sm muted">
           {previous
             ? 'Sending a replacement closes the original chat and resets both approvals.'
-            : 'Include at least three items in total. You can change the offer before confirmation.'}
+            : table
+              ? 'Propose one to four items per person. Both of you will need to approve the swap.'
+              : 'Include at least three items in total. Both of you will need to approve the bundle.'}
         </p>
         <ErrorNotice error={error} />
         <button
@@ -195,7 +237,7 @@ export function BundleEditor({ target, previous }: { target: string; previous?: 
             busy ||
             !give.length ||
             !get.length ||
-            selected.length < 3 ||
+            (!table && selected.length < 3) ||
             (duplicate?.match.id === previous && !!previous)
           }
           onClick={() => {
@@ -204,16 +246,18 @@ export function BundleEditor({ target, previous }: { target: string; previous?: 
               const id = await repo.bundle(selected, prior)
               go('matches')
               open({ kind: 'swap', id })
-              toast('Bundle sent to ' + firstName(person))
+              toast('Offer sent to ' + firstName(person))
             })
           }}
         >
           {busy ? <Spinner /> : <PackageOpen size={19} />}
           {duplicate && duplicate.match.id !== previous
-            ? 'View existing bundle'
-            : previous
-              ? 'Send revised bundle'
-              : 'Send bundle'}
+            ? 'View existing trade'
+            : table
+              ? 'Propose trade'
+              : previous
+                ? 'Send revised bundle'
+                : 'Send bundle'}
         </button>
       </div>
     </Modal>

@@ -314,7 +314,7 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
         const members = [...new Set(list.map((i) => i.ownerId))].sort()
         const n = list.filter((i) => i.ownerId === uid).length
         if (
-          ids.length < 3 ||
+          ids.length < 2 ||
           members.length !== 2 ||
           !n ||
           n > 4 ||
@@ -325,7 +325,7 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
           throw Error('Choose 1 to 4 active items each from two people.')
         if (list.some((i, k) => (i.revision ?? 1) !== (selection[k].revision ?? 1)))
           throw Error('A listing changed. Review the bundle again.')
-        const id = 'bundle_' + ids.sort().join('_')
+        const id = ids.length === 2 ? matchId(ids[0], ids[1]) : 'bundle_' + ids.sort().join('_')
         const existing = state.matches.find((m) => m.id === id)
         if (existing && existing.status !== 'declined' && existing.status !== 'cancelled')
           throw Error('These items already have a trade together.')
@@ -341,6 +341,14 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
           match.status = 'declined'
           match.updatedAt = time
         }
+        if (ids.length === 2)
+          return requestSwap(
+            state,
+            uid,
+            list.find((i) => i.ownerId === uid)!.id,
+            list.find((i) => i.ownerId !== uid)!.id,
+            time,
+          )
         const result: Match = {
           id,
           itemIds: ids,
