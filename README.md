@@ -14,7 +14,7 @@ cp .env.example .env
 npm run dev
 ```
 
-Open the URL printed by Vite. Leave both variables blank for a temporary demo. It has four sample users, works entirely in memory and resets on refresh. Tabs are independent. No app data or authentication tokens are saved to localStorage, sessionStorage or IndexedDB. The demo never takes over if a configured backend fails.
+Open the URL printed by Vite. Leave both variables blank for a temporary demo. It has four sample users, works entirely in memory and resets on refresh. Tabs are independent. No app data or authentication tokens are saved to localStorage, sessionStorage or IndexedDB. If Supabase fails, choose **Open temporary demo** on the error screen to use sample data. Reload to retry Supabase. Demo edits never sync.
 
 ## Android demo with Tauri 2
 
@@ -31,6 +31,8 @@ find src-tauri/gen/android/app/build/outputs/apk -name '*debug.apk'
 ```
 
 Install the resulting debug APK on an ARM64 Android phone by opening the file or running `adb install -r path/to/file.apk` with USB debugging enabled. A different debug signing key requires uninstalling the previous build first. This build is for sideloading. Play Store distribution requires a release signing key. For live development with a connected phone run `npm run android:dev`. Desktop development uses `npm run desktop:dev` with the [platform prerequisites](https://v2.tauri.app/start/prerequisites/).
+
+For a cloud build, open **Actions → Android APK → Run workflow** on GitHub and download the **GiftLoop-Android** artifact. The workflow also runs on pushes to main. It defaults to demo mode. To use Supabase, set the two public environment variables below as GitHub Actions repository variables before starting the build. GitHub has no access to your ignored local .env.
 
 For Android Google sign-in, allow `com.hejahuk.giftloop://auth/callback` under Supabase Auth → URL Configuration → Redirect URLs. Google opens in the system browser. Keep GiftLoop running until it returns because the PKCE verifier lives in memory.
 

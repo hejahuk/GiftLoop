@@ -10,7 +10,8 @@ import {
   UserRound,
   UsersRound,
 } from 'lucide-react'
-import { repository as repo } from './data/supabase'
+import { demo } from './data/demo'
+import { repository } from './data/supabase'
 import type { Repository, Snapshot } from './data/types'
 import {
   AppContext,
@@ -39,6 +40,10 @@ function getRoute() {
   return { route: Object.hasOwn(pages, key) ? (key as Route) : ('items' as Route), detail }
 }
 export default function App() {
+  const [repo, setRepo] = useState(repository)
+  return <Session key={repo === demo ? 'demo' : 'live'} repo={repo} tryDemo={() => setRepo(demo)} />
+}
+function Session({ repo, tryDemo }: { repo: Repository; tryDemo: () => void }) {
   const [data, setData] = useState<Snapshot>()
   const [error, setError] = useState('')
   useEffect(
@@ -50,7 +55,7 @@ export default function App() {
         },
         (e) => setError(readableError(e)),
       ),
-    [],
+    [repo],
   )
   if (error)
     return (
@@ -58,9 +63,16 @@ export default function App() {
         icon={CircleAlert}
         title="We couldn’t open GiftLoop"
         action={
-          <button className="btn" onClick={() => location.reload()}>
-            Try again
-          </button>
+          <div className="flex flex-col items-center gap-4">
+            <button className="btn" onClick={() => location.reload()}>
+              Try again
+            </button>
+            {repo !== demo && (
+              <button className="text-sm font-bold underline" onClick={tryDemo}>
+                Open temporary demo
+              </button>
+            )}
+          </div>
         }
       >
         {error}
