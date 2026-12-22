@@ -86,3 +86,22 @@ test('camera choice, square crop and private draft recovery', async ({ page }) =
   await click('Restore draft')
   await expect(page.getByRole('alert')).toContainText('No draft')
 })
+
+for (const online of [true, false])
+  test('local vision ' + (online ? 'inference' : 'unavailable'), async ({ page }) => {
+    if (!online) await page.route('**/objects.tflite', (r) => r.abort())
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Add item' }).click()
+    await page.getByLabel('Choose photo from gallery').setInputFiles('public/images/laptop.jpg')
+    await page.getByText('Suggest from photo').click()
+    if (online) {
+      await expect(page.getByText('AI suggestions · review before using')).toBeVisible({
+        timeout: 12000,
+      })
+      await page.getByText('Fill empty fields').click()
+      await expect(page.locator('[name=category]')).toHaveValue('Laptop')
+      await expect(page.locator('[name=condition]')).toHaveValue('')
+    } else await expect(page.getByRole('alert')).toContainText('manually', { timeout: 12000 })
+    await page.getByLabel('Item name').fill('My correction')
+    await expect(page.getByLabel('Item name')).toHaveValue('My correction')
+  })

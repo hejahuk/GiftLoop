@@ -1,3 +1,4 @@
+import { Scanner } from '../components/Scanner'
 import { draft } from '../data/drafts'
 import { ListingOptions, Specs, Availability } from '../components/ListingOptions'
 import { termsFrom } from '../data/terms'
@@ -463,6 +464,7 @@ export function ListingForm({
   )
   const { busy, run, error, setError } = useAction()
   const [mystery, box] = useState(!!item?.mystery || !!boxTarget)
+  const [scanKey, setScanKey] = useState(0)
   const [angles, setAngles] = useState<Angle[]>(item?.angles ?? [])
   const [processing, processAngles] = useState(false)
   const [file, setFile] = useState<Blob | null>(null)
@@ -678,7 +680,21 @@ export function ListingForm({
             <p>Estimates are in Singapore dollars. No payment is involved.</p>
           </div>
         )}
-        <PhotoPicker photo={file} setPhoto={setFile} original={item?.photo ?? sample?.photo} />
+        <PhotoPicker
+          photo={file}
+          setPhoto={(f) => {
+            setFile(f)
+            setScanKey((k) => k + 1)
+          }}
+          original={item?.photo ?? sample?.photo}
+        />
+        {file && !mystery && (
+          <Scanner
+            key={scanKey}
+            file={file}
+            add={(values) => setWants([...new Set([...wants, ...values])].slice(0, 64))}
+          />
+        )}
         {!mystery && <AngleEditor angles={angles} change={setAngles} processing={processAngles} />}
         <label className="field">
           Item name

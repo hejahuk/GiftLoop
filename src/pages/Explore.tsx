@@ -1,3 +1,4 @@
+import { ImageSearch } from '../components/Scanner'
 import { Specs } from '../components/ListingOptions'
 import { Safety } from '../components/Privacy'
 import { createPortal } from 'react-dom'
@@ -97,7 +98,11 @@ export function Explore() {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
   const [local, setLocal] = useState(false)
+  const [order, sort] = useState<string[]>([])
+  const ranks = new Map(order.map((id, i) => [id, i]))
   const all = catalog(data)
+  if (order.length)
+    all.sort((a, b) => (ranks.get(a.item.id) ?? Infinity) - (ranks.get(b.item.id) ?? Infinity))
   const count = all.filter(({ item }) => saved.has(item.id)).length
   const categories = new Set(all.map(({ item }) => item.category))
   if (category) categories.add(category)
@@ -154,6 +159,7 @@ export function Explore() {
           </Select>
         </div>
       </div>
+      <ImageSearch sort={sort} />
       {local && !me.location ? (
         <Empty
           icon={MapPin}

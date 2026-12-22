@@ -67,3 +67,14 @@ Tests performed: Chrome mobile and desktop camera attributes, real JPEG processi
 Test results: 4/4 passed.  
 Known limitations: Physical camera selection depends on browser support. Persistent storage in a live account still needs a staging trial.  
 Next feature: Opt-in local image suggestions.
+
+## Phase 4 · Local photo suggestions
+
+Feature: Phase 4 · Local photo suggestions  
+Status: TESTING  
+Files changed: Scanner, data/vision, scripts/vision, object model, Items, Explore, package files, credits and upgrade tests  
+Functionality implemented: Opt-in EfficientDet, multiple objects, colour and edge analysis, editable fields, wants from active inventory, near-duplicate warnings and a colour similarity sort.  
+Tests performed: Actual MediaPipe inference on a laptop photo, simulated missing model and manual correction in desktop and mobile Chromium.  
+Test results: 4/4 passed after prioritizing central confident objects over the table beneath them.  
+Known limitations: Limited object vocabulary. Blur and colour are heuristics. Brand recognition, semantic embeddings and background removal remain open. Model and WASM load on demand.  
+Next feature: Variable-length exchange graph.
