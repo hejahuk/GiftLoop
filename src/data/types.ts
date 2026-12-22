@@ -11,6 +11,7 @@ export type Profile = {
 }
 export type ListingInput = {
   angles?: string[]
+  mystery?: string | null
   name: string
   photo: string
   category: string
@@ -23,6 +24,7 @@ export type Listing = ListingInput & {
   id: string
   ownerId: string
   revision?: number
+  sealed?: boolean
   status: 'active' | 'reserved' | 'swapped' | 'deleted'
   createdAt: number
   updatedAt: number
@@ -80,7 +82,11 @@ export interface Repository {
   complete(id: string): Promise<void>
   rate(id: string, stars: number): Promise<void>
   sendMessage(matchId: string, text: string, photo?: string): Promise<void>
-  upload(file: Blob, kind: 'items' | 'profiles' | 'chats', matchId?: string): Promise<string>
+  upload(
+    file: Blob,
+    kind: 'items' | 'mystery' | 'profiles' | 'chats',
+    matchId?: string,
+  ): Promise<string>
   markRead?(keys: string[]): Promise<void>
   signInDemo?(username: string): Promise<void>
   resetDemo?(mode: 'fresh' | 'ready', presenterCode: string): Promise<void>

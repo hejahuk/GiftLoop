@@ -190,3 +190,7 @@ In the listing editor, expand **3D item viewer** and upload up to 11 additional 
 Choose a listing in Explore or open a pending two-person swap and select **Build a bundle**. Drag items to your box or tap to toggle them. Include three to eight items total, up to four per side. A replacement opens a separate conversation for that set and requires both approvals. Every item is reserved in a single transaction. An edit or competing reservation cancels the entire pending bundle.
 
 Inside **Build a bundle → Swap table**, switch between the two inventories. Drag a card to its owner’s side or tap it. A trade of one item each uses a normal exact request. A larger selection uses bundle approval.
+
+### Mystery Box
+
+Under **Add item → Mystery Box**, choose an estimated value band in Singapore dollars and wanted categories. GiftLoop matches only reciprocal boxes in the same band. No cash changes hands. The category, condition, wants and band are public. A private table and separate Storage path conceal names, descriptions and photos until after completion. Regular listings, bundles, exact requests and loops cannot use these sealed items. The demo profiles are shared, so anyone switching to the owner’s profile can see its contents.

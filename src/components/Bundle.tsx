@@ -125,7 +125,7 @@ export function Rack({
 export function BundleEditor({ target, previous }: { target: string; previous?: string }) {
   const { pairs, data, me, repo, open, toast, go } = useApp()
   const { busy, error, run } = useAction()
-  const list = data.listings.filter((i) => i.status === 'active')
+  const list = data.listings.filter((i) => i.status === 'active' && !i.mystery)
   const current = pairs.find((p) => p.match.id === previous && p.match.status === 'pending' && !p.loop)
   const [table, setTable] = useState(!!current?.bundle)
   const [side, setSide] = useState<'give' | 'get'>('give')

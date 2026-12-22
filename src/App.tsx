@@ -390,7 +390,12 @@ function Overlay({ panel }: { panel: Panel }) {
       return <LoopFinder local={panel.local} />
     case 'listing':
       return (
-        <ListingForm item={panel.item} wantedId={panel.wantedId} returnToOffer={panel.returnToOffer} />
+        <ListingForm
+          boxTarget={panel.boxTarget}
+          item={panel.item}
+          wantedId={panel.wantedId}
+          returnToOffer={panel.returnToOffer}
+        />
       )
     case 'explore':
       return <ExploreDetails id={panel.id} offerId={panel.offerId} />

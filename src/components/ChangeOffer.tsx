@@ -27,7 +27,7 @@ export function ChangeOffer({ id }: { id: string }) {
       .map((p) => [p.mine.id, p.match.id]),
   )
   const offers = items
-    .filter((i) => i.id !== mine.id && i.status === 'active')
+    .filter((i) => i.id !== mine.id && i.status === 'active' && !i.mystery)
     .sort(
       (a, b) =>
         Number(theirs.wants.includes(b.category)) - Number(theirs.wants.includes(a.category)) ||

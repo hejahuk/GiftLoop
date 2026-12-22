@@ -210,7 +210,7 @@ function Exchange({
             <>
               <div className="text-sm my-2 muted">{item.condition}</div>
               <p className="text-sm leading-relaxed whitespace-pre-line">{item.description}</p>
-              {i === 0 && match.status === 'pending' && (
+              {i === 0 && !item.mystery && match.status === 'pending' && (
                 <button
                   className="change-offer"
                   disabled={busy}
@@ -283,7 +283,7 @@ export function SwapDetails({ pair }: { pair?: Pair }) {
             {completed ? 'Chat history' : 'Message'}
           </button>
         </div>
-        {pending && !pair.bundle && (
+        {pending && !pair.mine.mystery && !pair.bundle && (
           <button
             className="change-offer self-start"
             onClick={() => open({ kind: 'bundle', target: pair.theirs.id, previous: match.id })}
@@ -294,6 +294,12 @@ export function SwapDetails({ pair }: { pair?: Pair }) {
         )}
         {requestText(pair) && (
           <p className="text-sm font-medium text-[var(--green)]">{requestText(pair)}</p>
+        )}
+        {pair.mine.mystery && (
+          <p className="box-info">
+            Mystery Box · {pair.mine.mystery}
+            {!completed && ' · Contents stay hidden until completion.'}
+          </p>
         )}
         <Exchange pair={pair} full busy={busy} />
         <div className="notice flex items-center gap-3" role="status">

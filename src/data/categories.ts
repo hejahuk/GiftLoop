@@ -68,4 +68,5 @@ export const categories = [
   'Wireless mouse',
   'Yoga mat',
 ]
+export const valueBands = ['Under S$10', 'S$10–24', 'S$25–49', 'S$50–99', 'S$100+']
 export const conditions = ['New', 'Like new', 'Excellent', 'Good', 'Fair']

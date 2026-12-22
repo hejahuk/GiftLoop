@@ -19,7 +19,7 @@ export function findLoops(data: Snapshot, local: boolean): Loop[] {
   const offers = new Map<string, Member[]>()
   const mine: Member[] = []
   for (const item of data.listings) {
-    if (item.status !== 'active') continue
+    if (item.mystery || item.status !== 'active') continue
     const person = people.get(item.ownerId)
     if (!person || (local && !sameCity(me.location, person.location))) continue
     if (item.ownerId === me.id) mine.push({ item, person })

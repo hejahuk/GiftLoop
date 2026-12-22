@@ -208,9 +208,9 @@ export function Explore() {
                   aria-label={'View ' + item.name}
                   onClick={() => open({ kind: 'explore', id: item.id })}
                 >
-                  <div className="item-image">
+                  <div className={item.mystery ? 'item-image mystery-photo' : 'item-image'}>
                     <Picture src={item.photo} alt="" />
-                    <span className="condition">{item.condition}</span>
+                    <span className="condition">{item.mystery ?? item.condition}</span>
                     {requests.has(item.id) && <span className="request-flag">Request sent</span>}
                   </div>
                   <div className="card-info">
@@ -280,7 +280,7 @@ export function ExactPicker({ ids, setIds }: { ids: string[]; setIds: (ids: stri
   const { data } = useApp()
   const [expanded, setExpanded] = useState(false)
   const [query, setQuery] = useState('')
-  const results = expanded ? search(catalog(data), query) : []
+  const results = expanded ? search(catalog(data), query).filter(({ item }) => !item.mystery) : []
   function toggle(id: string) {
     setIds(ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id])
   }
@@ -363,7 +363,39 @@ export function ExploreDetails({ id, offerId }: { id: string; offerId?: string }
         <p className="modal-body">This item is no longer available for a swap.</p>
       </Modal>
     )
-  const offers = items.filter((i) => i.status === 'active')
+  const offers = items.filter((i) => i.status === 'active' && !i.mystery)
+  if (target.mystery) {
+    const match = data.matches.find((m) => m.itemIds.includes(id) && m.status === 'pending')
+    return (
+      <Modal title="Mystery Box">
+        <div className="modal-body stack">
+          <div className="box-info text-center">
+            <img src="/gift-mascot.webp" alt="" className="w-32 mx-auto" />
+            <h2>
+              {target.category} · {target.mystery}
+            </h2>
+            <p>
+              {target.condition} · From {firstName(owner)}
+            </p>
+          </div>
+          <p>
+            Offer a box in the same value range. {firstName(owner)} is looking for{' '}
+            {target.wants.join(', ')}. You’ll see the contents after completing the exchange.
+          </p>
+          <button
+            className="btn"
+            onClick={() =>
+              match
+                ? open({ kind: 'swap', id: match.id })
+                : open({ kind: 'listing', boxTarget: target })
+            }
+          >
+            {match ? 'View match' : 'Prepare a mystery box'}
+          </button>
+        </div>
+      </Modal>
+    )
+  }
   const selected = offers.find((i) => i.id === choice)
   const pairFor = (item: Listing) =>
     data.matches.find(

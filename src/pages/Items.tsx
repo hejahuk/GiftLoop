@@ -29,7 +29,7 @@ import {
 } from '../components/Common'
 import { DemoAccounts } from '../components/DemoAccounts'
 import { demoProfiles } from '../data/presenters'
-import { categories, conditions } from '../data/categories'
+import { categories, conditions, valueBands } from '../data/categories'
 import type { Listing } from '../data/types'
 import { ExactPicker } from './Explore'
 import { needsResponse, stateLabel, timeAgo, useApp } from '../state'
@@ -225,7 +225,9 @@ export function Items() {
                 <button className="card-main" onClick={show}>
                   <div className="item-image">
                     <Picture src={item.photo} alt="" />
-                    <span className="condition">{item.condition}</span>
+                    <span className="condition">
+                      {item.mystery ? 'Mystery · ' + item.mystery : item.condition}
+                    </span>
                   </div>
                   <div className="card-info">
                     <h2 className="truncate">{item.name}</h2>
@@ -328,6 +330,7 @@ export function ItemDetails({ item }: { item: Listing }) {
         <div>
           <h2>{item.name}</h2>
           <p className="muted text-sm mt-1">
+            {item.mystery && 'Mystery · ' + item.mystery + ' · '}
             {item.category} · {item.condition} · Listed {timeAgo(item.createdAt).toLowerCase()}
           </p>
         </div>
@@ -384,25 +387,30 @@ export function DeleteItem({ item }: { item: Listing }) {
 
 export function ListingForm({
   item,
+  boxTarget,
   wantedId,
   returnToOffer,
 }: {
   item?: Listing
+  boxTarget?: Listing
   wantedId?: string
   returnToOffer?: string
 }) {
   const { repo, go, toast, pairs, data, items, open } = useApp()
   const returnToRoom = returnToOffer ? () => open({ kind: 'counter', id: returnToOffer }) : undefined
   const [sample] = useState(() =>
-    !item && !items.length && !wantedId
+    !item && !boxTarget && !items.length && !wantedId
       ? demoProfiles.find((profile) => profile.username === data.demoUsername)
       : undefined,
   )
   const { busy, run, error, setError } = useAction()
+  const [mystery, box] = useState(!!item?.mystery || !!boxTarget)
   const [angles, setAngles] = useState<Angle[]>(item?.angles ?? [])
   const [processing, processAngles] = useState(false)
   const [file, setFile] = useState<Blob | null>(null)
-  const [wants, setWants] = useState<string[]>(item?.wants ?? (sample ? [...sample.wants] : []))
+  const [wants, setWants] = useState<string[]>(
+    item?.wants ?? (boxTarget ? [boxTarget.category] : sample ? [...sample.wants] : []),
+  )
   const [wantedItemIds, setWantedItemIds] = useState(
     item?.wantedItemIds ?? (wantedId ? [wantedId] : []),
   )
@@ -431,9 +439,9 @@ export function ListingForm({
             throw new Error('Couldn’t load the sample photo. Choose another photo or try again.')
           upload = await response.blob()
         }
-        const photo = upload ? await repo.upload(upload, 'items') : item!.photo
+        const photo = upload ? await repo.upload(upload, mystery ? 'mystery' : 'items') : item!.photo
         const uploaded: string[] = []
-        for (const angle of angles)
+        for (const angle of mystery ? [] : angles)
           uploaded.push(typeof angle === 'string' ? angle : await repo.upload(angle, 'items'))
         await repo.saveListing(
           {
@@ -444,6 +452,7 @@ export function ListingForm({
             wants,
             wantedItemIds,
             angles: uploaded,
+            mystery: mystery ? field('band') : null,
             photo,
           },
           item?.id,
@@ -479,8 +488,46 @@ export function ListingForm({
             everyone in the demo.
           </p>
         )}
+        {!item && !wantedId && !returnToOffer && (
+          <div className="discovery-tabs trade-modes">
+            <button type="button" aria-pressed={!mystery} onClick={() => box(false)}>
+              Regular item
+            </button>
+            <button
+              type="button"
+              aria-pressed={mystery}
+              disabled={processing}
+              onClick={() => {
+                box(true)
+                setWantedItemIds([])
+              }}
+            >
+              Mystery Box
+            </button>
+          </div>
+        )}
+        {mystery && (
+          <div className="box-info">
+            <p>
+              Only the category, condition, value range and wants are public. Your partner can reveal
+              the contents after the swap. Choose a safe item and mention any hazards in chat.
+            </p>
+            <label className="field">
+              Estimated value
+              <Select name="band" required defaultValue={item?.mystery ?? boxTarget?.mystery ?? ''}>
+                <option disabled value="">
+                  Select a range
+                </option>
+                {valueBands.map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </Select>
+            </label>
+            <p>Estimates are in Singapore dollars. No payment is involved.</p>
+          </div>
+        )}
         <PhotoPicker photo={file} setPhoto={setFile} original={item?.photo ?? sample?.photo} />
-        <AngleEditor angles={angles} change={setAngles} processing={processAngles} />
+        {!mystery && <AngleEditor angles={angles} change={setAngles} processing={processAngles} />}
         <label className="field">
           Item name
           <input
@@ -494,7 +541,11 @@ export function ListingForm({
         <div className="form-grid">
           <label className="field">
             Category
-            <Select name="category" required defaultValue={item?.category ?? sample?.category ?? ''}>
+            <Select
+              name="category"
+              required
+              defaultValue={item?.category ?? boxTarget?.wants[0] ?? sample?.category ?? ''}
+            >
               <option disabled value="">
                 Select
               </option>
@@ -543,7 +594,11 @@ export function ListingForm({
                 ))}
             </Select>
           </label>
-          <p className="text-sm muted mt-2">Choose categories, exact items below, or both.</p>
+          <p className="text-sm muted mt-2">
+            {mystery
+              ? 'We’ll match boxes when both categories fit and the value ranges are the same.'
+              : 'Choose categories, exact items below, or both.'}
+          </p>
           {wants.length > 0 && (
             <div className="tags mt-3">
               {wants.map((w) => (
@@ -559,7 +614,7 @@ export function ListingForm({
             </div>
           )}
         </div>
-        <ExactPicker ids={wantedItemIds} setIds={setWantedItemIds} />
+        {!mystery && <ExactPicker ids={wantedItemIds} setIds={setWantedItemIds} />}
         {item && pairs.some((pair) => pair.match.itemIds.includes(item.id)) && (
           <p className="notice">
             Saving changes checks for matches again and resets previous approvals.
@@ -568,7 +623,7 @@ export function ListingForm({
         <ErrorNotice error={error} />
         <button type="submit" className="btn w-full" disabled={busy || processing}>
           {busy && <Spinner />}
-          {item ? 'Save changes' : 'List item'}
+          {item ? 'Save changes' : mystery ? 'List mystery box' : 'List item'}
         </button>
       </form>
     </Modal>

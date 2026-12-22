@@ -33,6 +33,11 @@ function configure(): Repository {
   async function pictures(state: Snapshot) {
     const current = generation
     const rows = [...state.listings, ...state.messages, ...state.profiles].filter((row) => row.photo)
+    for (const item of state.listings)
+      if (item.mystery && !item.photo) {
+        item.sealed = true
+        item.photo = '/gift-mascot.webp'
+      }
     const angles = state.listings.flatMap((item) => item.angles ?? [])
     const paths = [
       ...new Set(

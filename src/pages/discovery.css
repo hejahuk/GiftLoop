@@ -267,3 +267,24 @@
     flex-direction: column;
   }
 }
+.box-info {
+  display: grid;
+  gap: 10px;
+  padding: 15px 17px;
+  border-radius: 17px;
+  background: #fcf1db;
+  color: #614524;
+  font-size: 0.9rem;
+}
+.mystery-photo,
+.deck-front:has(.wrapped) {
+  background: #fcf1dc;
+}
+.item-image.mystery-photo img {
+  object-fit: contain;
+  padding: 12px;
+}
+.deck-front img.wrapped {
+  object-fit: contain;
+  padding: 18px 12px 68px;
+}

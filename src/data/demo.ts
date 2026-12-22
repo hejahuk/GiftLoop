@@ -1,4 +1,4 @@
-import { categories, conditions } from './categories'
+import { categories, conditions, valueBands } from './categories'
 import { canMatch, matchId } from './matching'
 import { createSeed } from './seed'
 import type { Listing, Match, Repository, Snapshot } from './types'
@@ -40,6 +40,7 @@ function existingPair(state: Snapshot, id: string, targetId: string) {
 function requestSwap(state: Snapshot, uid: string, id: string, targetId: string, time: number) {
   const item = ownListing(state, uid, id)
   const target = availableTarget(state, uid, targetId)
+  if (item.mystery || target.mystery) throw Error('Mystery boxes only swap through automatic matching.')
   const previous = existingPair(state, id, targetId)
   const targets = (item.wantedItemIds ??= [])
   if (!targets.includes(targetId)) {
@@ -113,6 +114,7 @@ function resolveItems(state: Snapshot, ids: Match['itemIds']) {
 function canLoop(items: Listing[]) {
   return (
     items.length === 3 &&
+    !items.some((item) => item.mystery) &&
     new Set(items.map((item) => item.ownerId)).size === 3 &&
     items.every(
       (item, i) => item.status === 'active' && item.wants.includes(items[(i + 1) % 3].category),
@@ -175,6 +177,16 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
     const listings = state.listings.map((item) => {
       if (item.ownerId === uid) return item
       const { wantedItemIds, ...publicItem } = item
+      if (item.mystery && !matches.some((m) => m.id === item.swapId && m.status === 'completed')) {
+        return {
+          ...publicItem,
+          photo: '/gift-mascot.webp',
+          name: 'Mystery box · ' + item.category,
+          description: '',
+          sealed: true,
+          angles: [],
+        }
+      }
       return publicItem
     })
     const profiles = state.profiles.map(({ saved, ...p }) =>
@@ -237,7 +249,9 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
         const oldTargets = existing?.wantedItemIds ?? []
         const wantedItemIds = [...new Set(input.wantedItemIds ?? oldTargets)]
         if (input.wantedItemIds) {
-          for (const target of wantedItemIds) availableTarget(state, uid, target)
+          for (const target of wantedItemIds)
+            if (availableTarget(state, uid, target).mystery)
+              throw Error('Mystery boxes require automatic matching.')
         }
         if (
           !name.trim() ||
@@ -264,7 +278,18 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
         }
         const angles = input.angles ?? existing?.angles ?? []
         if (angles.length > 11) throw Error('Choose up to 11 extra angles.')
+        if (existing && !!existing.mystery !== !!input.mystery)
+          throw Error('The listing type cannot be changed.')
+        if (
+          input.mystery &&
+          (!valueBands.includes(input.mystery) ||
+            wantedItemIds.length ||
+            angles.length ||
+            !wants.length)
+        )
+          throw Error('Choose a value range, categories and one private photo.')
         const fields = {
+          mystery: input.mystery,
           angles,
           revision: existing ? (existing.revision ?? 1) + 1 : 1,
           name,
@@ -290,7 +315,8 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
     counter(id, offerId, revision = 1, offerRevision = 1) {
       return write((state, uid) => {
         const { match, items } = pendingSwap(state, uid, id)
-        if (items.length !== 2) throw new Error('Only two-person swaps can change offers.')
+        if (items.length !== 2 || items.some((i) => i.mystery))
+          throw new Error('Only two-person swaps can change offers.')
         if ((match.revision ?? 1) !== revision)
           throw new Error('The offer changed. Reopen it to review the updated items.')
         if ((ownListing(state, uid, offerId).revision ?? 1) !== offerRevision)
@@ -319,7 +345,7 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
           !n ||
           n > 4 ||
           ids.length - n > 4 ||
-          list.some((i) => i.status !== 'active') ||
+          list.some((i) => i.status !== 'active' || i.mystery) ||
           new Set(ids).size !== ids.length
         )
           throw Error('Choose 1 to 4 active items each from two people.')

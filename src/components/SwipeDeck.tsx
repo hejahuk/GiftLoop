@@ -88,7 +88,7 @@ export function SwipeDeck({
             else if (Math.hypot(x, y) < 8) view()
           }}
         >
-          <Picture src={item.photo} alt={item.name} />
+          <Picture className={item.sealed ? 'wrapped' : ''} src={item.photo} alt={item.name} />
           <div className="deck-caption">
             <div className="flex gap-2 items-center">
               <Avatar person={owner} size={24} />
