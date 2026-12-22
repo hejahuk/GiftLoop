@@ -44,3 +44,29 @@ test('a repeated demo post does not create a duplicate, change swaps or constrai
   await save(member, 'Guitar', ['Phone'])
   await save(member, 'Guitar', ['Phone'])
 })
+
+test('welcome cards report only the current public sample variant for each demo owner', async (t) => {
+  const { db, person, as, act, save } = await swapDatabase(t, 15)
+  const a = await person('alex', 'demo'),
+    b = await person('emma', 'demo'),
+    guest = await person('Guest', 'guest')
+  const cards = async () => {
+    await as(guest)
+    return (await db.query('select public.giftloop_demo_cards() cards')).rows[0].cards
+  }
+  assert.deepEqual(await cards(), {})
+  await db.exec('reset role;update giftloop.demo_settings set ready=true')
+  await save(b, 'Plant', ['Camera'])
+  assert.deepEqual(await cards(), { alex: 'empty', emma: 'other' })
+  const id = await act(a, 'save', {
+    category: 'Keyboard',
+    name: 'Compact Wireless Keyboard',
+    photo: a + '/items/' + crypto.randomUUID() + '.jpg',
+    condition: 'Good',
+    wants: ['Speaker'],
+    description: 'private',
+  })
+  assert.deepEqual(await cards(), { alex: 'next', emma: 'other' })
+  await act(a, 'delete', { id })
+  assert.deepEqual(await cards(), { alex: 'empty', emma: 'other' })
+})

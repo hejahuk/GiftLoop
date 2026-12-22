@@ -1,7 +1,7 @@
 import { GiftMascot } from './GiftMascot'
 import { useState } from 'react'
 import { Check, ShieldCheck } from 'lucide-react'
-import { demoProfiles } from '../data/presenters'
+import { demoProfiles, nextSamples } from '../data/presenters'
 import { useApp } from '../state'
 import { ErrorNotice, Modal, Picture, Spinner, useAction } from './Common'
 import { GoogleSignIn } from './GoogleSignIn'
@@ -53,6 +53,11 @@ export function DemoAccounts({ welcome = false }: { welcome?: boolean }) {
                   .sort((a, b) => b.createdAt - a.createdAt)
               : []
             const listing = active[0]
+            const variant = data.demoCards?.[person.username]
+            const sample = variant === 'next' ? nextSamples[person.username] : person
+            const generic = !switching && variant === 'other'
+            const available = !switching && (variant === 'starter' || variant === 'next')
+            const cover = switching ? listing?.photo : !generic && sample.photo
             const pending = busy && joining === person.username
             const label = current ? 'Current profile' : 'Continue as ' + person.name.split(' ')[0]
             return (
@@ -67,7 +72,7 @@ export function DemoAccounts({ welcome = false }: { welcome?: boolean }) {
                 onClick={() => choose(person.username)}
               >
                 <span className="demo-cover">
-                  <Picture src={listing?.photo || person.photo} alt="" />
+                  <Picture src={cover || '/gift-mascot.webp'} alt="" />
                   <Picture src={person.avatar} alt="" className="demo-portrait" />
                 </span>
                 <span className="demo-details" id={'demo-' + person.username}>
@@ -81,8 +86,16 @@ export function DemoAccounts({ welcome = false }: { welcome?: boolean }) {
                     </>
                   ) : (
                     <>
-                      <span>Sample · {person.title}</span>
-                      <span>Wants {person.wants[0]}</span>
+                      <span>
+                        {generic ? 'New listing' : (available ? '' : 'Sample · ') + sample.title}
+                      </span>
+                      <span>
+                        {generic
+                          ? 'View in demo'
+                          : variant === 'empty'
+                            ? 'No active listings'
+                            : 'Wants ' + sample.wants[0]}
+                      </span>
                     </>
                   )}
                 </span>

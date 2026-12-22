@@ -48,7 +48,7 @@ export const demoProfiles = [
 
 // A presenter can post a different item once the starter is committed.
 // Never auto-publish on login, refresh or a Fresh Start reset.
-const nextSamples: Record<
+export const nextSamples: Record<
   string,
   Pick<(typeof demoProfiles)[number], 'title' | 'category' | 'photo' | 'wants' | 'description'>
 > = {

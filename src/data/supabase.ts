@@ -132,6 +132,10 @@ function configure(): Repository {
                 const { data, error } = await client.rpc('giftloop_snapshot_v2')
                 if (error || !data) throw new Error(error?.message ?? 'No Supabase profile found.')
                 if (!active || data.uid !== user.id) return
+                if (user.is_anonymous && data.demoReady) {
+                  const cards = await client.rpc('giftloop_demo_cards')
+                  if (!cards.error) data.demoCards = cards.data
+                }
                 await pictures(data)
                 if (!stopped && request === version)
                   next({ ...data, guest: user.is_anonymous, email: user.email })

@@ -57,6 +57,7 @@ export type Snapshot = {
   guest?: boolean
   demoUsername?: string | null
   demoReady?: boolean
+  demoCards?: Record<string, 'starter' | 'next' | 'empty' | 'other'>
   email?: string
   uid: string
   profiles: Profile[]
