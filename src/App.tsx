@@ -191,7 +191,7 @@ function Workspace({ repo, data }: { repo: Repository; data: Snapshot }) {
       }}
     >
       <Header />
-      <main className={'frame main ' + (route === 'chats' && detail ? 'chat-page' : '')}>
+      <main key={route} className={'frame main ' + (route === 'chats' && detail ? 'chat-page' : '')}>
         <Page />
       </main>
       {panel && <Overlay panel={panel} key={panel.kind} />}

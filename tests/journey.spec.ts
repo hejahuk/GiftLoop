@@ -389,3 +389,22 @@ test('Swap Room replaces the offer and clears approval from the previous pair', 
   await expect(page.getByRole('dialog', { name: 'Swap confirmed' })).toBeVisible()
   await fitsScreen(page)
 })
+
+test('page and dialog transitions are brief, run once and respect reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/#matches')
+  await page.getByRole('button', { name: /Loop Finder/ }).click()
+  for (const view of [page.getByRole('main'), page.getByRole('dialog')]) {
+    await expect(view).toHaveCSS('animation-name', 'arrive')
+    await expect(view).toHaveCSS('animation-iteration-count', '1')
+    expect(
+      await view.evaluate((el) => parseFloat(getComputedStyle(el).animationDuration)),
+    ).toBeLessThan(0.2)
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(page.getByRole('main')).toHaveCSS('animation-name', 'none')
+  await expect(page.getByRole('dialog')).toHaveCSS('animation-name', 'none')
+  expect(
+    await page.getByRole('dialog').evaluate((el) => el.getAnimations({ subtree: true }).length),
+  ).toBe(0)
+})
