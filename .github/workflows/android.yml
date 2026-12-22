@@ -1,0 +1,42 @@
+name: Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare Android and Rust
+        run: |
+          sdkmanager "platforms;android-37" "build-tools;37.0.0" "build-tools;36.0.0"
+          rustup update stable
+          rustup target add aarch64-linux-android
+          echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+      - run: npm ci
+      - name: Package embedded web assets and ARM64 library
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: npm run android:apk
+      - name: Check debug signature
+        run: |
+          cp "$(find src-tauri/gen/android/app/build/outputs/apk -name '*debug.apk' -print -quit)" GiftLoop-arm64.apk
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify GiftLoop-arm64.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GiftLoop-Android
+          path: GiftLoop-arm64.apk
+          if-no-files-found: error
