@@ -1,3 +1,4 @@
+import { Preferences } from '../components/Privacy'
 import { EmailAccess } from '../components/EmailAccess'
 import { demoTrades } from '../components/DemoTrades'
 import { DemoAccounts } from '../components/DemoAccounts'
@@ -93,6 +94,7 @@ export function ProfilePage() {
               </button>
             </div>
           </section>
+          <Preferences />
           <EcoGarden />
         </div>
         <div className="stack">

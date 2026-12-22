@@ -34,3 +34,14 @@ Tests performed: Chrome SDK integration using simulated Auth responses for all t
 Test results: 3/3 passed. Type check passed.  
 Known limitations: Live email and provider configuration have not been tested. Requires email code templates.  
 Next feature: Profile preferences and moderation.
+
+## Phase 2 · Preferences and moderation
+
+Feature: Phase 2 · Preferences and moderation  
+Status: TESTING  
+Files changed: Migration 017, data adapters and types, Privacy, Explore, Chats, Profile, shared DB and privacy tests  
+Functionality implemented: Private interests, meetup and schedule defaults. Blocking closes pending invitations and prevents chat. Reports check participant access and are private.  
+Tests performed: PGlite permission and privacy scenarios, Chrome mobile and desktop preferences, blocking and unblocking.  
+Test results: Three checks passed and TypeScript passed.  
+Known limitations: No hosted moderation queue operator configured. Auth deletion must account for Storage ownership and shared history.  
+Next feature: Rich listings and publishing rules.

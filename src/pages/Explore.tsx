@@ -1,3 +1,4 @@
+import { Safety } from '../components/Privacy'
 import { createPortal } from 'react-dom'
 import { ItemSpin } from '../components/ItemSpin'
 import { DragItem } from '../components/DragItem'
@@ -444,6 +445,7 @@ export function ExploreDetails({ id, offerId }: { id: string; offerId?: string }
             <p className="muted text-sm">{owner.location}</p>
           </div>
         </div>
+        <Safety target={owner.id} />
         {target.description && <p className="whitespace-pre-line">{target.description}</p>}
         <div>
           <div className="wants-label mb-2">

@@ -242,6 +242,11 @@ function configure(): Repository {
       clearPhotos()
       await reload()
     },
+    async personal(op, args) {
+      const { error } = await client.rpc('giftloop_personal', { op, args })
+      if (error) throw Error(error.message)
+      await reload()
+    },
     async emailAccess(step, email, password, token) {
       if (switching) throw Error('Account change in progress.')
       switching = true

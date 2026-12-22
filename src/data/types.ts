@@ -3,6 +3,11 @@ export type Profile = {
   name: string
   photo: string
   location: string
+  interests?: string
+  availability?: string
+  meetup?: string
+  reports?: object[]
+  blocked?: string[]
   saved?: string[]
   notifyMatches: boolean
   notifyMessages: boolean
@@ -53,6 +58,7 @@ export type Message = {
 }
 export type Rating = { matchId: string; fromId: string; toId: string; stars: number }
 export type Snapshot = {
+  blockedMembers?: Pick<Profile, 'id' | 'name'>[]
   seen?: Record<string, number>
   guest?: boolean
   demoUsername?: string | null
@@ -69,6 +75,10 @@ export type Snapshot = {
 }
 export type EmailAction = 'login' | 'register' | 'verify' | 'forgot' | 'reset'
 export interface Repository {
+  personal?(
+    op: 'preferences' | 'report' | 'block' | 'unblock',
+    args: Record<string, unknown>,
+  ): Promise<void>
   emailAccess?(
     step: EmailAction,
     email: string,

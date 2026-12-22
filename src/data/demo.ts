@@ -3,6 +3,9 @@ import { canMatch, matchId } from './matching'
 import { createSeed } from './seed'
 import type { Listing, Match, Repository, Snapshot } from './types'
 
+function blocked(state: Snapshot, ids: string[]) {
+  return state.profiles.some((p) => ids.includes(p.id) && p.blocked?.some((id) => ids.includes(id)))
+}
 function newId() {
   const bytes = crypto.getRandomValues(new Uint8Array(16))
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
@@ -16,7 +19,7 @@ function ownListing(state: Snapshot, uid: string, id: string) {
 
 function availableTarget(state: Snapshot, uid: string, id: string) {
   const target = state.listings.find((item) => item.id === id)
-  if (target?.status !== 'active' || target.ownerId === uid) {
+  if (target?.status !== 'active' || target.ownerId === uid || blocked(state, [uid, target.ownerId])) {
     throw new Error('Choose an active listing from another person.')
   }
   return target
@@ -89,7 +92,7 @@ function findMatches(state: Snapshot, item: Listing, oldTargets: string[], time:
   // requires fresh consent, even if it still fits the same categories.
   cancelPending(state, [item.id], time)
   for (const other of state.listings) {
-    if (!canMatch(item, other)) continue
+    if (!canMatch(item, other) || blocked(state, [item.ownerId, other.ownerId])) continue
     const previous = existingPair(state, item.id, other.id)
     const outgoing = item.wantedItemIds?.includes(other.id)
     const incoming = other.wantedItemIds?.includes(item.id)
@@ -165,6 +168,8 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
   async function write<T>(change: (s: Snapshot, uid: string) => T) {
     const state = structuredClone(space.snapshot)
     const result = change(state, userId)
+    if (state.matches.some((m) => m.status === 'pending' && blocked(state, m.userIds)))
+      throw Error('Exchange unavailable')
     space.snapshot = state
     space.listeners.forEach((fn) => fn())
     return result
@@ -174,31 +179,42 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
     const matches = state.matches.filter((match) => match.userIds.includes(uid))
     const visible = new Set(matches.map((match) => match.id))
     const messages = state.messages.filter((message) => visible.has(message.matchId))
-    const listings = state.listings.map((item) => {
-      if (item.ownerId === uid) return item
-      const { wantedItemIds, ...publicItem } = item
-      if (
-        item.mystery &&
-        !matches.some(
-          (m) => m.id === item.swapId && m.status === 'completed' && m.openedBy?.includes(uid),
-        )
-      ) {
-        return {
-          ...publicItem,
-          photo: '/gift-mascot.webp',
-          name: 'Mystery box · ' + item.category,
-          description: '',
-          sealed: true,
-          angles: [],
+    const mine = state.profiles.find((p) => p.id === uid)!
+    const hidden = new Set(
+      state.profiles
+        .filter((p) => mine.blocked?.includes(p.id) || p.blocked?.includes(uid))
+        .map((p) => p.id),
+    )
+    const blockedMembers = state.profiles
+      .filter((p) => mine.blocked?.includes(p.id))
+      .map(({ id, name }) => ({ id, name }))
+    const listings = state.listings
+      .filter((i) => i.status !== 'active' || !hidden.has(i.ownerId))
+      .map((item) => {
+        if (item.ownerId === uid) return item
+        const { wantedItemIds, ...publicItem } = item
+        if (
+          item.mystery &&
+          !matches.some(
+            (m) => m.id === item.swapId && m.status === 'completed' && m.openedBy?.includes(uid),
+          )
+        ) {
+          return {
+            ...publicItem,
+            photo: '/gift-mascot.webp',
+            name: 'Mystery box · ' + item.category,
+            description: '',
+            sealed: true,
+            angles: [],
+          }
         }
-      }
-      return publicItem
-    })
-    const profiles = state.profiles.map(({ saved, ...p }) =>
-      p.id === uid && saved ? { ...p, saved } : p,
+        return publicItem
+      })
+    const profiles = state.profiles.map(
+      ({ saved, interests, meetup, availability, blocked, reports, ...p }) => (p.id === uid ? mine : p),
     )
     for (const listener of listeners)
-      listener.next({ ...state, profiles, uid, listings, matches, messages })
+      listener.next({ ...state, profiles, uid, listings, matches, messages, blockedMembers })
   }
 
   return {
@@ -224,6 +240,33 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
       await write((state) => {
         delete state.ratings
         Object.assign(state, fresh)
+      })
+    },
+    personal(op, args) {
+      return write((state, uid) => {
+        const p = state.profiles.find((x) => x.id === uid)!
+        if (op === 'preferences') {
+          p.interests = String(args.interests)
+          p.meetup = String(args.meetup)
+          p.availability = String(args.availability)
+          return
+        }
+        const id = String(args.target)
+        if (id === uid || !state.profiles.some((x) => x.id === id)) throw Error('Member unavailable')
+        if (op === 'report') {
+          if (String(args.reason ?? '').trim().length < 3) throw Error('Provide a reason')
+          ;(p.reports ??= []).push({ ...args })
+          return
+        }
+        p.blocked = (p.blocked ?? []).filter((i) => i !== id)
+        if (op === 'block') {
+          p.blocked.push(id)
+          for (const m of state.matches)
+            if (m.userIds.includes(id) && m.userIds.includes(uid) && m.status === 'pending') {
+              m.status = 'cancelled'
+              m.accepted = []
+            }
+        }
       })
     },
     editProfile(changes) {
@@ -511,7 +554,8 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
     },
     sendMessage(id, text, photo = '') {
       return write((state, uid) => {
-        currentSwap(state, uid, id)
+        const { match } = currentSwap(state, uid, id)
+        if (blocked(state, match.userIds)) throw Error('Chat unavailable')
         if (!text.trim() && !photo) throw new Error('Write a message or add a photo.')
         if (text.length > 4000) throw new Error('Messages can be up to 4,000 characters.')
         state.messages.push({

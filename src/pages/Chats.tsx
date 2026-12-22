@@ -1,3 +1,4 @@
+import { Safety } from '../components/Privacy'
 import { ArrowLeft, CalendarDays, CheckCheck, ImagePlus, MessageCircle, Send, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -170,6 +171,7 @@ function Conversation({ pair }: { pair: Pair }) {
                 minute: '2-digit',
               })}
             </time>
+            {m.senderId !== me.id && <Safety target={m.senderId} message={m.id} />}
           </div>
         ))}
       </div>
