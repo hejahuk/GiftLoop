@@ -490,3 +490,17 @@ test('dragging a heart saves that card to the floating tray', async ({ page }) =
   await expect(page.getByRole('article')).toHaveCount(1)
   await expect(button(page, 'Unsave Acoustic Guitar')).toBeVisible()
 })
+
+test('coarse map groups listings and respects nearby filters', async ({ page }) => {
+  await page.goto('/#explore')
+  await button(page, 'Map').click()
+  const oak = button(page, 'See items in Oakland')
+  await oak.click()
+  await expect(page.locator('.area-list')).toContainText('Red Running Shoes')
+  await expect(page.locator('.area-list')).not.toContainText('Acoustic Guitar')
+  await button(page, 'Same city').click()
+  await expect(oak).toHaveCount(0)
+  await page.locator('.area-list').getByText('Acoustic Guitar').click()
+  await expect(page.getByRole('dialog', { name: 'Listing details' })).toBeVisible()
+  await fitsScreen(page)
+})

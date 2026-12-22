@@ -1,12 +1,13 @@
 import { DragItem } from '../components/DragItem'
 import { ListingChoice } from '../components/ListingChoice'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import {
   ArrowRightLeft,
   ChevronDown,
   ChevronRight,
   Compass,
   MapPin,
+  Map as MapIcon,
   Heart,
   LayoutGrid,
   GalleryHorizontalEnd,
@@ -30,6 +31,8 @@ import { firstName, timeAgo, useApp } from '../state'
 
 import { SwipeDeck } from '../components/SwipeDeck'
 import './discovery.css'
+
+const ExploreMap = lazy(() => import('../components/ExploreMap'))
 
 function catalog(data: Snapshot) {
   const owners = new Map(data.profiles.map((p) => [p.id, p]))
@@ -69,7 +72,7 @@ function SearchItems({ query, setQuery }: { query: string; setQuery: (value: str
 
 export function Explore() {
   const { data, me, pairs, open, repo, toast } = useApp()
-  const [mode, setMode] = useState<'Browse' | 'Swipe' | 'Saved'>('Browse')
+  const [mode, setMode] = useState<'Browse' | 'Swipe' | 'Saved' | 'Map'>('Browse')
   const { run, busy, error } = useAction()
   const [dragging, drag] = useState(false)
   const saved = new Set(me.saved)
@@ -114,6 +117,7 @@ export function Explore() {
             ['Browse', LayoutGrid],
             ['Swipe', GalleryHorizontalEnd],
             ['Saved', Heart],
+            ['Map', MapIcon],
           ] as const
         ).map(([name, Icon]) => (
           <button key={name} aria-pressed={mode === name} onClick={() => setMode(name)}>
@@ -186,6 +190,10 @@ export function Explore() {
         >
           Try another search or browse all categories.
         </Empty>
+      ) : mode === 'Map' ? (
+        <Suspense fallback={<Spinner />}>
+          <ExploreMap entries={results} />
+        </Suspense>
       ) : mode === 'Swipe' ? (
         <SwipeDeck key={[query, category, local].join('/')} entries={results} save={save} busy={busy} />
       ) : (

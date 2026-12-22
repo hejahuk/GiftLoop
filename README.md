@@ -178,3 +178,5 @@ If Supabase reports “Anonymous sign-ins are disabled”, the project owner mus
 In Explore, switch to **Swipe**. Left skips a card for this deck, up saves it to your private wishlist, and right opens the offer picker. Sending a request always needs confirmation. The same actions work with buttons. Saves follow your Supabase account and disappear when the listing is withdrawn or reserved.
 
 Drag a card’s heart into the floating heart tray on a phone or desktop, or tap the heart to toggle it. Open the tray to see saved listings without search filters.
+
+**Explore → Map** groups listings around city or district centers. The app never requests GPS or sends profile text to a geocoder. OpenStreetMap receives tile coordinates when you open the map. Areas without a recognized location remain in the list. The bundled city index uses [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), filtered to capitals and larger cities and rounded to two decimals. Rebuild with `python3 scripts/map-cities.py cities15000.zip` using the [GeoNames export](https://download.geonames.org/export/dump/).

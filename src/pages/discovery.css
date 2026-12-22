@@ -253,3 +253,17 @@
     bottom: 25px;
   }
 }
+@media (max-width: 480px) {
+  .discovery-tabs button {
+    font-size: 0.79rem;
+    gap: 4px;
+  }
+  .discovery-tabs small {
+    display: none;
+  }
+}
+@media (max-width: 365px) {
+  .discovery-tabs button {
+    flex-direction: column;
+  }
+}

@@ -1,0 +1,62 @@
+.map-explore {
+  display: grid;
+  gap: 13px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.area-map {
+  height: clamp(260px, 39dvh, 420px);
+  border-radius: 22px;
+  background: #eff3ed;
+  isolation: isolate;
+  z-index: 0;
+}
+.area-map .area-pin b {
+  display: grid;
+  place-items: center;
+  border-radius: 50% 50% 50% 10%;
+  transform: rotate(-45deg);
+  background: var(--green);
+  color: white;
+  border: 3px solid white;
+  box-shadow: 0 2px 6px #21332740;
+  height: 42px;
+  width: 42px;
+  font:
+    700 15px 'DM Sans Variable',
+    sans-serif;
+  animation: pin-in 0.24s ease-out;
+}
+.area-map .area-pin b span {
+  transform: rotate(45deg);
+}
+.area-map .area-pin.selected b {
+  background: #cc392f;
+}
+@keyframes pin-in {
+  from {
+    opacity: 0.3;
+    transform: translateY(-8px) rotate(-45deg);
+  }
+}
+.area-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.area-filters button {
+  font-size: 0.82rem;
+  border-radius: 20px;
+  padding: 8px 13px;
+  background: white;
+  border: 1px solid var(--line);
+  font-weight: 650;
+}
+.area-filters button[aria-pressed='true'] {
+  background: var(--green);
+  color: white;
+}
+.area-list {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 325px), 1fr));
+}
