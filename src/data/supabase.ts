@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { demo } from './demo'
 import type { Repository, Snapshot } from './types'
 
+const native = '__TAURI_INTERNALS__' in window
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 function configure(): Repository {
@@ -12,8 +13,8 @@ function configure(): Repository {
     auth: {
       persistSession: false,
       autoRefreshToken: true,
-      detectSessionInUrl: true,
-      flowType: 'implicit',
+      detectSessionInUrl: !native,
+      flowType: native ? 'pkce' : 'implicit',
     },
   })
   const bucket = client.storage.from('giftloop')
@@ -48,6 +49,14 @@ function configure(): Repository {
     let user = result.data.session?.user
     if (!user) {
       const { data, error } = await client.auth.signInAnonymously()
+      if (
+        error?.code === 'anonymous_provider_disabled' ||
+        /anonymous sign-ins are disabled/i.test(error?.message ?? '')
+      ) {
+        throw new Error(
+          'Guest access is disabled. Ask the project owner to enable anonymous sign-ins in Supabase Auth, then try again.',
+        )
+      }
       if (error) throw error
       user = data.user!
     }
@@ -55,6 +64,7 @@ function configure(): Repository {
     return user
   }
   let ready: ReturnType<typeof start> | undefined
+  let reconnect = () => {}
   let reload = async () => {}
   async function change(op: string, args: object) {
     const result = await act(op, args)
@@ -71,48 +81,65 @@ function configure(): Repository {
       const report = (e: unknown) => {
         if (!stopped) fail(e instanceof Error ? e : new Error(String(e)))
       }
-      void (ready ??= start())
-        .then((user) => {
-          if (stopped) return
-          let version = 0
-          async function load() {
-            const request = ++version
-            try {
-              const { data, error } = await client.rpc('giftloop_snapshot')
-              if (error || !data) throw new Error(error?.message ?? 'No Supabase profile found.')
-              await pictures(data)
-              if (!stopped && request === version) next({ ...data, guest: user!.is_anonymous })
-            } catch (e) {
-              if (request === version) report(e)
+      function connect() {
+        void (ready ??= start())
+          .then((user) => {
+            if (stopped) return
+            let version = 0
+            async function load() {
+              const request = ++version
+              try {
+                const { data, error } = await client.rpc('giftloop_snapshot')
+                if (error || !data) throw new Error(error?.message ?? 'No Supabase profile found.')
+                await pictures(data)
+                if (!stopped && request === version) next({ ...data, guest: user!.is_anonymous })
+              } catch (e) {
+                if (request === version) report(e)
+              }
             }
-          }
-          reload = load
-          const channel = client
-            .channel('giftloop-' + user.id)
-            .on(
-              'postgres_changes',
-              { event: '*', schema: 'public', table: 'giftloop_updates', filter: 'id=eq.' + user.id },
-              load,
-            )
-            .subscribe((status) => {
-              if (status === 'SUBSCRIBED') void load()
-            })
-          const timer = setInterval(load, 30000)
-          window.addEventListener('online', load)
-          dispose = () => {
-            clearInterval(timer)
-            window.removeEventListener('online', load)
-            void client.removeChannel(channel)
-          }
-          void load()
-        })
-        .catch(report)
+            reload = load
+            const channel = client
+              .channel('giftloop-' + user.id)
+              .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'giftloop_updates', filter: 'id=eq.' + user.id },
+                load,
+              )
+              .subscribe((status) => {
+                if (status === 'SUBSCRIBED') void load()
+              })
+            const timer = setInterval(load, 30000)
+            window.addEventListener('online', load)
+            dispose = () => {
+              ++version
+              clearInterval(timer)
+              window.removeEventListener('online', load)
+              void client.removeChannel(channel)
+            }
+            void load()
+          })
+          .catch(report)
+      }
+      reconnect = () => {
+        dispose()
+        ready = undefined
+        urls.clear()
+        original.clear()
+        connect()
+      }
+      connect()
       return () => {
         stopped = true
         dispose()
       }
     },
     async signIn() {
+      if (native) {
+        const { googleInBrowser } = await import('./nativeAuth')
+        await googleInBrowser(client)
+        reconnect()
+        return
+      }
       const { error } = await client.auth.signInWithOAuth({
         provider: 'google',
         options: { redirectTo: location.origin + location.pathname },

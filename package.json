@@ -9,7 +9,11 @@
     "test": "tsx --test tests/*.test.ts",
     "test:e2e": "playwright test",
     "deploy": "npm run build && firebase deploy --only hosting",
-    "format": "prettier --write src tests vite.config.ts playwright.config.ts tsconfig.json"
+    "format": "prettier --write src tests vite.config.ts playwright.config.ts tsconfig.json",
+    "tauri": "tauri",
+    "android:apk": "tauri android build --apk --debug --target aarch64 --ci",
+    "android:dev": "tauri android dev",
+    "desktop:dev": "tauri dev"
   },
   "keywords": [],
   "author": "",
@@ -19,6 +23,9 @@
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@supabase/supabase-js": "^2.121.0",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-deep-link": "^2.6.3",
+    "@tauri-apps/plugin-opener": "^2.7.3",
     "lucide-react": "^1.94.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -27,6 +34,7 @@
     "@electric-sql/pglite": "^0.6.4",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

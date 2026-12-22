@@ -4,4 +4,5 @@ import tailwind from '@tailwindcss/vite'
 
 export default defineConfig({
   plugins: [react(), tailwind()],
+  server: { host: process.env.TAURI_DEV_HOST || undefined, watch: { ignored: ['**/src-tauri/**'] } },
 })

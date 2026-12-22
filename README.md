@@ -16,6 +16,24 @@ npm run dev
 
 Open the URL printed by Vite. Leave both variables blank for a temporary demo. It has four sample users, works entirely in memory and resets on refresh. Tabs are independent. No app data or authentication tokens are saved to localStorage, sessionStorage or IndexedDB. The demo never takes over if a configured backend fails.
 
+## Android demo with Tauri 2
+
+The APK embeds the Vite build. It needs no development server. The web app still runs with `npm run dev` and builds to `dist/` with `npm run build` without Android or Rust tooling.
+
+1. Follow Quick start through the .env step. Leave the two values empty for a standalone demo, or configure Supabase below. Vite includes public values in each build. Rebuild after changing them.
+2. Install stable Rust via rustup, JDK 21, and Android Studio with Android SDK Platform 37, Build Tools 36.0.0 and 37.0.0, Platform Tools and a side-by-side NDK (e.g. 27.2.12479018). Set `JAVA_HOME`, `ANDROID_HOME` and `NDK_HOME` to the JDK, SDK and versioned NDK directories. Accept the SDK licenses.
+3. From the repository root run the following commands. The generated Android project is already included.
+
+```sh
+rustup target add aarch64-linux-android
+npm run android:apk
+find src-tauri/gen/android/app/build/outputs/apk -name '*debug.apk'
+```
+
+Install the resulting debug APK on an ARM64 Android phone by opening the file or running `adb install -r path/to/file.apk` with USB debugging enabled. A different debug signing key requires uninstalling the previous build first. This build is for sideloading. Play Store distribution requires a release signing key. For live development with a connected phone run `npm run android:dev`. Desktop development uses `npm run desktop:dev` with the [platform prerequisites](https://v2.tauri.app/start/prerequisites/).
+
+For Android Google sign-in, allow `com.hejahuk.giftloop://auth/callback` under Supabase Auth → URL Configuration → Redirect URLs. Google opens in the system browser. Keep GiftLoop running until it returns because the PKCE verifier lives in memory.
+
 ## Connect Supabase
 
 1. In the teammate’s Supabase project, run [001_giftloop.sql](supabase/migrations/001_giftloop.sql) **once** in SQL Editor as a database administrator. The migration expects Auth, Storage and the default `supabase_realtime` publication. It creates a private schema, authenticated RPCs, a row-protected change feed, and a private bucket named `giftloop`. Leave the `giftloop` schema out of the Data API’s exposed schemas.
@@ -54,3 +72,7 @@ For a fresh match, list a Toy as Min and select Mug, Backpack and Phone as wante
 - Firebase Hosting remains an optional static host. With the Firebase CLI installed and a hosting project selected, `npm run deploy` deploys hosting only. It never deploys database or storage rules.
 
 The main listing images and gift illustration were generated for this app. See [photo credits](CREDITS.md).
+
+## Guest access troubleshooting
+
+If Supabase reports “Anonymous sign-ins are disabled”, the project owner must enable anonymous sign-ins for the no-login startup flow. On Supabase Cloud, open Authentication → Sign In / Providers, enable Anonymous Sign-Ins and save. With the official self-hosted Docker Compose setup, set `ENABLE_ANONYMOUS_USERS=true` in the **server** .env and run `docker compose up -d auth` in the Supabase Docker directory. This sets `GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED` on the Auth container. Tap **Try again** in GiftLoop. This server change requires no APK rebuild.
