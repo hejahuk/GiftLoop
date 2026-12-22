@@ -1,3 +1,5 @@
+import { Handover } from '../components/Handover'
+import { loopLabel } from '../data/loops'
 import { demoTrades, EarlierTrades } from '../components/DemoTrades'
 import { BeforeAfter } from '../components/BeforeAfter'
 import { ItemSpin } from '../components/ItemSpin'
@@ -37,8 +39,13 @@ function confirmedLabel(demoUsername?: string | null) {
 
 function statusText({ match, partner, mine }: Pair, demoUsername?: string | null) {
   if (match.status === 'completed') return 'Swap completed'
+  if (match.disputed) return 'Disputed'
+  if (match.status === 'confirmed' && match.receipts?.length)
+    return match.receipts.length + ' of ' + match.userIds.length + ' handovers'
+  if (match.status === 'confirmed' && match.meeting) return 'Scheduled'
   if (match.status === 'confirmed') return confirmedLabel(demoUsername)
-  if (match.userIds.length === 3) return match.accepted.length + ' of 3 accepted'
+  if (match.userIds.length > 2)
+    return match.accepted.length + ' of ' + match.userIds.length + ' accepted'
   if (match.accepted.includes(mine.ownerId)) return 'Waiting for ' + firstName(partner)
   if (match.accepted.includes(partner.id)) return firstName(partner) + ' accepted'
   if (match.requestedBy) return match.requestedBy === partner.id ? 'Swap request' : 'Sent request'
@@ -54,7 +61,7 @@ export function Matches() {
       p.match.status === 'pending' &&
       (!local ||
         (sameCity(me.location, p.partner.location) &&
-          (!p.loop || sameCity(me.location, p.loop[2].person.location)))),
+          (!p.loop || p.loop.every((m) => sameCity(me.location, m.person.location))))),
   )
   const { earlier, grouped } = demoTrades(pairs, data.demoUsername)
   const confirmed = pairs.filter((p) => p.match.status === 'confirmed' && !grouped.has(p.match.id))
@@ -136,8 +143,11 @@ export function Matches() {
                     <Avatar person={pair.partner} size={36} />
                     <div className="min-w-0">
                       <strong className="block truncate">{swapNames(pair)}</strong>
+                      {pair.bundle && pair.match.status === 'confirmed' && (
+                        <div className="text-xs muted">{pair.match.itemIds.length}-item bundle</div>
+                      )}
                       {pair.loop ? (
-                        <div className="text-xs muted">Three-way swap</div>
+                        <div className="text-xs muted">{loopLabel(pair.loop.length)}</div>
                       ) : (
                         pair.partner.location && (
                           <div className="truncate text-xs muted">{pair.partner.location}</div>
@@ -355,12 +365,7 @@ export function SwapDetails({ pair }: { pair?: Pair }) {
             </button>
           </div>
         )}
-        {match.status === 'confirmed' && (
-          <button className="btn" onClick={() => open({ kind: 'complete', id: match.id })}>
-            <CheckCheck size={20} />
-            Mark as completed
-          </button>
-        )}
+        {match.status === 'confirmed' && <Handover pair={pair} />}
       </div>
     </Modal>
   )
@@ -368,30 +373,55 @@ export function SwapDetails({ pair }: { pair?: Pair }) {
 
 export function Decision({ id, complete }: { id: string; complete: boolean }) {
   const { repo, toast, go, pairs, open } = useApp()
-  const mystery = pairs.find((p) => p.match.id === id)?.mine.mystery
-  const loop = pairs.find((p) => p.match.id === id)?.loop
+  const pair = pairs.find((p) => p.match.id === id)
+  const [snapshot] = useState(pair)
+  if (!pair || !snapshot || pair.match.revision !== snapshot.match.revision)
+    return (
+      <Modal title="Swap changed">
+        <p className="modal-body">Open the latest exchange to continue.</p>
+      </Modal>
+    )
+  const give = (pair.bundle?.give ?? [pair.mine]).map((i) => i.name).join(', ')
+  const receive = (pair.bundle?.get ?? [pair.theirs]).map((i) => i.name).join(', ')
+  const recipient = pair.loop?.at(-1)?.person ?? pair.partner
   return (
     <Confirm
-      title={complete ? 'Have you exchanged items?' : 'Decline this match?'}
-      label={complete ? 'Complete swap' : 'Decline match'}
+      title={complete ? 'Check the physical exchange' : 'Decline this match?'}
+      label={complete ? 'Confirm my handover' : 'Decline match'}
       danger={!complete}
       onConfirm={async () => {
-        if (complete) await repo.complete(id)
-        else await repo.decline(id)
-        if (complete) {
+        if (!complete) {
+          await repo.decline(id)
+          go('matches')
+          toast('Match declined. Your item is still active.')
+          return
+        }
+        const finished = await repo.complete(id, snapshot.match)
+        if (finished) {
           go('items', 'swapped')
-          if (mystery) open({ kind: 'swap', id })
-        } else go('matches')
-        toast(complete ? 'Swap completed!' : 'Match declined. Your item is still active.')
+          if (pair.mine.mystery) open({ kind: 'swap', id })
+          toast('Swap completed!')
+        } else {
+          open({ kind: 'swap', id })
+          toast('Your handover was recorded.')
+        }
       }}
     >
-      {loop
-        ? complete
-          ? 'Confirm that all three people have received their items. This will close the group chat.'
-          : 'All three items will stay active. This invitation and its group chat will close.'
-        : complete
-          ? 'Confirm that you’ve both received your items. This will move the swap to your history and close the chat.'
-          : 'All items will stay active and available for other matches. The chat will close. You can request another swap in Explore.'}
+      {complete ? (
+        <div className="stack">
+          <p>
+            I gave <strong>{give}</strong> to {recipient.name}.
+          </p>
+          <p>
+            I received and checked <strong>{receive}</strong> from {pair.partner.name}.
+          </p>
+          <p>
+            Only confirm after the physical exchange. The items stay reserved until everyone confirms.
+          </p>
+        </div>
+      ) : (
+        'This invitation will close. All items stay available for other matches.'
+      )}
     </Confirm>
   )
 }

@@ -57,7 +57,7 @@ async function createPair(repo: Repository) {
   return { a, b, id: matchId(a, b) }
 }
 
-test('sample data covers all reciprocal pairs and supports a one-click demo swap', async () => {
+test('sample data covers all reciprocal pairs and supports a mutually confirmed demo swap', async () => {
   const repo = createDemo(createSeed, database())
   const { listings, matches, uid } = await waitFor(repo)
   const expected = listings
@@ -74,6 +74,7 @@ test('sample data covers all reciprocal pairs and supports a one-click demo swap
   await repo.accept(id)
   await repo.complete(id)
   await repo.switchUser!('alice')
+  await repo.complete(id)
   const alice = await waitFor(repo)
   assert.equal(alice.matches.find((m) => m.id === id)?.status, 'completed')
   assert.equal(alice.listings.find((l) => l.id === 'sony')?.status, 'swapped')
@@ -152,6 +153,7 @@ test('shares photo chat, requires two different approvals, reserves and complete
   await assert.rejects(repo.saveListing(headphones, b))
   await assert.rejects(min.decline(id))
   await repo.complete(id)
+  await min.complete(id)
   const complete = await waitFor(min)
   assert.equal(complete.matches[0].status, 'completed')
   assert.ok(complete.listings.every((item) => item.status === 'swapped'))
@@ -169,6 +171,7 @@ test('each participant can rate a completed swap exactly once, including simulta
   await alice.accept(id)
   await assert.rejects(min.rate(id, 4))
   await min.complete(id)
+  await alice.complete(id)
   for (const stars of [0, 6, 2.5, NaN]) await assert.rejects(alice.rate(id, stars))
   const results = await Promise.allSettled([min.rate(id, 5), makeDemo(name).rate(id, 5)])
   assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1)
@@ -274,6 +277,7 @@ test('exact-only wants notify the targeted owner and keep the picker private', a
   await assert.rejects(alice.complete(id))
   await min.accept(id, updated.revision)
   await min.complete(id)
+  await alice.complete(id)
   const complete = await waitFor(alice)
   assert.equal(complete.listings.find((item) => item.id === other)?.status, 'active')
   assert.equal(complete.matches[0].status, 'completed')

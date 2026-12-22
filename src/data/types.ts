@@ -3,6 +3,11 @@ export type Profile = {
   name: string
   photo: string
   location: string
+  interests?: string
+  availability?: string
+  meetup?: string
+  reports?: object[]
+  blocked?: string[]
   saved?: string[]
   notifyMatches: boolean
   notifyMessages: boolean
@@ -10,6 +15,8 @@ export type Profile = {
   ratingTotal?: number
 }
 export type ListingInput = {
+  terms?: import('./terms').Terms
+  revision?: number
   angles?: string[]
   mystery?: string | null
   name: string
@@ -26,15 +33,21 @@ export type Listing = ListingInput & {
   revision?: number
   sealed?: boolean
   demoCopyOf?: string
-  status: 'active' | 'reserved' | 'swapped' | 'deleted'
+  status: 'active' | 'reserved' | 'swapped' | 'deleted' | 'paused'
   createdAt: number
   updatedAt: number
   swapId?: string
 }
+export type MeetOp = 'schedule' | 'arrive' | 'dispute' | 'cancel' | 'code' | 'verify'
 export type Match = {
+  receipts?: string[]
+  arrived?: string[]
+  verified?: string[]
+  disputed?: boolean
+  meeting?: { place: string; time: number }
   id: string
   itemIds: string[]
-  userIds: [string, string] | [string, string, string]
+  userIds: string[]
   status: 'pending' | 'confirmed' | 'completed' | 'declined' | 'cancelled'
   accepted: string[]
   openedBy?: string[]
@@ -53,12 +66,14 @@ export type Message = {
 }
 export type Rating = { matchId: string; fromId: string; toId: string; stars: number }
 export type Snapshot = {
+  blockedMembers?: Pick<Profile, 'id' | 'name'>[]
   seen?: Record<string, number>
   guest?: boolean
   demoUsername?: string | null
   demoReady?: boolean
   demoCards?: Record<string, 'starter' | 'next' | 'empty' | 'other'>
   email?: string
+  provider?: string
   uid: string
   profiles: Profile[]
   listings: Listing[]
@@ -66,7 +81,18 @@ export type Snapshot = {
   messages: Message[]
   ratings?: Rating[]
 }
+export type EmailAction = 'login' | 'register' | 'verify' | 'forgot' | 'reset'
 export interface Repository {
+  personal?(
+    op: 'preferences' | 'report' | 'block' | 'unblock',
+    args: Record<string, unknown>,
+  ): Promise<void>
+  emailAccess?(
+    step: EmailAction,
+    email: string,
+    password: string,
+    token: string,
+  ): Promise<EmailAction | void>
   subscribe(
     next: (data: Snapshot) => void,
     error: (e: Error) => void,
@@ -77,13 +103,15 @@ export interface Repository {
   saveListing(input: ListingInput, id?: string): Promise<string>
   counter(id: string, offerId: string, revision?: number, offerRevision?: number): Promise<string>
   bundle(selection: Listing[], previous?: Match): Promise<string>
-  proposeLoop(itemIds: [string, string, string], itemRevisions?: number[]): Promise<string>
+  proposeLoop(itemIds: string[], itemRevisions?: number[]): Promise<string>
   request(id: string, targetId: string): Promise<string>
+  pause?(id: string, paused: boolean): Promise<void>
   deleteListing(id: string): Promise<void>
   accept(id: string, revision?: number): Promise<void>
   decline(id: string): Promise<void>
   unwrap(id: string): Promise<void>
-  complete(id: string): Promise<void>
+  meet(match: Match, op: MeetOp, args: Record<string, unknown>): Promise<string>
+  complete(id: string, match?: Match): Promise<boolean>
   rate(id: string, stars: number): Promise<void>
   sendMessage(matchId: string, text: string, photo?: string): Promise<void>
   upload(

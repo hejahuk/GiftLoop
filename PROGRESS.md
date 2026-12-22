@@ -1,0 +1,113 @@
+# GiftLoop verification log
+
+Entries describe the tested scope only. COMPLETED applies to the named increment. Provider and physical-device work are tracked separately. The checkpoint is on the GitHub branch `upgrade/giftloop`. The default branch and hosted services remain unchanged.
+
+## Baseline
+
+Feature: Repository inspection and release plan<br>
+Status: COMPLETED<br>
+Files changed: ROADMAP.md, docs/ARCHITECTURE.md, PROGRESS.md<br>
+Functionality implemented: Mapped client, native shell, permissions, database revisions, demo separation, automation and test coverage. Reviewed four references.<br>
+Tests performed: Clean npm install, production build, production dependency audit, npm test, responsive inventory inspection and Playwright journeys.<br>
+Test results: 69 Node checks passed. Build succeeded. Initial JS 358.25 kB, lazy mascot 574.87 kB. Screens at 320, 440, 768 and 1366 fit.<br>
+Known limitations: Missing physical device trial and live backend verification. No hosted migrations or resets attempted.<br>
+Next feature: Foundation safeguards and regression coverage.
+
+## Phase 1 · Foundation
+
+Feature: Phase 1 · Foundation<br>
+Status: COMPLETED<br>
+Files changed: src/App.tsx, main.tsx, styles.css, tokens.css, components/Common and Recovery, pages/Explore, data/config and supabase, migration 016, Vite and Playwright configs, tests, README<br>
+Functionality implemented: Added a render fallback, reconnect notice, single-flight actions, keyboard skip link, secret checks, demo badge and lookup indexes. Portalled the wishlist tray outside the transformed page.<br>
+Tests performed: Production build, config and PostgreSQL tests, repeat drag/drop and keyboard, offline, viewport and console checks in Chrome.<br>
+Test results: Baseline journeys 50 passed and 2 failed at the moving drop target. All 8 repeated targeted checks passed after repair. Both new Node tests passed. Baseline simulated OAuth suite passed 7/7.<br>
+Known limitations: Real iPhone, Tauri and hosted services remain untested. Build warns about the optional Three.js chunk.<br>
+Next feature: Account access and preferences.
+
+## Phase 2 · Email accounts
+
+Feature: Phase 2 · Email accounts<br>
+Status: TESTING<br>
+Files changed: src/data/email, types and supabase, components/EmailAccess, Profile, App, styles, tests/oauth.spec.ts, README<br>
+Functionality implemented: Supabase password login, sign-up, verification, password recovery and session transitions.<br>
+Tests performed: Chrome SDK integration using simulated Auth responses for all three flows with expired codes, session checks and TypeScript.<br>
+Test results: 3/3 passed. Type check passed.<br>
+Known limitations: Live email and provider configuration have not been tested. Requires email code templates.<br>
+Next feature: Profile preferences and moderation.
+
+## Phase 2 · Preferences and moderation
+
+Feature: Phase 2 · Preferences and moderation<br>
+Status: TESTING<br>
+Files changed: Migration 017, data adapters and types, Privacy, Explore, Chats, Profile, shared DB and privacy tests<br>
+Functionality implemented: Private interests, meetup and schedule defaults. Blocking closes pending invitations and prevents chat. Reports check participant access and are private.<br>
+Tests performed: PGlite permission and privacy scenarios, Chrome mobile and desktop preferences, blocking and unblocking.<br>
+Test results: Three checks passed and TypeScript passed.<br>
+Known limitations: No hosted moderation queue operator configured. Auth deletion must account for Storage ownership and shared history.<br>
+Next feature: Rich listings and publishing rules.
+
+## Phase 3 · Ranked listing rules
+
+Feature: Phase 3 · Ranked listing rules<br>
+Status: TESTING<br>
+Files changed: Migration 018, terms.ts, ListingOptions, Items, Explore, Repository adapters, journey, upgrade and terms tests<br>
+Functionality implemented: New regular listings ask for three different choices. Kept existing records and mystery boxes compatible. Added ordered categories, exclusion, value and condition bounds, general area, availability, expiry on refresh, pause and resume.<br>
+Tests performed: Node demo and database tests, Playwright publish, rank, offer, spin, validation and pause journeys, type check.<br>
+Test results: 12 Node checks and 8 browser checks passed after fixing an ambiguous field label.<br>
+Known limitations: Legacy save RPC remains compatible with existing callers. Expiry cleanup is lazy. Device verification outstanding.<br>
+Next feature: Drafts and photos.
+
+## Phase 3 · Photo and draft tools
+
+Feature: Phase 3 · Photo and draft tools<br>
+Status: TESTING<br>
+Files changed: Common, Crop, ItemSpin, Items, drafts.ts, upgrade.spec.ts<br>
+Functionality implemented: User-initiated camera lens hint, square crop controls, extra angle ordering, explicit save, restore and discard in account-scoped IndexedDB or demo memory.<br>
+Tests performed: Chrome mobile and desktop camera attributes, real JPEG processing, invalid file, draft restore, discard and missing draft state. TypeScript.<br>
+Test results: 4/4 passed.<br>
+Known limitations: Physical camera selection depends on browser support. Persistent storage in a live account still needs a staging trial.<br>
+Next feature: Opt-in local image suggestions.
+
+## Phase 4 · Local photo suggestions
+
+Feature: Phase 4 · Local photo suggestions<br>
+Status: TESTING<br>
+Files changed: Scanner, data/vision, scripts/vision, object model, Items, Explore, package files, credits and upgrade tests<br>
+Functionality implemented: Opt-in EfficientDet, multiple objects, colour and edge analysis, editable fields, wants from active inventory, near-duplicate warnings and a colour similarity sort.<br>
+Tests performed: Actual MediaPipe inference on a laptop photo, simulated missing model and manual correction in desktop and mobile Chromium.<br>
+Test results: 4/4 passed after prioritizing central confident objects over the table beneath them.<br>
+Known limitations: Limited object vocabulary. Blur and colour are heuristics. Brand recognition, semantic embeddings and background removal remain open. Model and WASM load on demand.<br>
+Next feature: Variable-length exchange graph.
+
+## Phase 5 · Directed graph and reservations
+
+Feature: Phase 5 · Directed graph and reservations<br>
+Status: COMPLETED<br>
+Files changed: src/data/loops, demo, types, state, App, LoopFinder, pages, migration 019, benchmark and rings tests, docs/PERFORMANCE.md<br>
+Functionality implemented: Bounded indexed cycle discovery, preference scoring, disjoint allocation, generalized SQL consent, route explanations, automatic recalculation and in-app alert. Preserved exact requests and bundle paths.<br>
+Tests performed: 23 graph, fixture and PostgreSQL checks, two browser journeys, generated benchmarks from 100 to 10,000 listings.<br>
+Test results: All passed. Reverse index changed the largest case from zero to 120 routes. Median 4.61 ms, p95 5.43 ms.<br>
+Known limitations: Bounded search does not guarantee a global optimum. Automated discovery uses explicit categories only. Multi-connection database stress and semantic alternatives remain open.<br>
+Next feature: Physical handoff and exchange state.
+
+## Phase 5 and 12 · Physical handovers
+
+Feature: Phase 5 and 12 · Physical handovers<br>
+Status: COMPLETED<br>
+Files changed: Migration 020, Handover, AreaDistance, LoopFinder, Matches, data adapters, handover and journey tests, README<br>
+Functionality implemented: Scheduled public meetup, approximate area distances, calendar export, arrival, optional temporary QR and manual supplier codes, cancellation before first receipt, dispute freeze and unanimous physical handover confirmation. Also enforced for bundles, mystery boxes and direct swaps.<br>
+Tests performed: 26 Node checks, expired code, replay, outsider and rollback tests, mobile and desktop journeys including timing, dispute and QR generation.<br>
+Test results: All 26 passed. Eight initial journeys passed. Fixed a missing confirmed bundle label and passed four more browser checks.<br>
+Known limitations: Camera QR reading uses the phone scanner with manual entry. Dispute resolution requires an operator. No real handover or email tested.<br>
+Next feature: Interactive network and live rooms.
+
+## GitHub checkpoint
+
+Feature: Wrap up and push the current handover milestone<br>
+Status: COMPLETED<br>
+Files changed: PROGRESS.md, README.md, docs/PERFORMANCE.md, tests/journey.spec.ts<br>
+Functionality implemented: Preserved the upgrade commits on a separate GitHub branch. Updated setup and migration notes. Stopped feature development at the user's request.<br>
+Tests performed: Production build, npm test, npm run test:oauth, npm run test:e2e -- --workers=4 --fully-parallel, npm audit --omit=dev, git diff --check.<br>
+Test results: Build passed. All 85 Node and PostgreSQL tests, 10 simulated-provider checks and 66 browser journeys passed. The first full browser run found four ambiguous file-input selectors. Using the labeled controls fixed them. The complete rerun passed in 56.8 seconds. Production dependency audit reported zero known advisories.<br>
+Known limitations: Three.js emits a size warning for the lazy mascot chunk. MediaPipe writes CPU initialization diagnostics to the console. No live Supabase migration, hosted email, real iPhone or Android release verification. Remaining roadmap features are not included in this checkpoint.<br>
+Next feature: Paused after this checkpoint. See ROADMAP.md for the remaining work.

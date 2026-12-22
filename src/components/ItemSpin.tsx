@@ -33,17 +33,34 @@ export function AngleEditor({
       </p>
       <div className="flex gap-3 flex-wrap">
         {angles.map((a, i) => (
-          <button
-            type="button"
-            className="relative"
-            key={i}
-            aria-label={'Remove angle ' + (i + 2)}
-            disabled={busy}
-            onClick={() => change(angles.filter((_, j) => i !== j))}
-          >
-            <Thumb angle={a} />
-            <X size={16} className="absolute right-0 top-0 rounded-full bg-white" />
-          </button>
+          <div key={i}>
+            <button
+              type="button"
+              className="relative"
+              key={i}
+              aria-label={'Remove angle ' + (i + 2)}
+              disabled={busy}
+              onClick={() => change(angles.filter((_, j) => i !== j))}
+            >
+              <Thumb angle={a} />
+              <X size={16} className="absolute right-0 top-0 rounded-full bg-white" />
+            </button>
+            {i > 0 && (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={'Move angle ' + (i + 2) + ' earlier'}
+                onClick={() => {
+                  const next = [...angles]
+                  next.splice(i, 1)
+                  next.splice(i - 1, 0, a)
+                  change(next)
+                }}
+              >
+                <ChevronLeft />
+              </button>
+            )}
+          </div>
         ))}
       </div>
       <label className="btn outline small mt-2 relative">

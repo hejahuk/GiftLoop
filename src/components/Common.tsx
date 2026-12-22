@@ -1,3 +1,4 @@
+import { Crop } from './Crop'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Camera,
@@ -27,7 +28,7 @@ export function Picture({
       <ImageOff />
     </span>
   ) : (
-    <img className={className} src={src} alt={alt} onError={() => setFailed(src)} />
+    <img decoding="async" className={className} src={src} alt={alt} onError={() => setFailed(src)} />
   )
 }
 
@@ -129,8 +130,10 @@ export function Modal({
 export function useAction() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const lock = useRef(false)
   async function run(fn: () => Promise<void>) {
-    if (busy) return
+    if (lock.current) return
+    lock.current = true
     setError('')
     setBusy(true)
     try {
@@ -138,6 +141,7 @@ export function useAction() {
     } catch (e) {
       setError(readableError(e))
     } finally {
+      lock.current = false
       setBusy(false)
     }
   }
@@ -197,6 +201,7 @@ export function PhotoPicker({
   round?: boolean
 }) {
   const upload = useRef<HTMLInputElement>(null)
+  const [front, setFront] = useState(false)
   const camera = useRef<HTMLInputElement>(null)
   const { busy, error, run } = useAction()
   const preview = usePreview(photo)
@@ -234,6 +239,14 @@ export function PhotoPicker({
           >
             <Camera size={17} /> Take photo
           </button>
+          <button
+            type="button"
+            className="text-sm underline"
+            aria-pressed={front}
+            onClick={() => setFront(!front)}
+          >
+            {front ? 'Front camera' : 'Rear camera'}
+          </button>
         </div>
         <input
           hidden
@@ -248,11 +261,12 @@ export function PhotoPicker({
           type="file"
           accept="image/*"
           aria-label="Use camera"
-          capture="environment"
+          capture={front ? 'user' : 'environment'}
           onChange={choose}
           ref={camera}
         />
       </div>
+      {preview && <Crop src={preview} key={preview} apply={setPhoto} />}
       <ErrorNotice error={error} />
     </div>
   )

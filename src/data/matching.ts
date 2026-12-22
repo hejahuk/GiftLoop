@@ -1,3 +1,4 @@
+import { compatible } from './terms'
 import type { Listing } from './types'
 
 // Listing IDs never contain underscores. Both sides of the swap therefore
@@ -8,7 +9,15 @@ export function matchId(a: string, b: string) {
 
 type Offer = Pick<
   Listing,
-  'status' | 'ownerId' | 'id' | 'category' | 'wants' | 'wantedItemIds' | 'mystery'
+  | 'status'
+  | 'ownerId'
+  | 'id'
+  | 'category'
+  | 'wants'
+  | 'wantedItemIds'
+  | 'mystery'
+  | 'terms'
+  | 'condition'
 >
 
 export function canMatch(a: Offer, b: Offer) {
@@ -17,6 +26,8 @@ export function canMatch(a: Offer, b: Offer) {
     b.status === 'active' &&
     a.ownerId !== b.ownerId &&
     a.id !== b.id &&
+    compatible(a, b) &&
+    compatible(b, a) &&
     (a.mystery ?? null) === (b.mystery ?? null) &&
     (a.wantedItemIds?.includes(b.id) === true ||
       b.wantedItemIds?.includes(a.id) === true ||

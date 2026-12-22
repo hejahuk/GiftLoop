@@ -1,3 +1,7 @@
+import { ImageSearch } from '../components/Scanner'
+import { Specs } from '../components/ListingOptions'
+import { Safety } from '../components/Privacy'
+import { createPortal } from 'react-dom'
 import { ItemSpin } from '../components/ItemSpin'
 import { DragItem } from '../components/DragItem'
 import { ListingChoice } from '../components/ListingChoice'
@@ -94,7 +98,11 @@ export function Explore() {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
   const [local, setLocal] = useState(false)
+  const [order, sort] = useState<string[]>([])
+  const ranks = new Map(order.map((id, i) => [id, i]))
   const all = catalog(data)
+  if (order.length)
+    all.sort((a, b) => (ranks.get(a.item.id) ?? Infinity) - (ranks.get(b.item.id) ?? Infinity))
   const count = all.filter(({ item }) => saved.has(item.id)).length
   const categories = new Set(all.map(({ item }) => item.category))
   if (category) categories.add(category)
@@ -151,6 +159,7 @@ export function Explore() {
           </Select>
         </div>
       </div>
+      <ImageSearch sort={sort} />
       {local && !me.location ? (
         <Empty
           icon={MapPin}
@@ -272,24 +281,26 @@ export function Explore() {
               </article>
             ))}
           </section>
-          {(dragging || (mode === 'Browse' && count > 0)) && (
-            <button
-              className={'wish-tray' + (dragging ? ' catching' : '')}
-              aria-label="Open wishlist"
-              data-drop="wishlist"
-              onClick={() => {
-                setMode('Saved')
-                setLocal(false)
-                setQuery('')
-                setCategory('')
-                window.scrollTo(0, 0)
-              }}
-            >
-              {dragging && <span>Drop to save</span>}
-              <Heart size={58} fill="currentColor" strokeWidth={1} />
-              <b>{dragging ? '+' : count}</b>
-            </button>
-          )}
+          {(dragging || (mode === 'Browse' && count > 0)) &&
+            createPortal(
+              <button
+                className={'wish-tray' + (dragging ? ' catching' : '')}
+                aria-label="Open wishlist"
+                data-drop="wishlist"
+                onClick={() => {
+                  setMode('Saved')
+                  setLocal(false)
+                  setQuery('')
+                  setCategory('')
+                  window.scrollTo(0, 0)
+                }}
+              >
+                {dragging && <span>Drop to save</span>}
+                <Heart size={58} fill="currentColor" strokeWidth={1} />
+                <b>{dragging ? '+' : count}</b>
+              </button>,
+              document.body,
+            )}
         </>
       )}
     </>
@@ -428,6 +439,7 @@ export function ExploreDetails({ id, offerId }: { id: string; offerId?: string }
     <Modal title="Listing details" busy={busy}>
       <div className="modal-body stack">
         <ItemSpin item={target} />
+        <Specs item={target} />
         <div>
           <h2>{target.name}</h2>
           <p className="muted text-sm mt-1">
@@ -441,6 +453,7 @@ export function ExploreDetails({ id, offerId }: { id: string; offerId?: string }
             <p className="muted text-sm">{owner.location}</p>
           </div>
         </div>
+        <Safety target={owner.id} />
         {target.description && <p className="whitespace-pre-line">{target.description}</p>}
         <div>
           <div className="wants-label mb-2">

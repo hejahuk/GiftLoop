@@ -32,3 +32,7 @@ The demo profiles are fictional. These photographs illustrate the accounts and t
 | `daniel-item.jpg` | [I'm Zion](https://www.pexels.com/photo/holding-a-power-bank-above-a-keyboard-10104281/) |
 
 The water bottle, headphones and backpack use JPEG copies of GiftLoop’s existing project images `bottle.webp`, `headphones.webp` and `backpack.webp`.
+
+## On-device detection
+
+[MediaPipe EfficientDet-Lite0 float16 v1](https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite) runs locally with @mediapipe/tasks-vision. Model SHA-256 4B59100025BEA1235A84C1038879A6CCCC9F6C49F5E41144E91E74D99E780993. See the [model documentation](https://ai.google.dev/edge/mediapipe/solutions/vision/object_detector). No photographs are sent to this provider.

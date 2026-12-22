@@ -1,3 +1,5 @@
+import { Preferences } from '../components/Privacy'
+import { EmailAccess } from '../components/EmailAccess'
 import { demoTrades } from '../components/DemoTrades'
 import { DemoAccounts } from '../components/DemoAccounts'
 import { EcoGarden } from '../components/EcoGarden'
@@ -92,6 +94,7 @@ export function ProfilePage() {
               </button>
             </div>
           </section>
+          <Preferences />
           <EcoGarden />
         </div>
         <div className="stack">
@@ -176,11 +179,13 @@ export function ProfilePage() {
                         : 'Sign in before listing to access your swaps on another device. Guest access ends on refresh.'}
                     </p>
                     <GoogleSignIn repo={repo} />
+                    <EmailAccess repo={repo} />
                   </>
                 ) : (
                   <>
                     <p className="muted text-sm break-all">
-                      Signed in with Google{data.email && ' · ' + data.email}
+                      Signed in with {data.provider === 'email' ? 'email' : 'Google'}
+                      {data.email && ' · ' + data.email}
                     </p>
                     <button
                       className="row-link red"

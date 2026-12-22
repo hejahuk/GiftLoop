@@ -1,3 +1,8 @@
+import { loopLabel } from '../data/loops'
+import { Scanner } from '../components/Scanner'
+import { draft } from '../data/drafts'
+import { ListingOptions, Specs, Availability } from '../components/ListingOptions'
+import { termsFrom } from '../data/terms'
 import { repeatedPhoto } from '../data/demoPhotos'
 import { demoTrades, EarlierTrades } from '../components/DemoTrades'
 import { AngleEditor, ItemSpin, type Angle } from '../components/ItemSpin'
@@ -221,6 +226,15 @@ export function Items() {
           )}
         </div>
       </div>
+      {filter === 'active' &&
+        items
+          .filter((i) => i.status === 'paused')
+          .map((item) => (
+            <div className="panel mb-3 flex justify-between items-center" key={item.id}>
+              <span>Paused · {item.name}</span>
+              <Availability item={item} />
+            </div>
+          ))}
       {filtered.length ? (
         <section aria-label={labels[filter] + ' items'} className="items-grid">
           {filtered.map((item) => {
@@ -371,6 +385,8 @@ export function ItemDetails({ item }: { item: Listing }) {
     <Modal title="Item details">
       <div className="modal-body stack">
         <ItemSpin item={item} />
+        <Specs item={item} />
+        <Availability item={item} />
         <div>
           <h2>{item.name}</h2>
           <p className="muted text-sm mt-1">
@@ -393,7 +409,7 @@ export function ItemDetails({ item }: { item: Listing }) {
             onClick={() => open({ kind: 'swap', id: match.id })}
           >
             <Picture src={theirs.photo} className="thumbnail" alt="" />
-            {loop ? 'Three-way swap for' : 'Match with'} {theirs.name}
+            {loop ? loopLabel(loop.length) + ' for' : 'Match with'} {theirs.name}
             <ArrowRight size={18} />
           </button>
         ))}
@@ -449,6 +465,7 @@ export function ListingForm({
   )
   const { busy, run, error, setError } = useAction()
   const [mystery, box] = useState(!!item?.mystery || !!boxTarget)
+  const [scanKey, setScanKey] = useState(0)
   const [angles, setAngles] = useState<Angle[]>(item?.angles ?? [])
   const [processing, processAngles] = useState(false)
   const [file, setFile] = useState<Blob | null>(null)
@@ -458,6 +475,49 @@ export function ListingForm({
   const [wantedItemIds, setWantedItemIds] = useState(
     item?.wantedItemIds ?? (wantedId ? [wantedId] : []),
   )
+  const formRef = useRef<HTMLFormElement>(null)
+  const [draftNote, setDraftNote] = useState('')
+  const allowDraft =
+    !item && !mystery && !wantedId && !returnToOffer && !data.demoUsername && !boxTarget
+  const persist = !repo.switchUser && !data.guest
+  async function manageDraft(action: 'save' | 'restore' | 'discard') {
+    const form = formRef.current!
+    if (action === 'save') {
+      const fields = [...new FormData(form)].filter(
+        (pair): pair is [string, string] => typeof pair[1] === 'string',
+      )
+      await draft(data.uid, persist, { fields, photo: file, angles, wants, targets: wantedItemIds })
+      setDraftNote(persist ? 'Saved on this device.' : 'Saved until this tab reloads.')
+    } else if (action === 'discard') {
+      await draft(data.uid, persist, null)
+      setDraftNote('Draft discarded.')
+    } else {
+      const saved = await draft(data.uid, persist)
+      if (!saved) throw Error('No draft saved for this account.')
+      for (const field of form.elements) {
+        if (
+          !(
+            field instanceof HTMLInputElement ||
+            field instanceof HTMLTextAreaElement ||
+            field instanceof HTMLSelectElement
+          ) ||
+          !field.name
+        )
+          continue
+        const values = saved.fields.filter(([k]) => k === field.name).map(([, v]) => v)
+        if (field instanceof HTMLInputElement && field.type === 'checkbox')
+          field.checked = !!values.length
+        else if (field instanceof HTMLSelectElement && field.multiple) {
+          for (const option of field.options) option.selected = values.includes(option.value)
+        } else field.value = values[0] ?? ''
+      }
+      setFile(saved.photo)
+      setAngles(saved.angles)
+      setWants(saved.wants)
+      setWantedItemIds(saved.targets)
+      setDraftNote('Draft restored.')
+    }
+  }
   const submitLock = useRef(false)
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -469,6 +529,8 @@ export function ListingForm({
       )
     )
       return setError('Remove unavailable items or choose another listing.')
+    if (!item && !mystery && !data.demoUsername && wants.length + wantedItemIds.length < 3)
+      return setError('Choose at least three different items or categories.')
     if (processing || submitLock.current) return
     const values = new FormData(e.currentTarget)
     const field = (key: string) => String(values.get(key) ?? '').trim()
@@ -476,6 +538,9 @@ export function ListingForm({
     void run(async () => {
       submitLock.current = true
       try {
+        const terms = mystery ? undefined : termsFrom(values)
+        if (terms?.avoid?.some((c) => wants.includes(c)))
+          throw Error('Remove wanted categories from your exclusions.')
         let upload = file
         if (!upload && sample) {
           const response = await fetch(sample.photo)
@@ -508,6 +573,8 @@ export function ListingForm({
         await repo.saveListing(
           {
             name: field('name'),
+            terms,
+            revision: item?.revision ?? (item ? 1 : undefined),
             description: field('description'),
             category: field('category'),
             condition: field('condition'),
@@ -519,6 +586,7 @@ export function ListingForm({
           },
           item?.id,
         )
+        if (allowDraft && draftNote) await draft(data.uid, persist, null).catch(() => {})
         if (returnToRoom) returnToRoom()
         else go('items')
         const added = wantedItemIds.filter((id) => !item?.wantedItemIds?.includes(id)).length
@@ -537,7 +605,32 @@ export function ListingForm({
   }
   return (
     <Modal title={item ? 'Edit item' : 'Add item'} busy={busy} onClose={returnToRoom}>
-      <form className="modal-body stack" onSubmit={submit}>
+      <form ref={formRef} className="modal-body stack" onSubmit={submit}>
+        {allowDraft && (
+          <details className="access">
+            <summary>Listing draft</summary>
+            <p className="muted text-sm">
+              {persist
+                ? 'One draft for this account stays on this device until discarded or posted.'
+                : 'This draft lasts until you reload.'}{' '}
+              Restoring replaces this form.
+            </p>
+            <div className="flex gap-3 flex-wrap mt-2">
+              {(['save', 'restore', 'discard'] as const).map((action) => (
+                <button
+                  key={action}
+                  className="btn small outline"
+                  disabled={busy || processing}
+                  type="button"
+                  onClick={() => run(() => manageDraft(action))}
+                >
+                  {action[0].toUpperCase() + action.slice(1)} draft
+                </button>
+              ))}
+            </div>
+            <p role="status">{draftNote}</p>
+          </details>
+        )}
         {data.guest && (
           <p className="notice">
             Guest access ends on refresh. Sign in with Google from Profile before posting to keep access
@@ -588,7 +681,21 @@ export function ListingForm({
             <p>Estimates are in Singapore dollars. No payment is involved.</p>
           </div>
         )}
-        <PhotoPicker photo={file} setPhoto={setFile} original={item?.photo ?? sample?.photo} />
+        <PhotoPicker
+          photo={file}
+          setPhoto={(f) => {
+            setFile(f)
+            setScanKey((k) => k + 1)
+          }}
+          original={item?.photo ?? sample?.photo}
+        />
+        {file && !mystery && (
+          <Scanner
+            key={scanKey}
+            file={file}
+            add={(values) => setWants([...new Set([...wants, ...values])].slice(0, 64))}
+          />
+        )}
         {!mystery && <AngleEditor angles={angles} change={setAngles} processing={processAngles} />}
         <label className="field">
           Item name
@@ -659,23 +766,40 @@ export function ListingForm({
           <p className="text-sm muted mt-2">
             {mystery
               ? 'We’ll match boxes when both categories fit and the value ranges are the same.'
-              : 'Choose categories, exact items below, or both.'}
+              : 'Pick three or more items or categories. Put your favourites first.'}
           </p>
           {wants.length > 0 && (
             <div className="tags mt-3">
-              {wants.map((w) => (
-                <button
-                  key={w}
-                  type="button"
-                  onClick={() => setWants(wants.filter((v) => v !== w))}
-                  aria-label={'Remove ' + w}
-                >
-                  {w} <X size={14} />
-                </button>
+              {wants.map((w, i) => (
+                <span key={w}>
+                  {i > 0 && (
+                    <button
+                      type="button"
+                      aria-label={'Move ' + w + ' up'}
+                      onClick={() => {
+                        const next = [...wants]
+                        next.splice(i, 1)
+                        next.splice(i - 1, 0, w)
+                        setWants(next)
+                      }}
+                    >
+                      ↑
+                    </button>
+                  )}
+                  <button
+                    key={w}
+                    type="button"
+                    onClick={() => setWants(wants.filter((v) => v !== w))}
+                    aria-label={'Remove ' + w}
+                  >
+                    {i + 1}. {w} <X size={14} />
+                  </button>
+                </span>
               ))}
             </div>
           )}
         </div>
+        {!mystery && <ListingOptions item={item} />}
         {!mystery && <ExactPicker ids={wantedItemIds} setIds={setWantedItemIds} />}
         {item && pairs.some((pair) => pair.match.itemIds.includes(item.id)) && (
           <p className="notice">

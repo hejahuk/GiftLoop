@@ -1,8 +1,12 @@
+import { canLoop } from './loops'
 import { categories, conditions, valueBands } from './categories'
 import { canMatch, matchId } from './matching'
 import { createSeed } from './seed'
 import type { Listing, Match, Repository, Snapshot } from './types'
 
+function blocked(state: Snapshot, ids: string[]) {
+  return state.profiles.some((p) => ids.includes(p.id) && p.blocked?.some((id) => ids.includes(id)))
+}
 function newId() {
   const bytes = crypto.getRandomValues(new Uint8Array(16))
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
@@ -16,7 +20,7 @@ function ownListing(state: Snapshot, uid: string, id: string) {
 
 function availableTarget(state: Snapshot, uid: string, id: string) {
   const target = state.listings.find((item) => item.id === id)
-  if (target?.status !== 'active' || target.ownerId === uid) {
+  if (target?.status !== 'active' || target.ownerId === uid || blocked(state, [uid, target.ownerId])) {
     throw new Error('Choose an active listing from another person.')
   }
   return target
@@ -89,7 +93,7 @@ function findMatches(state: Snapshot, item: Listing, oldTargets: string[], time:
   // requires fresh consent, even if it still fits the same categories.
   cancelPending(state, [item.id], time)
   for (const other of state.listings) {
-    if (!canMatch(item, other)) continue
+    if (!canMatch(item, other) || blocked(state, [item.ownerId, other.ownerId])) continue
     const previous = existingPair(state, item.id, other.id)
     const outgoing = item.wantedItemIds?.includes(other.id)
     const incoming = other.wantedItemIds?.includes(item.id)
@@ -111,17 +115,6 @@ function resolveItems(state: Snapshot, ids: Match['itemIds']) {
   })
 }
 
-function canLoop(items: Listing[]) {
-  return (
-    items.length === 3 &&
-    !items.some((item) => item.mystery) &&
-    new Set(items.map((item) => item.ownerId)).size === 3 &&
-    items.every(
-      (item, i) => item.status === 'active' && item.wants.includes(items[(i + 1) % 3].category),
-    )
-  )
-}
-
 function currentSwap(state: Snapshot, uid: string, id: string) {
   const match = state.matches.find((m) => m.id === id && m.userIds.includes(uid))
   if (match?.status !== 'pending' && match?.status !== 'confirmed') {
@@ -133,7 +126,7 @@ function currentSwap(state: Snapshot, uid: string, id: string) {
       ? items.every((item) => item.status === 'reserved' && item.swapId === id)
       : match.userIds.length === 2 && items.length > 2
         ? items.every((i) => i.status === 'active' && match.userIds.includes(i.ownerId))
-        : items.length === 3
+        : items.length >= 3
           ? canLoop(items)
           : canMatch(items[0], items[1])
   if (!valid) throw new Error('One of these items is no longer available.')
@@ -147,10 +140,18 @@ function pendingSwap(state: Snapshot, uid: string, id: string) {
 }
 
 // Volatile fixture, never used as a fallback for a configured Supabase project.
-const spaces = new Map<string, { snapshot: Snapshot; listeners: Set<() => void> }>()
+const spaces = new Map<
+  string,
+  {
+    snapshot: Snapshot
+    listeners: Set<() => void>
+    codes: Map<string, { code: string; expires: number }>
+  }
+>()
 export function createDemo(seed = createSeed, name = newId()): Repository {
-  if (!spaces.has(name)) spaces.set(name, { snapshot: seed(), listeners: new Set() })
+  if (!spaces.has(name)) spaces.set(name, { snapshot: seed(), listeners: new Set(), codes: new Map() })
   const space = spaces.get(name)!
+  const codes = space.codes
   let userId = space.snapshot.uid
   function chooseUser(id: string) {
     userId = id
@@ -159,12 +160,41 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
   async function transaction() {
     return { state: space.snapshot }
   }
+  function expire(state: Snapshot) {
+    const now = Date.now(),
+      expired = state.listings.filter(
+        (i) => i.status === 'active' && i.terms?.expires && i.terms.expires <= now,
+      )
+    for (const item of expired) {
+      item.status = 'paused'
+      item.revision = (item.revision ?? 1) + 1
+    }
+    if (expired.length)
+      cancelPending(
+        state,
+        expired.map((i) => i.id),
+        now,
+      )
+    return !!expired.length
+  }
   function refresh() {
+    expire(space.snapshot)
     show(space.snapshot)
   }
   async function write<T>(change: (s: Snapshot, uid: string) => T) {
     const state = structuredClone(space.snapshot)
+    expire(state)
     const result = change(state, userId)
+    for (const m of state.matches)
+      if (m.status === 'pending') {
+        delete m.receipts
+        delete m.meeting
+        delete m.verified
+        delete m.arrived
+        delete m.disputed
+      }
+    if (state.matches.some((m) => m.status === 'pending' && blocked(state, m.userIds)))
+      throw Error('Exchange unavailable')
     space.snapshot = state
     space.listeners.forEach((fn) => fn())
     return result
@@ -174,31 +204,54 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
     const matches = state.matches.filter((match) => match.userIds.includes(uid))
     const visible = new Set(matches.map((match) => match.id))
     const messages = state.messages.filter((message) => visible.has(message.matchId))
-    const listings = state.listings.map((item) => {
-      if (item.ownerId === uid) return item
-      const { wantedItemIds, ...publicItem } = item
-      if (
-        item.mystery &&
-        !matches.some(
-          (m) => m.id === item.swapId && m.status === 'completed' && m.openedBy?.includes(uid),
-        )
-      ) {
-        return {
-          ...publicItem,
-          photo: '/gift-mascot.webp',
-          name: 'Mystery box · ' + item.category,
-          description: '',
-          sealed: true,
-          angles: [],
+    const mine = state.profiles.find((p) => p.id === uid)!
+    const hidden = new Set(
+      state.profiles
+        .filter((p) => mine.blocked?.includes(p.id) || p.blocked?.includes(uid))
+        .map((p) => p.id),
+    )
+    const blockedMembers = state.profiles
+      .filter((p) => mine.blocked?.includes(p.id))
+      .map(({ id, name }) => ({ id, name }))
+    const listings = state.listings
+      .filter(
+        (i) =>
+          (i.status !== 'active' || !hidden.has(i.ownerId)) &&
+          (i.status !== 'paused' || i.ownerId === uid),
+      )
+      .map((item) => {
+        if (item.ownerId === uid) return item
+        const { wantedItemIds, ...publicItem } = item
+        if (
+          item.mystery &&
+          !matches.some(
+            (m) => m.id === item.swapId && m.status === 'completed' && m.openedBy?.includes(uid),
+          )
+        ) {
+          return {
+            ...publicItem,
+            photo: '/gift-mascot.webp',
+            name: 'Mystery box · ' + item.category,
+            description: '',
+            sealed: true,
+            angles: [],
+          }
         }
-      }
-      return publicItem
-    })
-    const profiles = state.profiles.map(({ saved, ...p }) =>
-      p.id === uid && saved ? { ...p, saved } : p,
+        return publicItem
+      })
+    const profiles = state.profiles.map(
+      ({ saved, interests, meetup, availability, blocked, reports, ...p }) => (p.id === uid ? mine : p),
     )
     for (const listener of listeners)
-      listener.next({ ...state, profiles, uid, listings, matches, messages })
+      listener.next({
+        ...state,
+        profiles,
+        uid,
+        listings,
+        matches,
+        messages,
+        ...(blockedMembers.length ? { blockedMembers } : {}),
+      })
   }
 
   return {
@@ -207,7 +260,14 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
       listeners.add(listener)
       space.listeners.add(refresh)
       queueMicrotask(refresh)
+      const timer =
+        typeof window !== 'undefined'
+          ? window.setInterval(() => {
+              if (expire(space.snapshot)) refresh()
+            }, 15000)
+          : undefined
       return () => {
+        clearInterval(timer)
         listeners.delete(listener)
         if (!listeners.size) space.listeners.delete(refresh)
       }
@@ -219,11 +279,39 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
       show(state)
     },
     async reset() {
+      codes.clear()
       const fresh = seed()
       chooseUser(fresh.uid)
       await write((state) => {
         delete state.ratings
         Object.assign(state, fresh)
+      })
+    },
+    personal(op, args) {
+      return write((state, uid) => {
+        const p = state.profiles.find((x) => x.id === uid)!
+        if (op === 'preferences') {
+          p.interests = String(args.interests)
+          p.meetup = String(args.meetup)
+          p.availability = String(args.availability)
+          return
+        }
+        const id = String(args.target)
+        if (id === uid || !state.profiles.some((x) => x.id === id)) throw Error('Member unavailable')
+        if (op === 'report') {
+          if (String(args.reason ?? '').trim().length < 3) throw Error('Provide a reason')
+          ;(p.reports ??= []).push({ ...args })
+          return
+        }
+        p.blocked = (p.blocked ?? []).filter((i) => i !== id)
+        if (op === 'block') {
+          p.blocked.push(id)
+          for (const m of state.matches)
+            if (m.userIds.includes(id) && m.userIds.includes(uid) && m.status === 'pending') {
+              m.status = 'cancelled'
+              m.accepted = []
+            }
+        }
       })
     },
     editProfile(changes) {
@@ -293,7 +381,12 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
             !wants.length)
         )
           throw Error('Choose a value range, categories and one private photo.')
+        if (existing && input.revision != null && input.revision !== (existing.revision ?? 1))
+          throw Error('The listing changed. Open it again.')
+        if (input.terms && !existing && wants.length + wantedItemIds.length < 3)
+          throw Error('Choose at least three different wants.')
         const fields = {
+          terms: input.terms,
           mystery: input.mystery,
           angles,
           revision: existing ? (existing.revision ?? 1) + 1 : 1,
@@ -396,22 +489,22 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
         return id
       })
     },
-    proposeLoop(itemIds, itemRevisions = [1, 1, 1]) {
+    proposeLoop(itemIds, itemRevisions = itemIds.map(() => 1)) {
       return write((state, uid) => {
         const items = resolveItems(state, itemIds)
         if (!canLoop(items) || items[0].ownerId !== uid) {
-          throw new Error('Choose three active listings that match in a loop, starting with yours.')
+          throw new Error('Choose 3 to 8 active listings that match in a loop, starting with yours.')
         }
         if (
-          itemRevisions.length !== 3 ||
+          itemRevisions.length !== items.length ||
           items.some((item, i) => (item.revision ?? 1) !== itemRevisions[i])
         )
           throw new Error('A listing changed. Review the loop again.')
         // Rotating the cycle preserves who receives which item. Sorting all
         // three would collapse two different directions into the same swap.
         const start = itemIds.indexOf([...itemIds].sort()[0])
-        const [a, b, c] = [...items.slice(start), ...items.slice(0, start)]
-        const id = [a.id, b.id, c.id].join('_')
+        const ring = [...items.slice(start), ...items.slice(0, start)]
+        const id = ring.map((x) => x.id).join('_')
         const previous = state.matches.find((match) => match.id === id)
         if (previous?.status === 'pending') return id
         if (previous && previous.status !== 'cancelled') {
@@ -421,8 +514,8 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
         const proposal: Match = {
           id,
           revision: previous ? (previous.revision ?? 1) + 1 : 1,
-          itemIds: [a.id, b.id, c.id],
-          userIds: [a.ownerId, b.ownerId, c.ownerId],
+          itemIds: ring.map((x) => x.id),
+          userIds: ring.map((x) => x.ownerId),
           requestedBy: uid,
           accepted: [uid],
           status: 'pending',
@@ -432,6 +525,17 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
         if (previous) Object.assign(previous, proposal)
         else state.matches.push(proposal)
         return id
+      })
+    },
+    pause(id, paused) {
+      return write((state, uid) => {
+        const item = state.listings.find((i) => i.id === id && i.ownerId === uid && !i.mystery)
+        if (item?.status !== (paused ? 'active' : 'paused')) throw Error('Listing unavailable')
+        item.status = paused ? 'paused' : 'active'
+        item.revision = (item.revision ?? 1) + 1
+        if (!paused && item.terms?.expires && item.terms.expires <= Date.now())
+          delete item.terms.expires
+        findMatches(state, item, item.wantedItemIds ?? [], Date.now())
       })
     },
     deleteListing(id) {
@@ -480,16 +584,70 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
         match.openedBy = [...new Set([...(match.openedBy ?? []), uid])]
       })
     },
-    complete(id) {
+    meet(reference, op, args) {
+      return write((state, uid) => {
+        const { match: m, items } = currentSwap(state, uid, reference.id)
+        if (m.status !== 'confirmed' || m.disputed || (m.revision ?? 1) !== (reference.revision ?? 1))
+          throw Error('Exchange unavailable or changed')
+        const key = (user: string) => m.id + ':' + (m.revision ?? 1) + ':' + user
+        if (op === 'code') {
+          const code = newId().slice(0, 12)
+          codes.set(key(uid), { code, expires: Date.now() + 300000 })
+          return code
+        }
+        if (op === 'verify') {
+          const supplier = m.userIds[(m.userIds.indexOf(uid) + 1) % m.userIds.length]
+          const found = codes.get(key(supplier))
+          if (
+            !found ||
+            found.expires <= Date.now() ||
+            found.code !== String(args.code).toLowerCase().trim()
+          )
+            throw Error('Incorrect or expired exchange code')
+          codes.delete(key(supplier))
+          m.verified = [...new Set([...(m.verified ?? []), uid])]
+        } else if (op === 'arrive') m.arrived = [...new Set([...(m.arrived ?? []), uid])]
+        else if (op === 'schedule' && !m.receipts?.length && !m.arrived?.length) {
+          const place = String(args.place ?? '').trim(),
+            time = Number(args.time)
+          if (place.length < 2 || place.length > 120 || !(time > Date.now()))
+            throw Error('Choose a public place and a future time')
+          m.meeting = { place, time }
+        } else if (op === 'cancel' && !m.receipts?.length) {
+          m.status = 'cancelled'
+          m.accepted = []
+          for (const item of items) {
+            item.status = 'active'
+            delete item.swapId
+            item.revision = (item.revision ?? 1) + 1
+          }
+        } else if (op === 'dispute' && String(args.reason ?? '').trim().length >= 3) m.disputed = true
+        else throw Error('Action unavailable')
+        m.updatedAt = Date.now()
+        return 'recorded'
+      })
+    },
+    complete(id, reference) {
       return write((state, uid) => {
         const { match, items } = currentSwap(state, uid, id)
         if (match.status !== 'confirmed') throw new Error('Everyone must accept first.')
+        if (
+          match.disputed ||
+          (reference &&
+            ((reference.revision ?? 1) !== (match.revision ?? 1) ||
+              reference.itemIds.join('/') !== match.itemIds.join('/')))
+        )
+          throw Error('Exchange unavailable or changed')
+        match.receipts = [...new Set([...(match.receipts ?? []), uid])]
+        match.updatedAt = Date.now()
+        if (!match.userIds.every((id) => match.receipts!.includes(id))) return false
         match.status = 'completed'
         match.updatedAt = Date.now()
         for (const item of items) {
           item.status = 'swapped'
           item.updatedAt = match.updatedAt
         }
+        return true
       })
     },
     rate(id, stars) {
@@ -511,7 +669,8 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
     },
     sendMessage(id, text, photo = '') {
       return write((state, uid) => {
-        currentSwap(state, uid, id)
+        const { match } = currentSwap(state, uid, id)
+        if (blocked(state, match.userIds)) throw Error('Chat unavailable')
         if (!text.trim() && !photo) throw new Error('Write a message or add a photo.')
         if (text.length > 4000) throw new Error('Messages can be up to 4,000 characters.')
         state.messages.push({

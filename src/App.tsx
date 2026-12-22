@@ -1,3 +1,5 @@
+import { EmailAccess } from './components/EmailAccess'
+import { discover, ringKey, loopIds } from './data/loops'
 import { IncomingOffer } from './components/IncomingOffer'
 import { MatchCelebration } from './components/MatchCelebration'
 import { useEffect, useState, useRef } from 'react'
@@ -72,7 +74,7 @@ function Session({ repo, tryDemo }: { repo: Repository; tryDemo: () => void }) {
       ),
     [repo],
   )
-  if (error)
+  if (error && !data)
     return (
       <Empty
         icon={CircleAlert}
@@ -83,6 +85,7 @@ function Session({ repo, tryDemo }: { repo: Repository; tryDemo: () => void }) {
               Try again
             </button>
             <GoogleSignIn repo={repo} />
+            <EmailAccess repo={repo} />
             {repo !== demo && (
               <button className="text-sm font-bold underline" onClick={tryDemo}>
                 Open temporary demo
@@ -96,12 +99,36 @@ function Session({ repo, tryDemo }: { repo: Repository; tryDemo: () => void }) {
     )
   if (!data)
     return (
-      <div className="loading">
+      <div className="loading" role="status">
         <Spinner />
         Opening GiftLoop…
       </div>
     )
-  return <Workspace key={data.uid} repo={repo} data={data} />
+  return (
+    <>
+      <ConnectionNotice error={error} />
+      <Workspace key={data.uid} repo={repo} data={data} />
+    </>
+  )
+}
+function ConnectionNotice({ error }: { error: string }) {
+  const [online, setOnline] = useState(navigator.onLine)
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine)
+    window.addEventListener('offline', update)
+    window.addEventListener('online', update)
+    return () => {
+      window.removeEventListener('offline', update)
+      window.removeEventListener('online', update)
+    }
+  }, [])
+  return !online || error ? (
+    <div className="connection-note" role="status">
+      {!online
+        ? "You're offline. Live changes may be delayed."
+        : 'Refresh failed. Showing the last update while we reconnect.'}
+    </div>
+  ) : null
 }
 function Workspace({ repo, data }: { repo: Repository; data: Snapshot }) {
   const [{ route, detail }, setRoute] = useState(getRoute)
@@ -171,6 +198,15 @@ function Workspace({ repo, data }: { repo: Repository; data: Snapshot }) {
       )
       return
     }
+    if (me.notifyMatches && before.uid === data.uid) {
+      const routes = (snapshot: Snapshot) =>
+        discover(snapshot, { viewer: me.id, min: 3, max: 8, limit: 12 }).loops.map((r) =>
+          ringKey(loopIds(r)),
+        )
+      const old = new Set(routes(before))
+      if (routes(data).some((k) => !old.has(k)))
+        toast('A new circular exchange is available in Loop Finder.')
+    }
     const last = data.messages.at(-1)
     if (
       me.notifyMessages &&
@@ -202,9 +238,14 @@ function Workspace({ repo, data }: { repo: Repository; data: Snapshot }) {
         markRead,
       }}
     >
+      <button className="skip" onClick={() => document.getElementById('content')?.focus()}>
+        Skip to content
+      </button>
       <Header />
       <MatchCelebration />
       <main
+        id="content"
+        tabIndex={-1}
         key={'page-' + route}
         className={'frame main ' + (route === 'chats' && detail ? 'chat-page' : '')}
       >
@@ -313,6 +354,7 @@ function Header() {
           <img src="/gift.svg" alt="" />
           <span>
             GiftLoop
+            {repo.switchUser && <span className="demo-badge">Local demo</span>}
             {app.data.demoUsername && <span className="demo-badge">Demo Mode · {firstName(me)}</span>}
           </span>
         </button>

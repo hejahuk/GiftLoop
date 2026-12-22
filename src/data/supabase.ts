@@ -1,4 +1,5 @@
 import { markDemoCopies, type preview } from './demoPhotos'
+import { emailFlow } from './email'
 import { createClient } from '@supabase/supabase-js'
 import { signInWithGoogle } from './googleAuth'
 import { sessionOptions } from './session'
@@ -138,9 +139,14 @@ function configure(): Repository {
                 }
                 await pictures(data)
                 if (!stopped && request === version)
-                  next({ ...data, guest: user.is_anonymous, email: user.email })
+                  next({
+                    ...data,
+                    guest: user.is_anonymous,
+                    email: user.email,
+                    provider: user.app_metadata?.provider,
+                  })
               } catch (e) {
-                if (request === version) report(e)
+                if (active && request === version) report(e)
               }
             }
             reload = load
@@ -236,6 +242,23 @@ function configure(): Repository {
       clearPhotos()
       await reload()
     },
+    async personal(op, args) {
+      const { error } = await client.rpc('giftloop_personal', { op, args })
+      if (error) throw Error(error.message)
+      await reload()
+    },
+    async emailAccess(step, email, password, token) {
+      if (switching) throw Error('Account change in progress.')
+      switching = true
+      try {
+        const next = await emailFlow(client.auth, step, email, password, token)
+        if (next) return next
+        transitionView()
+        reconnect()
+      } finally {
+        switching = false
+      }
+    },
     async signIn(signal) {
       await signInWithGoogle(client, url, key, native, signal)
       reconnect()
@@ -277,6 +300,11 @@ function configure(): Repository {
       }),
     proposeLoop: (itemIds, itemRevisions) => change('loop', { itemIds, itemRevisions }),
     request: (id, targetId) => change('request', { id, targetId }),
+    async pause(listing, paused) {
+      const { error } = await client.rpc('giftloop_availability', { listing, paused })
+      if (error) throw Error(error.message)
+      await reload()
+    },
     deleteListing: (id) => decide('delete', id),
     async accept(id, revision) {
       await change('accept', { id, revision })
@@ -287,7 +315,25 @@ function configure(): Repository {
       if (error) throw Error(error.message)
       await reload()
     },
-    complete: (id) => decide('complete', id),
+    async meet(match, op, args) {
+      const { data, error } = await client.rpc('giftloop_meet', {
+        op,
+        args: { ...args, id: match.id, revision: match.revision ?? 1 },
+      })
+      if (error) throw Error(error.message)
+      if (op !== 'code') await reload()
+      return data
+    },
+    async complete(id, match) {
+      if (!match) throw Error('Review the exchange first.')
+      const { data, error } = await client.rpc('giftloop_meet', {
+        op: 'receipt',
+        args: { id, revision: match.revision ?? 1, items: match.itemIds },
+      })
+      if (error) throw Error(error.message)
+      await reload()
+      return data === 'completed'
+    },
     async rate(id, stars) {
       await change('rate', { id, stars })
     },

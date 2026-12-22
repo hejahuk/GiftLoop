@@ -3,10 +3,13 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/dm-sans'
 import '@fontsource-variable/plus-jakarta-sans'
 import './styles.css'
+import { Recovery } from './components/Recovery'
 import App from './App'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <Recovery>
+      <App />
+    </Recovery>
   </StrictMode>,
 )

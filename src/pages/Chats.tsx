@@ -1,3 +1,5 @@
+import { loopLabel } from '../data/loops'
+import { Safety } from '../components/Privacy'
 import { ArrowLeft, CalendarDays, CheckCheck, ImagePlus, MessageCircle, Send, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -51,7 +53,7 @@ export function Chats() {
                     {pair.bundle
                       ? 'Bundle · ' + match.itemIds.length + ' items'
                       : pair.loop
-                        ? 'Three-way swap · ' + theirs.name
+                        ? loopLabel(pair.loop.length) + ' · ' + theirs.name
                         : mine.name + ' ↔ ' + theirs.name}
                   </span>
                   <span className={'block truncate text-sm ' + (unread ? 'font-bold' : 'muted')}>
@@ -128,7 +130,7 @@ function Conversation({ pair }: { pair: Pair }) {
             {pair.bundle
               ? 'Bundle · ' + match.itemIds.length + ' items'
               : pair.loop
-                ? 'Three-way swap · ' + theirs.name
+                ? loopLabel(pair.loop.length) + ' · ' + theirs.name
                 : mine.name + ' ↔ ' + theirs.name}
           </p>
         </div>
@@ -170,6 +172,7 @@ function Conversation({ pair }: { pair: Pair }) {
                 minute: '2-digit',
               })}
             </time>
+            {m.senderId !== me.id && <Safety target={m.senderId} message={m.id} />}
           </div>
         ))}
       </div>

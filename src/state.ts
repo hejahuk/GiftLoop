@@ -52,14 +52,14 @@ export function pairsFor(data: Snapshot): Pair[] {
     }
     const self = member(0)
     const from = member(1)
-    const to = count === 3 ? member(2) : undefined
-    if (!self || !from || (count === 3 && !to)) continue
+    const ring = Array.from({ length: count }, (_, i) => member(i))
+    if (!self || !from || ring.some((m) => !m)) continue
     pairs.push({
       match,
       mine: self.item,
       theirs: from.item,
       partner: from.person,
-      loop: to ? [self, from, to] : undefined,
+      loop: count > 2 ? (ring as Loop) : undefined,
     })
   }
   return pairs.sort((a, b) => b.match.updatedAt - a.match.updatedAt)
@@ -74,7 +74,9 @@ export function needsResponse({ match, partner, mine }: Pair) {
 }
 
 export function swapNames({ partner, loop }: Pair) {
-  return loop ? firstName(partner) + ' and ' + firstName(loop[2].person) : partner.name
+  return loop
+    ? new Intl.ListFormat('en').format(loop.slice(1).map((m) => firstName(m.person)))
+    : partner.name
 }
 
 export function requestText({ match, partner, mine, theirs, loop, bundle }: Pair) {
@@ -87,6 +89,17 @@ export function requestText({ match, partner, mine, theirs, loop, bundle }: Pair
     )
   if (loop && match.status === 'pending') {
     const inviter = loop.find(({ person }) => person.id === match.requestedBy)
+    if (loop.length > 3)
+      return (
+        (inviter?.person.id === mine.ownerId
+          ? 'You started'
+          : (inviter ? firstName(inviter.person) : 'Someone') + ' invited you to') +
+        ' a ' +
+        loop.length +
+        '-person loop. ' +
+        match.accepted.length +
+        ' accepted.'
+      )
     if (match.accepted.length === 2)
       return 'Two people accepted the three-way swap for ' + mine.name + '.'
     if (!inviter || inviter.person.id === mine.ownerId)
@@ -122,6 +135,7 @@ export function useApp() {
 export const firstName = (person: Profile) => person.name.trim().split(/\s+/)[0]
 export const stateLabel = {
   active: 'Active',
+  paused: 'Paused',
   reserved: 'In progress',
   swapped: 'Swapped',
   deleted: 'Deleted',

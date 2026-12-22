@@ -148,7 +148,11 @@ test('one directed loop has three private participants and reserves only on the 
     ['z', 'a', 'm'],
   )
   await assert.rejects(repo.deleteListing('m'))
-  await repo.complete(id)
+  assert.equal(await repo.complete(id), false)
+  await repo.switchUser!('amy')
+  assert.equal(await repo.complete(id), false)
+  await repo.switchUser!('ben')
+  assert.equal(await repo.complete(id), true)
   await assert.rejects(repo.sendMessage(id, 'Too late'))
   for (const uid of ['amy', 'ben', 'chen']) {
     await repo.switchUser!(uid)
