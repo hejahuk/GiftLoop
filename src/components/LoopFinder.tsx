@@ -1,3 +1,5 @@
+import { World } from '../plaza/World'
+import { listingNetwork } from '../plaza/model'
 import { Handover } from './Handover'
 import { BeforeAfter } from '../components/BeforeAfter'
 import { useMemo, useState } from 'react'
@@ -162,13 +164,14 @@ export function LoopFinder({ local }: { local: boolean }) {
   const [selected, setSelected] = useState(() => loops[0] && loopKey(loops[0]))
   const index = loops.findIndex((l) => loopKey(l) === selected)
   const loop = loops[index]
+  const [network, setNetwork] = useState(false)
   const active = items.some((i) => i.status === 'active')
   function step(direction: number) {
     setError('')
     setSelected(loopKey(loops[(index + direction + loops.length) % loops.length]))
   }
   return (
-    <Modal title="Loop Finder" busy={busy}>
+    <Modal title="Loop Finder" busy={busy} wide={network}>
       {!loop && (selected || loops.length) ? (
         <Empty
           icon={LoopIcon}
@@ -230,7 +233,14 @@ export function LoopFinder({ local }: { local: boolean }) {
               </div>
             )}
           </div>
-          <Diagram loop={loop} key={loopIds(loop).join('/')} />
+          <button className="btn small outline" onClick={() => setNetwork(!network)}>
+            {network ? 'Back to diagram' : 'Explore in 3D'}
+          </button>
+          {network ? (
+            <World network={listingNetwork(loop)} />
+          ) : (
+            <Diagram loop={loop} key={loopIds(loop).join('/')} />
+          )}
           <RouteList loop={loop} key={'legs-' + loopIds(loop).join('/')} />
           <p className="muted text-sm">
             You receive {loop[1].item.name} from {nameOf(loop, 1)} and give {loop[0].item.name} to{' '}

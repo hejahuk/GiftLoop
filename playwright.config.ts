@@ -12,12 +12,12 @@ const executablePath =
 
 export default defineConfig({
   testDir: './tests',
-  testMatch: ['journey.spec.ts', 'upgrade.spec.ts'],
+  testMatch: ['journey.spec.ts', 'upgrade.spec.ts', 'plaza.spec.ts'],
   timeout: 45_000,
   use: {
     baseURL,
     browserName: 'chromium',
-    launchOptions: { executablePath },
+    launchOptions: { executablePath, args: ['--enable-unsafe-swiftshader'] },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },

@@ -1,3 +1,4 @@
+import { Banner } from '../plaza/Banner'
 import { loopLabel } from '../data/loops'
 import { Scanner } from '../components/Scanner'
 import { draft } from '../data/drafts'
@@ -147,6 +148,7 @@ export function Items() {
     return (
       <>
         {heading}
+        <Banner />
         <DemoAccounts welcome />
       </>
     )
@@ -157,6 +159,7 @@ export function Items() {
   return (
     <>
       {heading}
+      <Banner compact={!!items.length} />
       {me.notifyMatches && pending > 0 && filter === 'active' && (
         <section className="match-banner">
           <div className="banner-text">

@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react'
 import type { Loop } from './data/loops'
 import type { Listing, Match, Profile, Repository, Snapshot } from './data/types'
 
-export type Route = 'items' | 'explore' | 'matches' | 'chats' | 'profile'
+export type Route = 'live' | 'items' | 'explore' | 'matches' | 'chats' | 'profile'
 export type Panel =
   | { kind: 'listing'; boxTarget?: Listing; item?: Listing; wantedId?: string; returnToOffer?: string }
   | { kind: 'explore'; id: string; offerId?: string }
