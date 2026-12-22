@@ -125,18 +125,24 @@ function RouteList({ loop, accepted }: { loop: Loop; accepted?: string[] }) {
   )
 }
 
+// A listing edit also invalidates an open invitation, even if the three
+// categories still match. Users can explicitly review the revised proposal.
+function loopKey(loop: Loop) {
+  return loop.map(({ item }) => item.id + ':' + (item.revision ?? 1)).join('/')
+}
+
 export function LoopFinder({ local }: { local: boolean }) {
   const { go, open, repo, toast, items } = useApp()
   const { busy, run, error, setError } = useAction()
   const loops = useLoops(local)
   // A realtime update must never replace the offer under a user's finger.
-  const [selected, setSelected] = useState(() => loops[0] && loopIds(loops[0]).join('/'))
-  const index = loops.findIndex((l) => loopIds(l).join('/') === selected)
+  const [selected, setSelected] = useState(() => loops[0] && loopKey(loops[0]))
+  const index = loops.findIndex((l) => loopKey(l) === selected)
   const loop = loops[index]
   const active = items.some((i) => i.status === 'active')
   function step(direction: number) {
     setError('')
-    setSelected(loopIds(loops[(index + direction + loops.length) % loops.length]).join('/'))
+    setSelected(loopKey(loops[(index + direction + loops.length) % loops.length]))
   }
   return (
     <Modal title="Loop Finder" busy={busy}>
@@ -147,7 +153,11 @@ export function LoopFinder({ local }: { local: boolean }) {
           action={
             <button
               className="btn"
-              onClick={() => (loops.length ? setSelected(loopIds(loops[0]).join('/')) : open(null))}
+              onClick={() => {
+                setError('')
+                if (loops.length) setSelected(loopKey(loops[0]))
+                else open(null)
+              }}
             >
               {loops.length ? 'Review a new loop' : 'Back to matches'}
             </button>
@@ -208,7 +218,10 @@ export function LoopFinder({ local }: { local: boolean }) {
             disabled={busy}
             onClick={() =>
               run(async () => {
-                const id = await repo.proposeLoop(loopIds(loop))
+                const id = await repo.proposeLoop(
+                  loopIds(loop),
+                  loop.map(({ item }) => item.revision ?? 1),
+                )
                 open({ kind: 'swap', id })
                 toast('Loop invitations sent')
               })
@@ -266,7 +279,7 @@ export function LoopRoom({ pair, loop }: { pair: Pair; loop: Loop }) {
             <button
               className="btn"
               disabled={busy || accepted}
-              onClick={() => run(() => repo.accept(match.id))}
+              onClick={() => run(() => repo.accept(match.id, match.revision ?? 1))}
             >
               {busy ? <Spinner /> : <Check size={17} />}
               {accepted ? 'Accepted' : 'Accept loop'}

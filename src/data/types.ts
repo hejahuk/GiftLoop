@@ -20,6 +20,7 @@ export type ListingInput = {
 export type Listing = ListingInput & {
   id: string
   ownerId: string
+  revision?: number
   status: 'active' | 'reserved' | 'swapped' | 'deleted'
   createdAt: number
   updatedAt: number
@@ -31,6 +32,7 @@ export type Match = {
   userIds: [string, string] | [string, string, string]
   status: 'pending' | 'confirmed' | 'completed' | 'declined' | 'cancelled'
   accepted: string[]
+  revision?: number
   requestedBy?: string | null
   createdAt: number
   updatedAt: number
@@ -65,11 +67,11 @@ export interface Repository {
   ): () => void
   editProfile(changes: Partial<Omit<Profile, 'id' | 'ratingCount' | 'ratingTotal'>>): Promise<void>
   saveListing(input: ListingInput, id?: string): Promise<string>
-  counter(id: string, offerId: string): Promise<string>
-  proposeLoop(itemIds: [string, string, string]): Promise<string>
+  counter(id: string, offerId: string, revision?: number, offerRevision?: number): Promise<string>
+  proposeLoop(itemIds: [string, string, string], itemRevisions?: number[]): Promise<string>
   request(id: string, targetId: string): Promise<string>
   deleteListing(id: string): Promise<void>
-  accept(id: string): Promise<void>
+  accept(id: string, revision?: number): Promise<void>
   decline(id: string): Promise<void>
   complete(id: string): Promise<void>
   rate(id: string, stars: number): Promise<void>

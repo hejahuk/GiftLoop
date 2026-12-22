@@ -51,6 +51,7 @@ function configure(): Repository {
   }
   async function act(op: string, args: object = {}): Promise<string> {
     const { data, error } = await client.rpc('giftloop_act', { op, args })
+    if (error?.code === 'GL409') await reload()
     if (error) throw new Error(error.message)
     return data
   }
@@ -235,11 +236,14 @@ function configure(): Repository {
     saveListing(input, id) {
       return change('save', { ...input, id, photo: raw(input.photo) })
     },
-    counter: (id, offerId) => change('counter', { id, offerId }),
-    proposeLoop: (itemIds) => change('loop', { itemIds }),
+    counter: (id, offerId, revision, offerRevision) =>
+      change('counter', { id, offerId, revision, offerRevision }),
+    proposeLoop: (itemIds, itemRevisions) => change('loop', { itemIds, itemRevisions }),
     request: (id, targetId) => change('request', { id, targetId }),
     deleteListing: (id) => decide('delete', id),
-    accept: (id) => decide('accept', id),
+    async accept(id, revision) {
+      await change('accept', { id, revision })
+    },
     decline: (id) => decide('decline', id),
     complete: (id) => decide('complete', id),
     async rate(id, stars) {

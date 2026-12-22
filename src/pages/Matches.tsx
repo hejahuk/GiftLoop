@@ -222,11 +222,29 @@ function Exchange({
 
 export function SwapDetails({ pair }: { pair?: Pair }) {
   const { repo, go, open, me, data } = useApp()
-  const { run, busy, error } = useAction()
+  const { run, busy, error, setError } = useAction()
+  const [reviewed, setReviewed] = useState(pair?.match.revision ?? 1)
   if (!pair)
     return (
       <Modal title="Swap unavailable">
         <p className="modal-body">A listing changed or this swap is no longer available.</p>
+      </Modal>
+    )
+  if (pair.match.status === 'pending' && reviewed !== (pair.match.revision ?? 1))
+    return (
+      <Modal title="Offer changed">
+        <div className="modal-body stack">
+          <p>Someone updated this swap. Review the items again before accepting.</p>
+          <button
+            className="btn"
+            onClick={() => {
+              setError('')
+              setReviewed(pair.match.revision ?? 1)
+            }}
+          >
+            Review updated offer
+          </button>
+        </div>
       </Modal>
     )
   if (pair.loop) return <LoopRoom key={pair.match.id} pair={pair} loop={pair.loop} />
@@ -299,7 +317,7 @@ export function SwapDetails({ pair }: { pair?: Pair }) {
             <button
               className="btn"
               disabled={busy || accepted}
-              onClick={() => run(() => repo.accept(match.id))}
+              onClick={() => run(() => repo.accept(match.id, reviewed))}
             >
               {busy ? <Spinner /> : <Check size={18} />}
               {accepted ? 'Accepted' : 'Accept swap'}

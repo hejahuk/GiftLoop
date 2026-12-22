@@ -69,6 +69,7 @@ function openPair(
   const [a, b] = item.id < other.id ? [item, other] : [other, item]
   const match: Match = {
     id: matchId(a.id, b.id),
+    revision: previous ? (previous.revision ?? 1) + 1 : 1,
     itemIds: [a.id, b.id],
     userIds: [a.ownerId, b.ownerId],
     requestedBy,
@@ -248,6 +249,7 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
           throw new Error('Please shorten the listing or choose fewer wanted items.')
         }
         const fields = {
+          revision: existing ? (existing.revision ?? 1) + 1 : 1,
           name,
           category,
           condition,
@@ -268,10 +270,14 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
     request(id, targetId) {
       return write((state, uid) => requestSwap(state, uid, id, targetId, Date.now()))
     },
-    counter(id, offerId) {
+    counter(id, offerId, revision = 1, offerRevision = 1) {
       return write((state, uid) => {
         const { match, items } = pendingSwap(state, uid, id)
         if (items.length !== 2) throw new Error('Only two-person swaps can change offers.')
+        if ((match.revision ?? 1) !== revision)
+          throw new Error('The offer changed. Reopen it to review the updated items.')
+        if ((ownListing(state, uid, offerId).revision ?? 1) !== offerRevision)
+          throw new Error('The replacement item changed. Choose it again.')
         const targetId = items[1 - match.userIds.indexOf(uid)].id
         const alternative = existingPair(state, offerId, targetId)
         if (alternative?.status === 'pending' || alternative?.status === 'confirmed') {
@@ -284,12 +290,17 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
         return next
       })
     },
-    proposeLoop(itemIds) {
+    proposeLoop(itemIds, itemRevisions = [1, 1, 1]) {
       return write((state, uid) => {
         const items = resolveItems(state, itemIds)
         if (!canLoop(items) || items[0].ownerId !== uid) {
           throw new Error('Choose three active listings that match in a loop, starting with yours.')
         }
+        if (
+          itemRevisions.length !== 3 ||
+          items.some((item, i) => (item.revision ?? 1) !== itemRevisions[i])
+        )
+          throw new Error('A listing changed. Review the loop again.')
         // Rotating the cycle preserves who receives which item. Sorting all
         // three would collapse two different directions into the same swap.
         const start = itemIds.indexOf([...itemIds].sort()[0])
@@ -303,6 +314,7 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
         const time = Date.now()
         const proposal: Match = {
           id,
+          revision: previous ? (previous.revision ?? 1) + 1 : 1,
           itemIds: [a.id, b.id, c.id],
           userIds: [a.ownerId, b.ownerId, c.ownerId],
           requestedBy: uid,
@@ -324,9 +336,11 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
         cancelPending(state, [id], item.updatedAt)
       })
     },
-    accept(id) {
+    accept(id, revision = 1) {
       return write((state, uid) => {
         const { match, items } = pendingSwap(state, uid, id)
+        if ((match.revision ?? 1) !== revision)
+          throw new Error('The offer changed. Reopen it to review the updated items.')
         if (match.accepted.includes(uid)) return
         match.accepted.push(uid)
         match.updatedAt = Date.now()

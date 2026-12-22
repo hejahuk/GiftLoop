@@ -7,9 +7,10 @@ import { ListingChoice } from './ListingChoice'
 export function ChangeOffer({ id }: { id: string }) {
   const { open, repo, items, pairs, toast } = useApp()
   const { busy, error, run, setError } = useAction()
-  const [choice, choose] = useState('')
+  const [choice, choose] = useState<{ id: string; revision: number }>()
   const pair = pairs.find((p) => p.match.id === id && !p.loop && p.match.status === 'pending')
-  if (!pair) {
+  const [reviewed] = useState(pair?.match.revision ?? 1)
+  if (!pair || reviewed !== (pair.match.revision ?? 1)) {
     return (
       <Modal title="Offer unavailable">
         <p className="modal-body">
@@ -30,7 +31,7 @@ export function ChangeOffer({ id }: { id: string }) {
         Number(theirs.wants.includes(b.category)) - Number(theirs.wants.includes(a.category)) ||
         b.createdAt - a.createdAt,
     )
-  const selected = offers.find((i) => i.id === choice)
+  const selected = offers.find((i) => i.id === choice?.id && (i.revision ?? 1) === choice.revision)
   const current = selected && existing.get(selected.id)
   return (
     <Modal title="Change your offer" onClose={returnToSwap} busy={busy}>
@@ -61,7 +62,7 @@ export function ChangeOffer({ id }: { id: string }) {
                   key={item.id}
                   item={item}
                   label="Offer"
-                  selected={choice === item.id}
+                  selected={selected?.id === item.id}
                   subtitle={
                     existing.has(item.id)
                       ? 'Already matched'
@@ -71,7 +72,7 @@ export function ChangeOffer({ id }: { id: string }) {
                   }
                   onClick={() => {
                     if (!busy) {
-                      choose(item.id)
+                      choose({ id: item.id, revision: item.revision ?? 1 })
                       setError('')
                     }
                   }}
@@ -98,7 +99,11 @@ export function ChangeOffer({ id }: { id: string }) {
               : 'Sending a new offer closes this chat. Both of you will need to approve the new trade.'}
           </p>
         )}
-        <ErrorNotice error={error} />
+        <ErrorNotice
+          error={
+            error || (choice && !selected ? 'Your alternative changed. Choose an item again.' : '')
+          }
+        />
         <div className="actions">
           <button className="btn outline" disabled={busy} onClick={returnToSwap}>
             Back
@@ -111,7 +116,7 @@ export function ChangeOffer({ id }: { id: string }) {
                 if (!selected) return
                 if (current) return open({ kind: 'swap', id: current })
                 void run(async () => {
-                  const next = await repo.counter(id, selected.id)
+                  const next = await repo.counter(id, selected.id, reviewed, selected.revision ?? 1)
                   open({ kind: 'swap', id: next })
                   toast('New offer sent to ' + firstName(partner))
                 })
