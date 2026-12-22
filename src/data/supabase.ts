@@ -140,7 +140,7 @@ function configure(): Repository {
                 if (!stopped && request === version)
                   next({ ...data, guest: user.is_anonymous, email: user.email })
               } catch (e) {
-                if (request === version) report(e)
+                if (active && request === version) report(e)
               }
             }
             reload = load

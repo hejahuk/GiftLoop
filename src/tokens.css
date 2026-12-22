@@ -1,0 +1,18 @@
+:root {
+  --radius: 18px;
+  --space: 16px;
+  --green: #15563e;
+  --deep: #133e30;
+  --ink: #1d2923;
+  --mint: #e7f3e9;
+  --line: #e5e7e0;
+  --muted: #56635c;
+  --red: #be3431;
+  --paper: #fbfbf7;
+  --heading: 'Plus Jakarta Sans Variable', sans-serif;
+  font-family: 'DM Sans Variable', system-ui, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+}

@@ -12,3 +12,14 @@ Tests performed: Clean npm install, production build, production dependency audi
 Test results: 69 Node checks passed. Build succeeded. Initial JS 358.25 kB, lazy mascot 574.87 kB. Screens at 320, 440, 768 and 1366 fit.  
 Known limitations: Missing physical device trial and live backend verification. No hosted migrations or resets attempted.  
 Next feature: Foundation safeguards and regression coverage.
+
+## Phase 1 · Foundation
+
+Feature: Phase 1 · Foundation  
+Status: COMPLETED  
+Files changed: src/App.tsx, main.tsx, styles.css, tokens.css, components/Common and Recovery, pages/Explore, data/config and supabase, migration 016, Vite and Playwright configs, tests, README  
+Functionality implemented: Added a render fallback, reconnect notice, single-flight actions, keyboard skip link, secret checks, demo badge and lookup indexes. Portalled the wishlist tray outside the transformed page.  
+Tests performed: Production build, config and PostgreSQL tests, repeat drag/drop and keyboard, offline, viewport and console checks in Chrome.  
+Test results: Baseline journeys 50 passed and 2 failed at the moving drop target. All 8 repeated targeted checks passed after repair. Both new Node tests passed. Baseline simulated OAuth suite passed 7/7.  
+Known limitations: Real iPhone, Tauri and hosted services remain untested. Build warns about the optional Three.js chunk.  
+Next feature: Account access and preferences.

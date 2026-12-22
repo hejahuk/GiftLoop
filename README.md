@@ -7,8 +7,8 @@ GiftLoop matches people who want each other’s items. You can also browse **Exp
 Use Node.js 22.12+ and npm.
 
 ```sh
-git clone https://github.com/hejahuk/apptest.git
-cd apptest
+git clone https://github.com/hejahuk/GiftLoop.git
+cd GiftLoop
 npm ci
 cp .env.example .env
 npm run dev
@@ -164,8 +164,8 @@ The main listing images and gift illustration were generated for this app. See [
 For a new database, follow these steps once.
 
 1. In Supabase **Connect**, copy the **Session pooler** PostgreSQL URI (port 5432). Replace the password placeholder with the URL-encoded database password. Use a trusted local tool to encode special characters. Use SSL.
-2. Add the full URI as a [GitHub Actions repository secret](https://github.com/hejahuk/apptest/settings/secrets/actions/new) named `SUPABASE_DB_URL`. Keep it out of the app, .env and source control. Only trusted maintainers should be able to push to main.
-3. Open [Supabase migrations](https://github.com/hejahuk/apptest/actions/workflows/supabase.yml), choose **Run workflow** on **main** and check that it succeeds. Retry GiftLoop. Future pushes that change SQL files in `supabase/migrations/` on main automatically apply pending migrations. Add a new timestamped migration for each change. The CLI tracks applied versions.
+2. Add the full URI as a [GitHub Actions repository secret](https://github.com/hejahuk/GiftLoop/settings/secrets/actions/new) named `SUPABASE_DB_URL`. Keep it out of the app, .env and source control. Only trusted maintainers should be able to push to main.
+3. Open [Supabase migrations](https://github.com/hejahuk/GiftLoop/actions/workflows/supabase.yml), choose **Run workflow** on **main** and check that it succeeds. Retry GiftLoop. Future pushes that change SQL files in `supabase/migrations/` on main automatically apply pending migrations. Add a new timestamped migration for each change. The CLI tracks applied versions.
 
 If you already installed 001 manually, verify that it matches the committed SQL before enabling this workflow. Record it once with `supabase migration repair 001 --status applied --db-url "$SUPABASE_DB_URL"` from a trusted shell with that secret set. Skip repair on a fresh database. Auth provider settings remain separate.
 

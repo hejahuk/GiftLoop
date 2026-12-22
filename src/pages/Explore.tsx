@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { ItemSpin } from '../components/ItemSpin'
 import { DragItem } from '../components/DragItem'
 import { ListingChoice } from '../components/ListingChoice'
@@ -272,24 +273,26 @@ export function Explore() {
               </article>
             ))}
           </section>
-          {(dragging || (mode === 'Browse' && count > 0)) && (
-            <button
-              className={'wish-tray' + (dragging ? ' catching' : '')}
-              aria-label="Open wishlist"
-              data-drop="wishlist"
-              onClick={() => {
-                setMode('Saved')
-                setLocal(false)
-                setQuery('')
-                setCategory('')
-                window.scrollTo(0, 0)
-              }}
-            >
-              {dragging && <span>Drop to save</span>}
-              <Heart size={58} fill="currentColor" strokeWidth={1} />
-              <b>{dragging ? '+' : count}</b>
-            </button>
-          )}
+          {(dragging || (mode === 'Browse' && count > 0)) &&
+            createPortal(
+              <button
+                className={'wish-tray' + (dragging ? ' catching' : '')}
+                aria-label="Open wishlist"
+                data-drop="wishlist"
+                onClick={() => {
+                  setMode('Saved')
+                  setLocal(false)
+                  setQuery('')
+                  setCategory('')
+                  window.scrollTo(0, 0)
+                }}
+              >
+                {dragging && <span>Drop to save</span>}
+                <Heart size={58} fill="currentColor" strokeWidth={1} />
+                <b>{dragging ? '+' : count}</b>
+              </button>,
+              document.body,
+            )}
         </>
       )}
     </>

@@ -72,7 +72,7 @@ function Session({ repo, tryDemo }: { repo: Repository; tryDemo: () => void }) {
       ),
     [repo],
   )
-  if (error)
+  if (error && !data)
     return (
       <Empty
         icon={CircleAlert}
@@ -96,12 +96,36 @@ function Session({ repo, tryDemo }: { repo: Repository; tryDemo: () => void }) {
     )
   if (!data)
     return (
-      <div className="loading">
+      <div className="loading" role="status">
         <Spinner />
         Opening GiftLoop…
       </div>
     )
-  return <Workspace key={data.uid} repo={repo} data={data} />
+  return (
+    <>
+      <ConnectionNotice error={error} />
+      <Workspace key={data.uid} repo={repo} data={data} />
+    </>
+  )
+}
+function ConnectionNotice({ error }: { error: string }) {
+  const [online, setOnline] = useState(navigator.onLine)
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine)
+    window.addEventListener('offline', update)
+    window.addEventListener('online', update)
+    return () => {
+      window.removeEventListener('offline', update)
+      window.removeEventListener('online', update)
+    }
+  }, [])
+  return !online || error ? (
+    <div className="connection-note" role="status">
+      {!online
+        ? "You're offline. Live changes may be delayed."
+        : 'Refresh failed. Showing the last update while we reconnect.'}
+    </div>
+  ) : null
 }
 function Workspace({ repo, data }: { repo: Repository; data: Snapshot }) {
   const [{ route, detail }, setRoute] = useState(getRoute)
@@ -202,9 +226,14 @@ function Workspace({ repo, data }: { repo: Repository; data: Snapshot }) {
         markRead,
       }}
     >
+      <button className="skip" onClick={() => document.getElementById('content')?.focus()}>
+        Skip to content
+      </button>
       <Header />
       <MatchCelebration />
       <main
+        id="content"
+        tabIndex={-1}
         key={'page-' + route}
         className={'frame main ' + (route === 'chats' && detail ? 'chat-page' : '')}
       >
@@ -313,6 +342,7 @@ function Header() {
           <img src="/gift.svg" alt="" />
           <span>
             GiftLoop
+            {repo.switchUser && <span className="demo-badge">Local demo</span>}
             {app.data.demoUsername && <span className="demo-badge">Demo Mode · {firstName(me)}</span>}
           </span>
         </button>

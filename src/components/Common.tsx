@@ -27,7 +27,7 @@ export function Picture({
       <ImageOff />
     </span>
   ) : (
-    <img className={className} src={src} alt={alt} onError={() => setFailed(src)} />
+    <img decoding="async" className={className} src={src} alt={alt} onError={() => setFailed(src)} />
   )
 }
 
@@ -129,8 +129,10 @@ export function Modal({
 export function useAction() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const lock = useRef(false)
   async function run(fn: () => Promise<void>) {
-    if (busy) return
+    if (lock.current) return
+    lock.current = true
     setError('')
     setBusy(true)
     try {
@@ -138,6 +140,7 @@ export function useAction() {
     } catch (e) {
       setError(readableError(e))
     } finally {
+      lock.current = false
       setBusy(false)
     }
   }

@@ -3,11 +3,16 @@ import { defineConfig } from '@playwright/test'
 
 const baseURL = 'http://127.0.0.1:4174'
 const executablePath =
-  process.env.CHROMIUM_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined)
+  process.env.CHROMIUM_PATH ||
+  (existsSync('/usr/bin/chromium')
+    ? '/usr/bin/chromium'
+    : existsSync('C:/Program Files/Google/Chrome/Application/chrome.exe')
+      ? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+      : undefined)
 
 export default defineConfig({
   testDir: './tests',
-  testMatch: 'journey.spec.ts',
+  testMatch: ['journey.spec.ts', 'upgrade.spec.ts'],
   timeout: 45_000,
   use: {
     baseURL,
