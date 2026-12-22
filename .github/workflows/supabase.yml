@@ -1,0 +1,35 @@
+name: Supabase migrations
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['supabase/migrations/*.sql']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: giftloop-supabase
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Apply pending database migrations
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [[ -z "$SUPABASE_DB_URL" ]]; then
+            echo "::error::Set SUPABASE_DB_URL in repository Actions secrets before running migrations."
+            exit 1
+          fi
+          supabase db push --db-url "$SUPABASE_DB_URL" --yes

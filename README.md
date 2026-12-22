@@ -21,7 +21,7 @@ Open the URL printed by Vite. Leave both variables blank for a temporary demo. I
 The APK embeds the Vite build. It needs no development server. The web app still runs with `npm run dev` and builds to `dist/` with `npm run build` without Android or Rust tooling.
 
 1. Follow Quick start through the .env step. Leave the two values empty for a standalone demo, or configure Supabase below. Vite includes public values in each build. Rebuild after changing them.
-2. Install stable Rust via rustup, JDK 21, and Android Studio with Android SDK Platform 37, Build Tools 36.0.0 and 37.0.0, Platform Tools and a side-by-side NDK (e.g. 27.2.12479018). Set `JAVA_HOME`, `ANDROID_HOME` and `NDK_HOME` to the JDK, SDK and versioned NDK directories. Accept the SDK licenses.
+2. Install stable Rust via rustup, JDK 21, and Android Studio with Android SDK Platforms 36 and 37.0, Build Tools 36.0.0 and 37.0.0, Platform Tools and a side-by-side NDK (e.g. 27.2.12479018). Set `JAVA_HOME`, `ANDROID_HOME` and `NDK_HOME` to the JDK, SDK and versioned NDK directories. Accept the SDK licenses.
 3. From the repository root run the following commands. The generated Android project is already included.
 
 ```sh
@@ -32,13 +32,13 @@ find src-tauri/gen/android/app/build/outputs/apk -name '*debug.apk'
 
 Install the resulting debug APK on an ARM64 Android phone by opening the file or running `adb install -r path/to/file.apk` with USB debugging enabled. A different debug signing key requires uninstalling the previous build first. This build is for sideloading. Play Store distribution requires a release signing key. For live development with a connected phone run `npm run android:dev`. Desktop development uses `npm run desktop:dev` with the [platform prerequisites](https://v2.tauri.app/start/prerequisites/).
 
-For a cloud build, open **Actions → Android APK → Run workflow** on GitHub and download the **GiftLoop-Android** artifact. The workflow also runs on pushes to main. It defaults to demo mode. To use Supabase, set the two public environment variables below as GitHub Actions repository variables before starting the build. GitHub has no access to your ignored local .env.
+For a cloud build, open **Actions → Android APK → Run workflow** on GitHub and download the **GiftLoop-Android** artifact. The workflow also runs on app changes pushed to main. It defaults to demo mode. To use Supabase, set the two public environment variables below as GitHub Actions repository variables before starting the build. GitHub has no access to your ignored local .env.
 
 For Android Google sign-in, allow `com.hejahuk.giftloop://auth/callback` under Supabase Auth → URL Configuration → Redirect URLs. Google opens in the system browser. Keep GiftLoop running until it returns because the PKCE verifier lives in memory.
 
 ## Connect Supabase
 
-1. In the teammate’s Supabase project, run [001_giftloop.sql](supabase/migrations/001_giftloop.sql) **once** in SQL Editor as a database administrator. The migration expects Auth, Storage and the default `supabase_realtime` publication. It creates a private schema, authenticated RPCs, a row-protected change feed, and a private bucket named `giftloop`. Leave the `giftloop` schema out of the Data API’s exposed schemas.
+1. Use the automatic migration workflow below or run [001_giftloop.sql](supabase/migrations/001_giftloop.sql) **once** in SQL Editor as a database administrator. The migration expects Auth, Storage and the default `supabase_realtime` publication. It creates a private schema, authenticated RPCs, a row-protected change feed, and a private bucket named `giftloop`. Leave the `giftloop` schema out of the Data API’s exposed schemas.
 2. Enable **Authentication → Providers → Anonymous sign-ins** for automatic guest access. For returning users, configure the Google provider and authorize the Supabase callback URL in Google Cloud. Under Auth URL Configuration, allow the exact development and production app URLs, including their trailing slash.
 3. In the project’s Connect dialog, copy the API URL and **publishable** key into the local `.env`. The legacy anon key also works in the second variable.
 
@@ -74,6 +74,16 @@ For a fresh match, list a Toy as Min and select Mug, Backpack and Phone as wante
 - Firebase Hosting remains an optional static host. With the Firebase CLI installed and a hosting project selected, `npm run deploy` deploys hosting only. It never deploys database or storage rules.
 
 The main listing images and gift illustration were generated for this app. See [photo credits](CREDITS.md).
+
+## Automatic Supabase migrations
+
+For a new database, follow these steps once.
+
+1. In Supabase **Connect**, copy the **Session pooler** PostgreSQL URI (port 5432). Replace the password placeholder with the URL-encoded database password. Use a trusted local tool to encode special characters. Use SSL.
+2. Add the full URI as a [GitHub Actions repository secret](https://github.com/hejahuk/apptest/settings/secrets/actions/new) named `SUPABASE_DB_URL`. Keep it out of the app, .env and source control. Only trusted maintainers should be able to push to main.
+3. Open [Supabase migrations](https://github.com/hejahuk/apptest/actions/workflows/supabase.yml), choose **Run workflow** on **main** and check that it succeeds. Retry GiftLoop. Future pushes that change SQL files in `supabase/migrations/` on main automatically apply pending migrations. Add a new timestamped migration for each change. The CLI tracks applied versions.
+
+If you already installed 001 manually, verify that it matches the committed SQL before enabling this workflow. Record it once with `supabase migration repair 001 --status applied --db-url "$SUPABASE_DB_URL"` from a trusted shell with that secret set. Skip repair on a fresh database. Auth provider settings remain separate.
 
 ## Guest access troubleshooting
 
