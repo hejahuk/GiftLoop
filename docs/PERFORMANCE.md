@@ -9,4 +9,4 @@ Windows, Node 24.15.0, one process. Run npm run benchmark. These are engine timi
 |5000|120|1046|yes|3.25|3.91|
 |10000|120|1121|yes|4.61|5.43|
 
-The original forward-only traversal visited 60,000 edges at 10,000 listings and returned zero routes. Indexing eligible closing edges fixed this case. Dense graphs can still exceed the budget. Candidate ordering is deterministic, with a preference for older listings. This is a bounded heuristic. The live room allocator optimizes participant count first, then rank, city and wait time within its candidate and search budgets.
+The original forward-only traversal visited 60,000 edges at 10,000 listings and returned zero routes. Indexing eligible closing edges fixed this case. Dense graphs can still exceed the budget. Candidate ordering is deterministic, with a preference for older listings. This is a bounded heuristic. The standalone allocation function optimizes participant count first, then rank, city and wait time within its candidate and search budgets.

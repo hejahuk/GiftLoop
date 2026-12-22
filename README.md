@@ -1,14 +1,29 @@
 # GiftLoop
 
-GiftLoop matches people who want each other’s items. You can also browse **Explore** and offer a swap for a specific listing. The app opens on **My Items**. React, Vite and Tailwind power the UI. Supabase handles authentication, persistent data, private photo storage and live updates.
+GiftLoop finds cashless swaps between two people and circular exchanges with up to eight participants. List an item, rank what you want and open **Matches → Loop Finder** to see who gives and receives each item. Everyone approves before reservation and separately confirms their own physical handover.
+
+[Roadmap](ROADMAP.md) · [Progress and limitations](PROGRESS.md) · [Architecture](docs/ARCHITECTURE.md) · [Matching benchmarks](docs/PERFORMANCE.md)
+
+## Upgrade checkpoint
+
+This branch adds account, listing, image recognition, matching and physical handover features to the existing React, Vite, Tailwind and Supabase app. The later live room and presentation work is still on the roadmap.
+
+- **Add item** accepts camera or gallery photos. You can crop the cover, reorder extra photos and save a draft. A signed-in draft is local to this browser. A guest or temporary demo draft is held in memory. Use **Discard draft** on shared computers.
+- **Suggest from photo** runs a local object detector. Review any suggestions and supply the brand, condition and value yourself. First use downloads the model and runtime from the app host. The build copies MediaPipe's WASM files from the locked npm dependency.
+- **Wanted items** accepts ranked categories and exact items. Choose at least three distinct options on new regular listings. Expand **Details & exchange limits** for exclusions, location, time, condition and value rules.
+- **Profile** includes email access on configured projects, private preference settings and unblock controls. Reports go to the private reports table for operator review.
+- **Confirm handover** records only the current participant's confirmation. Public meetup scheduling, calendar export and optional short-lived codes are available after reservation. Enter the supplier's code manually or use a phone QR reader. Codes expire after five minutes. Cancellation releases reservations before the first receipt. Disputes freeze completion pending operator review.
+
+**Before a hosted rollout** back up the database and test migrations 016 through 020 in order on a staging copy of version 015. Use the updated client alongside these migrations. Old clients cannot complete exchanges after the new handover guard is installed. Merging SQL changes into main can start the automatic migration workflow. No hosted database is required for local tests.
 
 ## Quick start
 
-Use Node.js 22.12+ and npm.
+Use Node.js 22.12+ and npm. For this checkpoint, check out the upgrade/giftloop branch after cloning.
 
 ```sh
 git clone https://github.com/hejahuk/GiftLoop.git
 cd GiftLoop
+git switch upgrade/giftloop
 npm ci
 cp .env.example .env
 npm run dev
@@ -78,7 +93,7 @@ com.hejahuk.giftloop://auth/callback
 
 Serve `/oauth-callback.html` as a static file at the app origin. Allow the sign-in popup and keep the original tab open. On Android, keep the app running until the system browser returns to GiftLoop. The original tab or WebView uses its in-memory PKCE verifier to exchange the returned code. Check that Profile displays the Google account, sign out, and sign back in to confirm your profile returns. Use separate browser profiles for two-person swap testing.
 
-**Session behavior.** On the hosted HTTPS site and localhost, Google sign-in survives refreshes in the same browser tab. GiftLoop keeps the signed-in Supabase session in `sessionStorage`, scoped to the app origin and project. Sign out to clear it. Google provider tokens, PKCE verifiers, guest sessions and swap data stay out of browser storage. Native builds and insecure browser contexts keep authentication in memory.
+**Session behavior.** On the hosted HTTPS site and localhost, Google or email sign-in survives refreshes in the same browser tab. GiftLoop keeps the signed-in Supabase session in `sessionStorage`, scoped to the app origin and project. Sign out to clear it. Google provider tokens, PKCE verifiers, guest sessions and swap data stay out of browser storage. Native builds and insecure browser contexts keep authentication in memory.
 
 Refreshing as a guest creates a new guest identity. Guest listings remain in Supabase but the old guest loses access. Google sign-in switches accounts and does not transfer guest listings. Sign in before posting to retain access. This migration starts with empty live tables. It does not import or erase data left by older browser or Firebase versions.
 
@@ -88,7 +103,7 @@ Open a pending two-person match to see each person’s approval beside their off
 
 ## Loop Finder
 
-Open **Matches → Loop Finder** to see circles of three to eight people based on active listings and public wanted categories. Tap a handoff to see the item’s description and owner. **Accept & invite both** records your approval and opens a separate group chat. The other two people each accept or decline. All three items stay available until everyone agrees. Reserving them closes competing offers, and editing an item cancels the pending invitation. Each person can review the person they received their item from.
+Open **Matches → Loop Finder** to see circles of three to eight people based on active listings and public wanted categories. Tap a handoff to see the item’s description and owner. **Accept & invite both** records your approval and opens a separate group chat. For larger groups, choose **Accept & invite group**. Every other participant can accept or decline. The items stay available until everyone agrees. Reserving them closes competing offers, and editing an item cancels the pending invitation. Each person can review the person they received their item from.
 
 In Ready to Swap, try Emma → Alex → Daniel → Emma. Emma passes the bottle to Alex, Alex passes the headphones to Daniel, and Daniel passes the power bank to Emma. The invitation is optional, so the existing two-person matches still work. Older clients continue to receive two-person conversations only.
 
@@ -136,7 +151,7 @@ The deployed project is already provisioned. To reproduce on another project, ap
 
 With both environment values blank, open **Matches → Same city** as Min. Alice offers headphones for Min’s water bottle. Try **Message** and the calendar button to suggest a public meetup. Alice already accepted this example. Choose **View swap → Accept swap** to reserve the items, then **Confirm handover** after the simulated physical meeting. Switch to Alice to confirm her side as well. Open the item under **Swapped** to rate your partner.
 
-For a fresh match, list a Toy as Min and select Mug, Backpack and Phone as wanted items. In the same tab, use **Profile → Switch demo user → Alice Chen**. Offer a Phone and request a Toy. Switch users to chat and approve from each side. **Profile → Reset demo** restores the sample data.
+For a fresh match, list a Toy as Min and select Mug, Backpack and Phone as wanted items. In the same tab, use **Profile → Switch demo user → Alice Chen**. Offer a Phone and request Toy, Umbrella and Tripod. Switch users to chat and approve from each side. **Profile → Reset demo** restores the sample data.
 
 To test a one-sided request, reset the demo and offer Min’s **Monstera Plant** for Alice’s **Wireless Headphones** in **Explore**. Switch to Alice and open the bell. Decline the plant offer, switch back to Min and use **Request again** to try a second time.
 
@@ -203,4 +218,4 @@ A live offer appears in a small trading box. On mutual approval, the two photos 
 
 ## Email accounts
 
-Enable the Email provider and Confirm email. In [Supabase email templates](https://supabase.com/docs/guides/auth/auth-email-templates) include {{ .Token }} in both Confirm signup and Reset password. Use a test inbox on staging. Under Profile, open Continue with email. Confirm new accounts with the emailed code. Recovery uses a fresh code plus a new password. Guest listings remain on the guest account. A project with email template restrictions needs a configured sender or compatible templates before using the code entry flow.
+Enable the Email provider and Confirm email. In [Supabase email templates](https://supabase.com/docs/guides/auth/auth-email-templates) include `{{ .Token }}` in both Confirm signup and Reset password. Use a test inbox on staging. Under Profile, open Continue with email. Confirm new accounts with the emailed code. Recovery uses a fresh code plus a new password. Guest listings remain on the guest account. A project with email template restrictions needs a configured sender or compatible templates before using the code entry flow.

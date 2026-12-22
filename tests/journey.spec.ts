@@ -6,7 +6,8 @@ const phone = 'Blue phone'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const navigate = (page: Page, name: string) =>
   page.getByRole('navigation').getByText(name, { exact: true }).click()
-const gallery = (page: Page) => page.locator('input[type=file]:not([capture]):not([multiple])')
+const gallery = (page: Page) =>
+  page.getByLabel(/^(Choose photo from gallery|Choose chat photo)$/)
 
 async function attest(page: Page) {
   await button(page, 'Confirm handover').click()
