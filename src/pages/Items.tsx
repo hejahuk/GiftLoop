@@ -1,3 +1,5 @@
+import { ListingOptions, Specs, Availability } from '../components/ListingOptions'
+import { termsFrom } from '../data/terms'
 import { repeatedPhoto } from '../data/demoPhotos'
 import { demoTrades, EarlierTrades } from '../components/DemoTrades'
 import { AngleEditor, ItemSpin, type Angle } from '../components/ItemSpin'
@@ -221,6 +223,15 @@ export function Items() {
           )}
         </div>
       </div>
+      {filter === 'active' &&
+        items
+          .filter((i) => i.status === 'paused')
+          .map((item) => (
+            <div className="panel mb-3 flex justify-between items-center" key={item.id}>
+              <span>Paused · {item.name}</span>
+              <Availability item={item} />
+            </div>
+          ))}
       {filtered.length ? (
         <section aria-label={labels[filter] + ' items'} className="items-grid">
           {filtered.map((item) => {
@@ -371,6 +382,8 @@ export function ItemDetails({ item }: { item: Listing }) {
     <Modal title="Item details">
       <div className="modal-body stack">
         <ItemSpin item={item} />
+        <Specs item={item} />
+        <Availability item={item} />
         <div>
           <h2>{item.name}</h2>
           <p className="muted text-sm mt-1">
@@ -469,6 +482,8 @@ export function ListingForm({
       )
     )
       return setError('Remove unavailable items or choose another listing.')
+    if (!item && !mystery && !data.demoUsername && wants.length + wantedItemIds.length < 3)
+      return setError('Choose at least three different items or categories.')
     if (processing || submitLock.current) return
     const values = new FormData(e.currentTarget)
     const field = (key: string) => String(values.get(key) ?? '').trim()
@@ -476,6 +491,9 @@ export function ListingForm({
     void run(async () => {
       submitLock.current = true
       try {
+        const terms = mystery ? undefined : termsFrom(values)
+        if (terms?.avoid?.some((c) => wants.includes(c)))
+          throw Error('Remove wanted categories from your exclusions.')
         let upload = file
         if (!upload && sample) {
           const response = await fetch(sample.photo)
@@ -508,6 +526,8 @@ export function ListingForm({
         await repo.saveListing(
           {
             name: field('name'),
+            terms,
+            revision: item?.revision ?? (item ? 1 : undefined),
             description: field('description'),
             category: field('category'),
             condition: field('condition'),
@@ -659,23 +679,40 @@ export function ListingForm({
           <p className="text-sm muted mt-2">
             {mystery
               ? 'We’ll match boxes when both categories fit and the value ranges are the same.'
-              : 'Choose categories, exact items below, or both.'}
+              : 'Pick three or more items or categories. Put your favourites first.'}
           </p>
           {wants.length > 0 && (
             <div className="tags mt-3">
-              {wants.map((w) => (
-                <button
-                  key={w}
-                  type="button"
-                  onClick={() => setWants(wants.filter((v) => v !== w))}
-                  aria-label={'Remove ' + w}
-                >
-                  {w} <X size={14} />
-                </button>
+              {wants.map((w, i) => (
+                <span key={w}>
+                  {i > 0 && (
+                    <button
+                      type="button"
+                      aria-label={'Move ' + w + ' up'}
+                      onClick={() => {
+                        const next = [...wants]
+                        next.splice(i, 1)
+                        next.splice(i - 1, 0, w)
+                        setWants(next)
+                      }}
+                    >
+                      ↑
+                    </button>
+                  )}
+                  <button
+                    key={w}
+                    type="button"
+                    onClick={() => setWants(wants.filter((v) => v !== w))}
+                    aria-label={'Remove ' + w}
+                  >
+                    {i + 1}. {w} <X size={14} />
+                  </button>
+                </span>
               ))}
             </div>
           )}
         </div>
+        {!mystery && <ListingOptions item={item} />}
         {!mystery && <ExactPicker ids={wantedItemIds} setIds={setWantedItemIds} />}
         {item && pairs.some((pair) => pair.match.itemIds.includes(item.id)) && (
           <p className="notice">

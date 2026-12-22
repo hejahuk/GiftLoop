@@ -46,7 +46,7 @@ test('two demo users match on the third choice, chat and confirm an exchange', a
   await navigate(page, 'Matches')
   await expect(page.getByText(toy, { exact: true })).toHaveCount(0)
   await switchTo('Alice Chen')
-  await listItem(page, phone, 'Phone', ['Toy'])
+  await listItem(page, phone, 'Phone', ['Toy', 'Umbrella', 'Tripod'])
   await match(toy)
   await button(page, 'Message').click()
   const message = 'Meet at the library?'
@@ -259,7 +259,7 @@ test('exact-only interest can be declined and reopened from Explore with fresh a
 test('an Explore request targets one listing among several in the same category', async ({ page }) => {
   const fern = 'Boston fern'
   await page.goto('/')
-  await listItem(page, fern, 'Plant', ['Toy'])
+  await listItem(page, fern, 'Plant', ['Toy', 'Umbrella', 'Tripod'])
   await switchDemoUser(page, 'Alice Chen')
   await navigate(page, 'Explore')
   await expect(button(page, 'View Monstera Plant')).toBeVisible()
@@ -565,6 +565,8 @@ test('an item can be turned through ordered photo angles', async ({ page }) => {
   await page.getByLabel('Category').selectOption({ label: 'Toy' })
   await page.getByLabel('Condition').selectOption({ label: 'Good' })
   await page.getByLabel('Wanted items').selectOption({ label: 'Phone' })
+  await page.getByLabel('Wanted items').selectOption({ label: 'Tripod' })
+  await page.getByLabel('Wanted items').selectOption({ label: 'Umbrella' })
   await button(page, 'List item').click()
   await page.getByRole('heading', { name: 'Spin sample' }).click()
   await button(page, 'Previous angle').click()

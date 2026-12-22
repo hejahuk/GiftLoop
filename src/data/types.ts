@@ -15,6 +15,8 @@ export type Profile = {
   ratingTotal?: number
 }
 export type ListingInput = {
+  terms?: import('./terms').Terms
+  revision?: number
   angles?: string[]
   mystery?: string | null
   name: string
@@ -31,7 +33,7 @@ export type Listing = ListingInput & {
   revision?: number
   sealed?: boolean
   demoCopyOf?: string
-  status: 'active' | 'reserved' | 'swapped' | 'deleted'
+  status: 'active' | 'reserved' | 'swapped' | 'deleted' | 'paused'
   createdAt: number
   updatedAt: number
   swapId?: string
@@ -97,6 +99,7 @@ export interface Repository {
   bundle(selection: Listing[], previous?: Match): Promise<string>
   proposeLoop(itemIds: [string, string, string], itemRevisions?: number[]): Promise<string>
   request(id: string, targetId: string): Promise<string>
+  pause?(id: string, paused: boolean): Promise<void>
   deleteListing(id: string): Promise<void>
   accept(id: string, revision?: number): Promise<void>
   decline(id: string): Promise<void>

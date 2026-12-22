@@ -300,6 +300,11 @@ function configure(): Repository {
       }),
     proposeLoop: (itemIds, itemRevisions) => change('loop', { itemIds, itemRevisions }),
     request: (id, targetId) => change('request', { id, targetId }),
+    async pause(listing, paused) {
+      const { error } = await client.rpc('giftloop_availability', { listing, paused })
+      if (error) throw Error(error.message)
+      await reload()
+    },
     deleteListing: (id) => decide('delete', id),
     async accept(id, revision) {
       await change('accept', { id, revision })

@@ -1,3 +1,4 @@
+import { Specs } from '../components/ListingOptions'
 import { Safety } from '../components/Privacy'
 import { createPortal } from 'react-dom'
 import { ItemSpin } from '../components/ItemSpin'
@@ -432,6 +433,7 @@ export function ExploreDetails({ id, offerId }: { id: string; offerId?: string }
     <Modal title="Listing details" busy={busy}>
       <div className="modal-body stack">
         <ItemSpin item={target} />
+        <Specs item={target} />
         <div>
           <h2>{target.name}</h2>
           <p className="muted text-sm mt-1">

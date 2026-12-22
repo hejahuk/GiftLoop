@@ -162,11 +162,30 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
   async function transaction() {
     return { state: space.snapshot }
   }
+  function expire(state: Snapshot) {
+    const now = Date.now(),
+      expired = state.listings.filter(
+        (i) => i.status === 'active' && i.terms?.expires && i.terms.expires <= now,
+      )
+    for (const item of expired) {
+      item.status = 'paused'
+      item.revision = (item.revision ?? 1) + 1
+    }
+    if (expired.length)
+      cancelPending(
+        state,
+        expired.map((i) => i.id),
+        now,
+      )
+    return !!expired.length
+  }
   function refresh() {
+    expire(space.snapshot)
     show(space.snapshot)
   }
   async function write<T>(change: (s: Snapshot, uid: string) => T) {
     const state = structuredClone(space.snapshot)
+    expire(state)
     const result = change(state, userId)
     if (state.matches.some((m) => m.status === 'pending' && blocked(state, m.userIds)))
       throw Error('Exchange unavailable')
@@ -189,7 +208,11 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
       .filter((p) => mine.blocked?.includes(p.id))
       .map(({ id, name }) => ({ id, name }))
     const listings = state.listings
-      .filter((i) => i.status !== 'active' || !hidden.has(i.ownerId))
+      .filter(
+        (i) =>
+          (i.status !== 'active' || !hidden.has(i.ownerId)) &&
+          (i.status !== 'paused' || i.ownerId === uid),
+      )
       .map((item) => {
         if (item.ownerId === uid) return item
         const { wantedItemIds, ...publicItem } = item
@@ -214,7 +237,15 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
       ({ saved, interests, meetup, availability, blocked, reports, ...p }) => (p.id === uid ? mine : p),
     )
     for (const listener of listeners)
-      listener.next({ ...state, profiles, uid, listings, matches, messages, blockedMembers })
+      listener.next({
+        ...state,
+        profiles,
+        uid,
+        listings,
+        matches,
+        messages,
+        ...(blockedMembers.length ? { blockedMembers } : {}),
+      })
   }
 
   return {
@@ -223,7 +254,14 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
       listeners.add(listener)
       space.listeners.add(refresh)
       queueMicrotask(refresh)
+      const timer =
+        typeof window !== 'undefined'
+          ? window.setInterval(() => {
+              if (expire(space.snapshot)) refresh()
+            }, 15000)
+          : undefined
       return () => {
+        clearInterval(timer)
         listeners.delete(listener)
         if (!listeners.size) space.listeners.delete(refresh)
       }
@@ -336,7 +374,12 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
             !wants.length)
         )
           throw Error('Choose a value range, categories and one private photo.')
+        if (existing && input.revision != null && input.revision !== (existing.revision ?? 1))
+          throw Error('The listing changed. Open it again.')
+        if (input.terms && !existing && wants.length + wantedItemIds.length < 3)
+          throw Error('Choose at least three different wants.')
         const fields = {
+          terms: input.terms,
           mystery: input.mystery,
           angles,
           revision: existing ? (existing.revision ?? 1) + 1 : 1,
@@ -475,6 +518,17 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
         if (previous) Object.assign(previous, proposal)
         else state.matches.push(proposal)
         return id
+      })
+    },
+    pause(id, paused) {
+      return write((state, uid) => {
+        const item = state.listings.find((i) => i.id === id && i.ownerId === uid && !i.mystery)
+        if (item?.status !== (paused ? 'active' : 'paused')) throw Error('Listing unavailable')
+        item.status = paused ? 'paused' : 'active'
+        item.revision = (item.revision ?? 1) + 1
+        if (!paused && item.terms?.expires && item.terms.expires <= Date.now())
+          delete item.terms.expires
+        findMatches(state, item, item.wantedItemIds ?? [], Date.now())
       })
     },
     deleteListing(id) {

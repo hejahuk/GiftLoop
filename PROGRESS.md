@@ -45,3 +45,14 @@ Tests performed: PGlite permission and privacy scenarios, Chrome mobile and desk
 Test results: Three checks passed and TypeScript passed.  
 Known limitations: No hosted moderation queue operator configured. Auth deletion must account for Storage ownership and shared history.  
 Next feature: Rich listings and publishing rules.
+
+## Phase 3 · Ranked listing rules
+
+Feature: Phase 3 · Ranked listing rules  
+Status: TESTING  
+Files changed: Migration 018, terms.ts, ListingOptions, Items, Explore, Repository adapters, journey, upgrade and terms tests  
+Functionality implemented: New regular listings ask for three different choices. Kept existing records and mystery boxes compatible. Added ordered categories, exclusion, value and condition bounds, general area, availability, expiry on refresh, pause and resume.  
+Tests performed: Node demo and database tests, Playwright publish, rank, offer, spin, validation and pause journeys, type check.  
+Test results: 12 Node checks and 8 browser checks passed after fixing an ambiguous field label.  
+Known limitations: Legacy save RPC remains compatible with existing callers. Expiry cleanup is lazy. Device verification outstanding.  
+Next feature: Drafts and photos.

@@ -122,6 +122,7 @@ export function useApp() {
 export const firstName = (person: Profile) => person.name.trim().split(/\s+/)[0]
 export const stateLabel = {
   active: 'Active',
+  paused: 'Paused',
   reserved: 'In progress',
   swapped: 'Swapped',
   deleted: 'Deleted',
