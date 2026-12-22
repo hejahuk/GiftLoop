@@ -1,3 +1,5 @@
+import type { Listing } from './types'
+
 // Public display content only. Auth identities and permissions come from Supabase.
 export const demoProfiles = [
   {
@@ -43,3 +45,51 @@ export const demoProfiles = [
   avatar: '/presenters/' + profile.username + '-avatar.jpg',
   photo: '/presenters/' + profile.username + '-item.jpg',
 }))
+
+// A presenter can post a different item once the starter is committed.
+// Never auto-publish on login, refresh or a Fresh Start reset.
+const nextSamples: Record<
+  string,
+  Pick<(typeof demoProfiles)[number], 'title' | 'category' | 'photo' | 'wants' | 'description'>
+> = {
+  emma: {
+    title: 'Acoustic Guitar',
+    category: 'Guitar',
+    photo: '/images/guitar.jpg',
+    wants: ['Watch', 'Book', 'Record player'],
+    description: 'A full-size acoustic guitar with a warm tone. Includes a soft case.',
+  },
+  alex: {
+    title: 'Compact Wireless Keyboard',
+    category: 'Keyboard',
+    photo: '/images/keyboard.jpg',
+    wants: ['Speaker', 'Mouse', 'Coffee mug'],
+    description: 'A slim white keyboard for a small desk. Clean keys and a compact layout.',
+  },
+  priya: {
+    title: 'JBL Portable Speaker',
+    category: 'Speaker',
+    photo: '/images/speaker.jpg',
+    wants: ['Keyboard', 'Camera', 'Book'],
+    description: 'A portable Bluetooth speaker with a fabric cover. Easy to carry to the park.',
+  },
+  daniel: {
+    title: 'White Sport Watch',
+    category: 'Watch',
+    photo: '/images/watch.jpg',
+    wants: ['Skateboard', 'Desk lamp', 'Notebook'],
+    description: 'A lightweight watch with a round face and a white strap. Fits a small wrist.',
+  },
+}
+
+export function availableSample(
+  username: string | null | undefined,
+  items: Pick<Listing, 'category' | 'status'>[],
+) {
+  const starter = demoProfiles.find((person) => person.username === username)
+  if (!starter || items.some((i) => i.status === 'active')) return
+  if (!items.length) return starter
+  const next = nextSamples[starter.username]
+  if (next && !items.some((i) => i.category === next.category))
+    return { ...next, condition: 'Excellent' }
+}

@@ -28,7 +28,7 @@ import {
   useAction,
 } from '../components/Common'
 import { DemoAccounts } from '../components/DemoAccounts'
-import { demoProfiles } from '../data/presenters'
+import { availableSample } from '../data/presenters'
 import { categories, conditions, valueBands } from '../data/categories'
 import type { Listing } from '../data/types'
 import { ExactPicker } from './Explore'
@@ -434,8 +434,8 @@ export function ListingForm({
   const { repo, go, toast, pairs, data, items, open } = useApp()
   const returnToRoom = returnToOffer ? () => open({ kind: 'counter', id: returnToOffer }) : undefined
   const [sample] = useState(() =>
-    !item && !boxTarget && !items.length && !wantedId
-      ? demoProfiles.find((profile) => profile.username === data.demoUsername)
+    !item && !boxTarget && !wantedId && !returnToOffer
+      ? availableSample(data.demoUsername, items)
       : undefined,
   )
   const { busy, run, error, setError } = useAction()

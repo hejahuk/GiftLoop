@@ -32,7 +32,7 @@ export function DemoAccounts({ welcome = false }: { welcome?: boolean }) {
         )}
         <p className="muted">
           {switching
-            ? 'Each profile keeps its own swaps. The cards show the original sample items.'
+            ? 'Switch profiles to see their side of a swap. Only available items appear in Explore.'
             : 'Choose a demo profile and experience how GiftLoop works.'}
         </p>
         {welcome && (
@@ -46,6 +46,13 @@ export function DemoAccounts({ welcome = false }: { welcome?: boolean }) {
         <div className="demo-grid" aria-busy={busy}>
           {demoProfiles.map((person) => {
             const current = data.demoUsername === person.username
+            const owner = switching && data.profiles.find((p) => p.name === person.name)
+            const active = owner
+              ? data.listings
+                  .filter((i) => i.status === 'active' && i.ownerId === owner.id)
+                  .sort((a, b) => b.createdAt - a.createdAt)
+              : []
+            const listing = active[0]
             const pending = busy && joining === person.username
             const label = current ? 'Current profile' : 'Continue as ' + person.name.split(' ')[0]
             return (
@@ -60,13 +67,24 @@ export function DemoAccounts({ welcome = false }: { welcome?: boolean }) {
                 onClick={() => choose(person.username)}
               >
                 <span className="demo-cover">
-                  <Picture src={person.photo} alt="" />
+                  <Picture src={listing?.photo || person.photo} alt="" />
                   <Picture src={person.avatar} alt="" className="demo-portrait" />
                 </span>
                 <span className="demo-details" id={'demo-' + person.username}>
                   <strong>{person.name}</strong>
-                  <span>Sample · {person.title}</span>
-                  <span>Wants {person.wants[0]}</span>
+                  {switching ? (
+                    <>
+                      <span>{listing?.name ?? 'No active listings'}</span>
+                      <span>
+                        {active.length ? active.length + ' available' : 'Add an item to swap'}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Sample · {person.title}</span>
+                      <span>Wants {person.wants[0]}</span>
+                    </>
+                  )}
                 </span>
                 <span className="demo-enter">
                   {pending ? (
