@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { signInWithGoogle } from './googleAuth'
 import { sessionOptions } from './session'
 import { demo } from './demo'
+import { demoProfiles } from './presenters'
 import type { Repository, Snapshot } from './types'
 
 const native = '__TAURI_INTERNALS__' in window
@@ -23,7 +24,14 @@ function configure(): Repository {
   const urls = new Map<string, { signed: string; expires: number }>()
   const original = new Map<string, string>()
   const raw = (photo: string) => original.get(photo) ?? photo
+  let generation = 0
+  function clearPhotos() {
+    ++generation
+    urls.clear()
+    original.clear()
+  }
   async function pictures(state: Snapshot) {
+    const current = generation
     const rows = [...state.listings, ...state.messages, ...state.profiles].filter((row) => row.photo)
     const paths = [
       ...new Set(rows.map((r) => r.photo).filter((p) => (urls.get(p)?.expires ?? 0) < Date.now())),
@@ -31,6 +39,7 @@ function configure(): Repository {
     if (paths.length) {
       const { data, error } = await bucket.createSignedUrls(paths, 3600)
       if (error) throw error
+      if (current !== generation) return
       for (const item of data) {
         if (item.path && item.signedUrl) {
           urls.set(item.path, { signed: item.signedUrl, expires: Date.now() + 3300000 })
@@ -71,7 +80,10 @@ function configure(): Repository {
     return user
   }
   let ready: ReturnType<typeof start> | undefined
+  let disconnect = () => {}
   let reconnect = () => {}
+  let switching = false
+  let transitionView: () => void = () => {}
   let reload = async () => {}
   async function change(op: string, args: object) {
     const result = await act(op, args)
@@ -82,7 +94,8 @@ function configure(): Repository {
     await change(op, { id })
   }
   return {
-    subscribe(next, fail) {
+    subscribe(next, fail, transition) {
+      transitionView = transition ?? (() => {})
       let stopped = false
       let dispose = () => {}
       const report = (e: unknown) => {
@@ -133,11 +146,14 @@ function configure(): Repository {
           })
           .catch(report)
       }
-      reconnect = () => {
+      disconnect = () => {
         dispose()
         ready = undefined
-        urls.clear()
-        original.clear()
+        reload = async () => {}
+        clearPhotos()
+      }
+      reconnect = () => {
+        disconnect()
         connect()
       }
       connect()
@@ -145,6 +161,58 @@ function configure(): Repository {
         stopped = true
         dispose()
       }
+    },
+    async signInDemo(username) {
+      if (switching || !demoProfiles.some((p) => p.username === username))
+        throw new Error('Choose one of the four demo profiles.')
+      switching = true
+      try {
+        // Obtain a grant before discarding the current session. Rate limiting
+        // or a connection error leaves the current account usable.
+        const { data, error } = await client.rpc('giftloop_demo_login', {
+          chosen: username,
+          project_key: key,
+        })
+        if (data?.error === 'limited') throw new Error('Too many switches. Try again in a minute.')
+        if (error || !data?.access_token || !data?.refresh_token || !data.uid)
+          throw new Error('Demo sign-in is unavailable. Please try again shortly.')
+        disconnect()
+        try {
+          const result = await client.auth.signOut({ scope: 'local' })
+          if (result.error) throw result.error
+          transitionView()
+          const session = await client.auth.setSession({
+            access_token: data.access_token,
+            refresh_token: data.refresh_token,
+          })
+          const user = session.data.user
+          if (
+            session.error ||
+            user?.id !== data.uid ||
+            user?.email !== username + '@giftloop.example'
+          ) {
+            await client.auth.signOut({ scope: 'local' })
+            throw new Error('Couldn’t verify the selected demo account.')
+          }
+          history.replaceState(null, '', location.pathname + location.search + '#items')
+        } finally {
+          reconnect()
+        }
+      } finally {
+        switching = false
+      }
+    },
+    async resetDemo(mode, presenterCode) {
+      const { data, error } = await client.rpc('giftloop_demo_reset', {
+        mode,
+        presenter_code: presenterCode,
+        confirmed: true,
+      })
+      if (data?.error === 'invalid_code') throw new Error('Incorrect presenter code.')
+      if (data?.error === 'limited') throw new Error('Too many reset attempts. Try again in a minute.')
+      if (error || data?.ok !== true) throw new Error('Couldn’t reset the demo. Please try again.')
+      clearPhotos()
+      await reload()
     },
     async signIn(signal) {
       await signInWithGoogle(client, url, key, native, signal)

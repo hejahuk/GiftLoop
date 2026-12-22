@@ -36,9 +36,9 @@ For a cloud build, open **Actions → Android APK → Run workflow** on GitHub a
 
 ## Connect Supabase
 
-1. Use the automatic migration workflow below. For a manual installation, run [001_giftloop.sql](supabase/migrations/001_giftloop.sql) followed by [002_explore.sql](supabase/migrations/002_explore.sql) once in SQL Editor as a database administrator. If you already applied 001, run only 002. It preserves current listings, matches and chats. The migrations expect Auth, Storage and the default `supabase_realtime` publication. They create a private schema, authenticated RPCs, row-protected change feeds and a private bucket named `giftloop`. Leave the `giftloop` schema out of the Data API’s exposed schemas.
+1. Use the automatic migration workflow below. For a manual installation, apply the remaining [numbered SQL files](supabase/migrations) in order, once each, as a database administrator. If you have already applied 001 and 002, start with 003. The demo migrations use the Supabase http and Vault extensions and require trigger privileges on the Auth tables. The migrations expect Auth, Storage and the default `supabase_realtime` publication. They create a private schema, authenticated RPCs, row-protected change feeds and a private bucket named `giftloop`. Leave the `giftloop` schema out of the Data API’s exposed schemas.
 2. Enable **Authentication → Providers → Anonymous sign-ins** for automatic guest access. For returning users, follow [Google sign-in](#google-sign-in) below.
-3. In the project’s Connect dialog, copy the API URL and **publishable** key into the local `.env`. The legacy anon key also works in the second variable.
+3. In the project’s Connect dialog, copy the API URL and **publishable** key into the local `.env`. Use an sb_publishable_ key for demo sign-in.
 
 ```dotenv
 VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
@@ -89,7 +89,32 @@ Refreshing as a guest creates a new guest identity. Guest listings remain in Sup
 3. The recipient sees the offer in **Matches** and, when match notifications are enabled, in the in-app notification bell. Either person can message, accept or decline. Both must accept before either item is reserved.
 4. A decline leaves both items active. To try again, either person can find the listing in **Explore**, choose the same offer and tap **Request again**. The pair keeps its chat and starts with no approvals. Editing a description alone won’t resend a declined exact request.
 
-## Demo walkthrough
+## Shared hackathon demo
+
+Open [GiftLoop](https://giftloop-swap.tiledrook8.chatgpt.site) in a guest tab. The profile grid is on **My Items** for guests with no listings, and always under **Profile** for guests. If you’re using Google, open a separate private window to try the shared demo. Normal guests and Google users keep their own catalog. The four demo profiles share a separate catalog, so everyone trying the demo can access its conversations by switching users. Keep all personal information out of it.
+
+| Profile | Offers | First choice |
+|---|---|---|
+| Emma Tan | Insulated Water Bottle | Headphones |
+| Alex Lim | Wireless Headphones | Water bottle |
+| Priya Sharma | Everyday Backpack | Power bank |
+| Daniel Lee | Portable Power Bank | Backpack |
+
+1. Choose **Continue as Emma**, then **Profile → Reset Demo**. Select a mode, enter the private presenter code and confirm. Reset affects the four shared accounts together and discards their current exchanges. Tell other presenters before resetting.
+2. For **Fresh Start**, tap **Add item**. Each account’s first listing has an editable example to speed up recording. Tap **List item** to publish. Use **Profile → Switch Demo User** to post Alex’s headphones. Show the resulting match, chat and approve from both sides. Repeat for Priya and Daniel. **Arranged** is the existing confirmed state after both people approve.
+3. **Ready to Swap** restores all four listings and creates two pending pairs via the ordinary matching engine. Each starts with zero approvals. Both reset modes clear demo-only listing rows, chats, ratings, approvals and read markers. Existing private photo objects are retained, as with regular listing deletion.
+
+### Provisioning and security
+
+The deployed project is already provisioned. To reproduce on another project, apply the migrations, configure the database secret, set the workflow's **PROJECT_ORIGIN** to the correct Supabase origin and use a separate private code. Generate the code with a password manager or 20 random bytes encoded as base64url, then hash the exact code with SHA-256, omitting the final newline. Only the digest belongs in `scripts/demo/presenter.sha256`. Never store the code, passwords, service keys or database URL in frontend variables.
+
+- [GiftLoop demo accounts](.github/workflows/demo.yml) runs a disposable Supabase stack on GitHub Actions. The Supabase Auth Admin API creates four confirmed email accounts with independent random passwords. The authenticated database migration imports only these new users and their email identities, with no sessions, and stores each password in Supabase Vault. An existing unregistered email or incomplete registry stops setup. Running it again with an intact registry preserves progress.
+- After provisioning, run `python3 scripts/demo/activate.py` from the repository root with the two Vite settings and `GIFTLOOP_PRESENTER_CODE` loaded securely into the process environment. This signs in to the hosted project as each demo account, uploads the eight JPEGs through the private Storage policies and activates Ready to Swap once. Re-running activation preserves progress. The selector stays hidden until all eight objects exist.
+- The authenticated `giftloop_demo_login` RPC only accepts a guest or designated demo session. It resolves a fixed username to a registered Auth UUID, calls the hosted password-grant endpoint using a Vault credential, checks the returned UUID and returns only that user's session tokens and ID. Rate limits are 16 attempts per caller and 48 overall per minute. Switching revokes the current local session, clears cached URLs and reloads the new identity. Do not expose the private `giftloop` or `vault` schemas through the Data API.
+- Database triggers block credential changes, identity transfers and MFA enrollment on the shared accounts. Reset requires a demo session, an explicit confirmation and the high-entropy presenter code. The server limits reset attempts to eight per minute. To rotate the code on an existing installation, update `giftloop.demo_settings.presenter_digest` for row 1 through an administrative database connection with the new SHA-256 hex digest. The provisioning job deliberately preserves existing settings.
+- **Live test** runs only with explicit opt-in. Set `GIFTLOOP_DEMO_URL` to the deployed HTTPS origin and pass `GIFTLOOP_PRESENTER_CODE` privately to `npm run test:presenter`. It resets the four accounts, posts the items, chats and arranges both swaps, then returns the demo to Ready to Swap. Run it outside any active presentation.
+
+## Offline demo walkthrough
 
 With both environment values blank, open **Matches → Same city** as Min. Alice offers headphones for Min’s water bottle. Try **Message** and the calendar button to suggest a public meetup. Alice already accepted this example. Choose **View swap → Accept swap** to reserve the items, then **Mark as completed**. Open the item under **Swapped** to rate your partner.
 

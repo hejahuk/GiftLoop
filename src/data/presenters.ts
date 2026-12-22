@@ -6,7 +6,8 @@ export const demoProfiles = [
     title: 'Insulated Water Bottle',
     category: 'Water bottle',
     condition: 'Like new',
-    description: 'A reusable insulated stainless steel water bottle received as a Christmas gift. Never used.',
+    description:
+      'A reusable insulated stainless steel water bottle received as a Christmas gift. Never used.',
     wants: ['Headphones', 'Backpack', 'Power bank'],
   },
   {
@@ -24,7 +25,8 @@ export const demoProfiles = [
     title: 'Everyday Backpack',
     category: 'Backpack',
     condition: 'Like new',
-    description: 'A stylish everyday backpack with multiple compartments. Received as a gift but already owns one.',
+    description:
+      'A stylish everyday backpack with multiple compartments. Received as a gift but already owns one.',
     wants: ['Power bank', 'Wireless mouse', 'Notebook'],
   },
   {

@@ -47,6 +47,8 @@ export type Rating = { matchId: string; fromId: string; toId: string; stars: num
 export type Snapshot = {
   seen?: Record<string, number>
   guest?: boolean
+  demoUsername?: string | null
+  demoReady?: boolean
   email?: string
   uid: string
   profiles: Profile[]
@@ -56,7 +58,11 @@ export type Snapshot = {
   ratings?: Rating[]
 }
 export interface Repository {
-  subscribe(next: (data: Snapshot) => void, error: (e: Error) => void): () => void
+  subscribe(
+    next: (data: Snapshot) => void,
+    error: (e: Error) => void,
+    transition?: () => void,
+  ): () => void
   editProfile(changes: Partial<Omit<Profile, 'id' | 'ratingCount' | 'ratingTotal'>>): Promise<void>
   saveListing(input: ListingInput, id?: string): Promise<string>
   request(id: string, targetId: string): Promise<string>
@@ -68,6 +74,8 @@ export interface Repository {
   sendMessage(matchId: string, text: string, photo?: string): Promise<void>
   upload(file: Blob, kind: 'items' | 'profiles' | 'chats', matchId?: string): Promise<string>
   markRead?(keys: string[]): Promise<void>
+  signInDemo?(username: string): Promise<void>
+  resetDemo?(mode: 'fresh' | 'ready', presenterCode: string): Promise<void>
   signIn?(signal: AbortSignal): Promise<void>
   signOut?(): Promise<void>
   switchUser?(id: string): Promise<void>

@@ -1575,3 +1575,219 @@ dialog::backdrop {
     display: none;
   }
 }
+
+/* Hosted demo profiles */
+.demo-badge {
+  display: block;
+  color: var(--green);
+  text-align: left;
+  font:
+    650 0.71rem/1.2 'DM Sans Variable',
+    sans-serif;
+  letter-spacing: 0;
+}
+.wordmark:has(.demo-badge) {
+  line-height: 1.22;
+}
+.demo-profile {
+  margin: 26px auto;
+  max-width: 680px;
+}
+.demo-chooser {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.demo-copy h2 {
+  color: var(--deep);
+  font-size: clamp(1.35rem, 5.7vw, 1.8rem);
+  margin-bottom: 8px;
+  text-wrap: balance;
+}
+.demo-copy h2 span {
+  white-space: nowrap;
+  color: var(--green);
+}
+.demo-copy > p {
+  font-size: 0.94rem;
+  line-height: 1.4;
+  color: #555f59;
+  text-wrap: pretty;
+}
+.demo-google {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 10px;
+}
+.demo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(10px, 3vw, 18px);
+}
+.demo-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  min-width: 0;
+  border: 1px solid #dce3da;
+  border-radius: 18px;
+  background: white;
+  overflow: hidden;
+  box-shadow: 0 3px 8px #133e3006;
+  --card-pad: clamp(10px, 2.7vw, 15px);
+}
+.demo-cover {
+  position: relative;
+  display: block;
+  background: #eff2ec;
+  aspect-ratio: 1.9;
+}
+.demo-cover > :first-child {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.demo-portrait {
+  position: absolute;
+  bottom: -8px;
+  left: var(--card-pad);
+  width: clamp(36px, 10vw, 48px);
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border: 3px solid white;
+  border-radius: 50%;
+}
+.demo-details {
+  display: grid;
+  gap: 3px;
+  padding: 15px var(--card-pad) 12px;
+  color: #505d55;
+  line-height: 1.32;
+  font-size: clamp(0.78rem, 3vw, 0.9rem);
+}
+.demo-details strong {
+  color: var(--deep);
+  font: 750 clamp(0.98rem, 3.4vw, 1.1rem)/1.3 var(--heading);
+  letter-spacing: -0.03em;
+  margin-bottom: 2px;
+}
+.demo-enter {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  min-height: 38px;
+  margin: auto var(--card-pad) var(--card-pad);
+  padding: 7px 4px;
+  color: white;
+  background: var(--green);
+  border-radius: 50px;
+  font-size: clamp(0.77rem, 3vw, 0.89rem);
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.demo-card[aria-current='true'] {
+  opacity: 1;
+  border-color: var(--green);
+}
+.demo-card[aria-current='true'] .demo-enter {
+  background: var(--mint);
+  color: var(--green);
+}
+@media (hover: hover) {
+  .demo-card:not(:disabled):hover {
+    box-shadow: 0 5px 14px #133e3017;
+    border-color: #9cbaa8;
+  }
+  .demo-card:not(:disabled):hover .demo-enter {
+    background: #0b422d;
+  }
+}
+.demo-safety {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.82rem;
+  color: #59685f;
+  line-height: 1.34;
+  margin-top: 14px;
+}
+.demo-safety svg {
+  color: var(--green);
+}
+.demo-reset-option {
+  display: flex;
+  gap: 12px;
+  cursor: pointer;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.demo-reset-option:has(input:checked) {
+  border-color: var(--green);
+  background: var(--mint);
+}
+.demo-check,
+.demo-reset-option input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--green);
+  flex-shrink: 0;
+}
+@media (max-width: 799px) {
+  .welcome {
+    max-width: 580px;
+    margin: auto;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+  }
+  .welcome .demo-copy {
+    display: contents;
+  }
+  .welcome .demo-copy h2 {
+    margin-bottom: -8px;
+  }
+  .demo-google {
+    order: 1;
+    border-top: 1px solid var(--line);
+    padding-top: 14px;
+  }
+}
+@media (min-width: 800px) {
+  .demo-chooser.welcome {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: center;
+    gap: clamp(20px, 4vw, 62px);
+    padding: 24px clamp(22px, 3vw, 40px);
+    border-radius: 26px;
+    background: var(--mint);
+  }
+  .welcome .demo-cover {
+    max-height: clamp(102px, 50dvh - 296px, 145px);
+  }
+  .welcome .demo-copy h2 {
+    font-size: clamp(1.75rem, 3.2vw, 2.55rem);
+    letter-spacing: -0.045em;
+    line-height: 1.18;
+    margin-bottom: 18px;
+  }
+  .welcome .demo-copy > p {
+    font-size: 1.06rem;
+  }
+  .demo-google {
+    flex-direction: column;
+    align-items: start;
+    border-top: 1px solid #c4dac9;
+    margin-top: 24px;
+    padding-top: 20px;
+  }
+}

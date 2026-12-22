@@ -26,6 +26,7 @@ import {
   timeAgo,
   useApp,
 } from './state'
+import { DemoAccounts, PresenterReset } from './components/DemoAccounts'
 import { GoogleSignIn } from './components/GoogleSignIn'
 import { Avatar, Empty, Modal, Spinner } from './components/Common'
 import { DeleteItem, ItemDetails, Items, ListingForm } from './pages/Items'
@@ -60,6 +61,7 @@ function Session({ repo, tryDemo }: { repo: Repository; tryDemo: () => void }) {
           setError('')
         },
         (e) => setError(readableError(e)),
+        () => setData(undefined),
       ),
     [repo],
   )
@@ -216,7 +218,12 @@ function notifications({ pairs, me, data }: ReturnType<typeof useApp>) {
         requestText(pair) ||
         mine.name + ' matched with ' + firstName(partner) + '’s ' + theirs.name + '.'
       if (match.status === 'confirmed')
-        text = 'Swap confirmed with ' + partner.name + ' for ' + theirs.name + '.'
+        text =
+          (data.demoUsername ? 'Swap arranged with ' : 'Swap confirmed with ') +
+          partner.name +
+          ' for ' +
+          theirs.name +
+          '.'
       else if (match.status === 'completed')
         text = 'You swapped ' + mine.name + ' for ' + theirs.name + '.'
       else if (match.accepted.includes(partner.id))
@@ -269,7 +276,10 @@ function Header() {
       <div className="frame nav-inner">
         <button className="wordmark" onClick={() => go('items')}>
           <img src="/gift.svg" alt="" />
-          GiftLoop
+          <span>
+            GiftLoop
+            {app.data.demoUsername && <span className="demo-badge">Demo Mode · {firstName(me)}</span>}
+          </span>
         </button>
         <nav aria-label="Main">
           {(Object.keys(pages) as Route[]).map((key) => {
@@ -327,7 +337,7 @@ function Header() {
                   <UserRound size={17} />
                   My profile
                 </button>
-                {repo.switchUser && (
+                {(repo.switchUser || app.data.demoUsername) && (
                   <button
                     onClick={() => {
                       setMenu(false)
@@ -335,7 +345,7 @@ function Header() {
                     }}
                   >
                     <UsersRound size={17} />
-                    Switch demo user
+                    {app.data.demoUsername ? 'Switch Demo User' : 'Switch demo user'}
                   </button>
                 )}
               </div>
@@ -365,11 +375,11 @@ function Overlay({ panel }: { panel: Panel }) {
     case 'complete':
       return <Decision id={panel.id} complete={panel.kind === 'complete'} />
     case 'profile':
-      return <ProfileEdit />
+      return app.data.demoUsername ? null : <ProfileEdit />
     case 'user':
-      return <UserSwitch />
+      return app.data.demoUsername ? <DemoAccounts /> : <UserSwitch />
     case 'reset':
-      return <ResetDemo />
+      return app.data.demoUsername ? <PresenterReset /> : <ResetDemo />
     case 'photo':
       return (
         <Modal title="Shared photo" wide>

@@ -1,3 +1,4 @@
+import { DemoAccounts } from '../components/DemoAccounts'
 import { GoogleSignIn } from '../components/GoogleSignIn'
 import { Score } from '../components/Rating'
 import { useState } from 'react'
@@ -55,12 +56,18 @@ export function ProfilePage() {
             </div>
           </div>
           <div className="my-5 flex justify-center">
-            <button
-              className="btn outline small max-md:w-full"
-              onClick={() => open({ kind: 'profile' })}
-            >
-              <Pencil size={16} /> Edit profile
-            </button>
+            {data.demoUsername ? (
+              <button className="btn small max-md:w-full" onClick={() => open({ kind: 'user' })}>
+                <UsersRound size={17} /> Switch Demo User
+              </button>
+            ) : (
+              <button
+                className="btn outline small max-md:w-full"
+                onClick={() => open({ kind: 'profile' })}
+              >
+                <Pencil size={16} /> Edit profile
+              </button>
+            )}
           </div>
           <div className="border-t border-[var(--line)] pt-2">
             <button className="row-link" onClick={() => go('items')}>
@@ -105,7 +112,32 @@ export function ProfilePage() {
             <ErrorNotice error={error} />
           </section>
           <section className="panel md:grow">
-            {repo.switchUser ? (
+            {data.demoUsername ? (
+              <>
+                <h2>Demo Mode</h2>
+                <p className="muted mt-1 mb-2 text-sm">
+                  Everyone who tries this demo can see its listings and chats. Signing out keeps your
+                  progress.
+                </p>
+                <button
+                  className="row-link"
+                  disabled={account.busy}
+                  onClick={() => account.run(() => repo.signOut!())}
+                >
+                  {account.busy ? <Spinner /> : <LogOut size={19} />} Sign out
+                </button>
+                <button
+                  className="row-link red"
+                  disabled={account.busy}
+                  onClick={() => open({ kind: 'reset' })}
+                >
+                  <RotateCcw size={19} /> Reset Demo
+                  <span className="ml-auto text-xs muted" aria-hidden>
+                    Presenter only
+                  </span>
+                </button>
+              </>
+            ) : repo.switchUser ? (
               <>
                 <h2>Demo mode</h2>
                 <p className="muted mt-1 mb-2 text-sm">
@@ -151,6 +183,11 @@ export function ProfilePage() {
           </section>
         </div>
       </div>
+      {data.guest && data.demoReady && (
+        <div className="demo-profile">
+          <DemoAccounts />
+        </div>
+      )}
     </>
   )
 }

@@ -18,3 +18,17 @@ The six main listings and the gift exchange illustration were generated for this
 - [shoes](https://images.unsplash.com/photo-1542291026-7eec264c27ff)
 - [skateboard](https://images.unsplash.com/photo-1520045892732-304bc3ac5d8e)
 - [laptop](https://images.unsplash.com/photo-1496181133206-80ce9b88a853)
+
+## Hackathon demo profiles
+
+The demo profiles are fictional. These photographs illustrate the accounts and the power bank under the [Pexels License](https://www.pexels.com/license/).
+
+| File in `public/presenters/` | Photographer and source |
+| --- | --- |
+| `emma-avatar.jpg` | [Min An](https://www.pexels.com/photo/close-up-photography-of-a-woman-smiling-962337/) |
+| `alex-avatar.jpg` | [Huy Nguyễn](https://www.pexels.com/photo/portrait-of-a-young-man-with-glasses-31052395/) |
+| `priya-avatar.jpg` | [Ravinder Ravi](https://www.pexels.com/photo/smiling-woman-with-henna-tattoo-outdoors-39812194/) |
+| `daniel-avatar.jpg` | [Kindel Media](https://www.pexels.com/photo/man-in-gray-sweater-smiling-7651802/) |
+| `daniel-item.jpg` | [I'm Zion](https://www.pexels.com/photo/holding-a-power-bank-above-a-keyboard-10104281/) |
+
+The water bottle, headphones and backpack use JPEG copies of GiftLoop’s existing project images `bottle.webp`, `headphones.webp` and `backpack.webp`.

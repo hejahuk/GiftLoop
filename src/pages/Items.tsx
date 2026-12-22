@@ -25,6 +25,8 @@ import {
   Spinner,
   useAction,
 } from '../components/Common'
+import { DemoAccounts } from '../components/DemoAccounts'
+import { demoProfiles } from '../data/presenters'
 import { categories, conditions } from '../data/categories'
 import type { Listing } from '../data/types'
 import { ExactPicker } from './Explore'
@@ -73,7 +75,7 @@ function WantedTags({ item, compact = false }: { item: Listing; compact?: boolea
 }
 
 export function Items() {
-  const { go, open, items, detail, pairs, me } = useApp()
+  const { go, open, items, detail, pairs, me, data, repo } = useApp()
   const filter: Filter = filters.find((k) => k === detail) ?? 'active'
   const [sort, setSort] = useState(sorts[0])
   const [menu, setMenu] = useState('')
@@ -111,15 +113,26 @@ export function Items() {
       document.removeEventListener('keydown', escape)
     }
   }, [])
+  const heading = (
+    <div className="heading">
+      <h1>My Items</h1>
+      {add}
+    </div>
+  )
+  if (data.guest && data.demoReady && repo.signInDemo && !items.length) {
+    return (
+      <>
+        {heading}
+        <DemoAccounts welcome />
+      </>
+    )
+  }
   function toggleMenu(id: string) {
     setMenu(menu === id ? '' : id)
   }
   return (
     <>
-      <div className="heading">
-        <h1>My Items</h1>
-        {add}
-      </div>
+      {heading}
       {me.notifyMatches && pending > 0 && filter === 'active' && (
         <section className="match-banner">
           <div className="banner-text">
@@ -153,7 +166,7 @@ export function Items() {
         <Choice
           choices={filters.map((id) => [
             id,
-            stateLabel[id],
+            data.demoUsername && id === 'reserved' ? 'Arranged' : stateLabel[id],
             items.filter((it) => it.status === id).length,
           ])}
           active={filter}
@@ -267,7 +280,13 @@ export function Items() {
           icon={PackageOpen}
           action={
             filter === 'active' ? (
-              add
+              data.demoUsername ? (
+                <button className="btn" onClick={() => open({ kind: 'listing' })}>
+                  <Plus size={18} /> Create listing
+                </button>
+              ) : (
+                add
+              )
             ) : (
               <button className="btn" onClick={() => go('matches')}>
                 See matches
@@ -276,7 +295,9 @@ export function Items() {
           }
         >
           {filter === 'active'
-            ? 'Add a photo and choose what you’d like in return. We’ll look for a match.'
+            ? data.demoUsername && !items.length
+              ? 'Start with a sample item. You can review the photo and edit any details before posting.'
+              : 'Add a photo and choose what you’d like in return. We’ll look for a match.'
             : filter === 'reserved'
               ? 'Once you both accept a swap, your item will appear here.'
               : 'Your completed swaps will appear here.'}
@@ -351,17 +372,22 @@ export function DeleteItem({ item }: { item: Listing }) {
 }
 
 export function ListingForm({ item, wantedId }: { item?: Listing; wantedId?: string }) {
-  const { repo, go, toast, pairs, data } = useApp()
+  const { repo, go, toast, pairs, data, items } = useApp()
+  const [sample] = useState(() =>
+    !item && !items.length && !wantedId
+      ? demoProfiles.find((profile) => profile.username === data.demoUsername)
+      : undefined,
+  )
   const { busy, run, error, setError } = useAction()
   const [file, setFile] = useState<Blob | null>(null)
-  const [wants, setWants] = useState(item?.wants ?? [])
+  const [wants, setWants] = useState<string[]>(item?.wants ?? (sample ? [...sample.wants] : []))
   const [wantedItemIds, setWantedItemIds] = useState(
     item?.wantedItemIds ?? (wantedId ? [wantedId] : []),
   )
   const submitLock = useRef(false)
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (!file && !item?.photo) return setError('Please add a photo of your item.')
+    if (!file && !item?.photo && !sample) return setError('Please add a photo of your item.')
     if (!wants.length && !wantedItemIds.length) return setError('Choose at least one wanted item.')
     if (
       wantedItemIds.some(
@@ -376,7 +402,14 @@ export function ListingForm({ item, wantedId }: { item?: Listing; wantedId?: str
     void run(async () => {
       submitLock.current = true
       try {
-        const photo = file ? await repo.upload(file, 'items') : item!.photo
+        let upload = file
+        if (!upload && sample) {
+          const response = await fetch(sample.photo)
+          if (!response.ok)
+            throw new Error('Couldn’t load the sample photo. Choose another photo or try again.')
+          upload = await response.blob()
+        }
+        const photo = upload ? await repo.upload(upload, 'items') : item!.photo
         await repo.saveListing(
           {
             name: field('name'),
@@ -413,7 +446,13 @@ export function ListingForm({ item, wantedId }: { item?: Listing; wantedId?: str
             to your listing.
           </p>
         )}
-        <PhotoPicker photo={file} setPhoto={setFile} original={item?.photo} />
+        {data.demoUsername && (
+          <p className="notice">
+            {sample && 'This sample is ready to edit. '}Only use photos and details you can share with
+            everyone in the demo.
+          </p>
+        )}
+        <PhotoPicker photo={file} setPhoto={setFile} original={item?.photo ?? sample?.photo} />
         <label className="field">
           Item name
           <input
@@ -421,13 +460,13 @@ export function ListingForm({ item, wantedId }: { item?: Listing; wantedId?: str
             required
             maxLength={100}
             placeholder="e.g. Insulated water bottle"
-            defaultValue={item?.name}
+            defaultValue={item?.name ?? sample?.title}
           />
         </label>
         <div className="form-grid">
           <label className="field">
             Category
-            <Select name="category" required defaultValue={item?.category ?? ''}>
+            <Select name="category" required defaultValue={item?.category ?? sample?.category ?? ''}>
               <option disabled value="">
                 Select
               </option>
@@ -438,7 +477,7 @@ export function ListingForm({ item, wantedId }: { item?: Listing; wantedId?: str
           </label>
           <label className="field">
             Condition
-            <Select name="condition" required defaultValue={item?.condition ?? ''}>
+            <Select name="condition" required defaultValue={item?.condition ?? sample?.condition ?? ''}>
               <option disabled value="">
                 Select
               </option>
@@ -454,7 +493,7 @@ export function ListingForm({ item, wantedId }: { item?: Listing; wantedId?: str
             name="description"
             maxLength={3000}
             rows={3}
-            defaultValue={item?.description}
+            defaultValue={item?.description ?? sample?.description}
             placeholder="Size, color, wear and anything else worth knowing"
           />
         </label>

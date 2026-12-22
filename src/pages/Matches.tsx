@@ -23,9 +23,13 @@ import {
 } from '../components/Common'
 import { firstName, requestText, type Pair, useApp } from '../state'
 
-function statusText({ match, partner, mine }: Pair) {
+function confirmedLabel(demoUsername?: string | null) {
+  return demoUsername ? 'Swap arranged' : 'Swap confirmed'
+}
+
+function statusText({ match, partner, mine }: Pair, demoUsername?: string | null) {
   if (match.status === 'completed') return 'Swap completed'
-  if (match.status === 'confirmed') return 'Swap confirmed'
+  if (match.status === 'confirmed') return confirmedLabel(demoUsername)
   if (match.accepted.includes(mine.ownerId)) return 'Waiting for ' + firstName(partner)
   if (match.accepted.includes(partner.id)) return firstName(partner) + ' accepted'
   if (match.requestedBy) return match.requestedBy === partner.id ? 'Swap request' : 'Sent request'
@@ -33,7 +37,7 @@ function statusText({ match, partner, mine }: Pair) {
 }
 
 export function Matches() {
-  const { pairs, go, open, detail, me } = useApp()
+  const { pairs, go, open, detail, me, data } = useApp()
   const [local, setLocal] = useState(false)
   const active = detail === 'confirmed' ? 'confirmed' : 'pending'
   const pending = pairs.filter(
@@ -60,7 +64,7 @@ export function Matches() {
         <Choice
           choices={[
             ['pending', 'Matches', pending.length],
-            ['confirmed', 'In progress', confirmed.length],
+            ['confirmed', data.demoUsername ? 'Arranged' : 'In progress', confirmed.length],
           ]}
           active={active}
           onChange={(v) => go('matches', v === 'confirmed' ? v : '')}
@@ -122,7 +126,7 @@ export function Matches() {
                       )}
                     </div>
                   </div>
-                  <span className="tag">{statusText(pair)}</span>
+                  <span className="tag">{statusText(pair, data.demoUsername)}</span>
                 </div>
                 {requestText(pair) && (
                   <p className="text-sm mb-4 font-medium text-[var(--green)]">{requestText(pair)}</p>
@@ -169,7 +173,7 @@ function Exchange({ pair, full = false }: { pair: Pair; full?: boolean }) {
 }
 
 export function SwapDetails({ pair }: { pair?: Pair }) {
-  const { repo, go, open, me } = useApp()
+  const { repo, go, open, me, data } = useApp()
   const { run, busy, error } = useAction()
   if (!pair)
     return (
@@ -183,7 +187,9 @@ export function SwapDetails({ pair }: { pair?: Pair }) {
   const completed = match.status === 'completed'
   return (
     <Modal
-      title={completed ? 'Swap completed' : pending ? 'Match details' : 'Swap confirmed'}
+      title={
+        completed ? 'Swap completed' : pending ? 'Match details' : confirmedLabel(data.demoUsername)
+      }
       wide
       busy={busy}
     >
