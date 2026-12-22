@@ -89,3 +89,14 @@ Tests performed: 23 graph, fixture and PostgreSQL checks, two browser journeys, 
 Test results: All passed. Reverse index changed the largest case from zero to 120 routes. Median 4.61 ms, p95 5.43 ms.  
 Known limitations: Bounded search does not guarantee a global optimum. Automated discovery uses explicit categories only. Multi-connection database stress and semantic alternatives remain open.  
 Next feature: Physical handoff and exchange state.
+
+## Phase 5 and 12 · Physical handovers
+
+Feature: Phase 5 and 12 · Physical handovers  
+Status: COMPLETED  
+Files changed: Migration 020, Handover, AreaDistance, LoopFinder, Matches, data adapters, handover and journey tests, README  
+Functionality implemented: Scheduled public meetup, approximate area distances, calendar export, arrival, optional temporary QR and manual supplier codes, cancellation before first receipt, dispute freeze and unanimous physical handover confirmation. Also enforced for bundles, mystery boxes and direct swaps.  
+Tests performed: 26 Node checks, expired code, replay, outsider and rollback tests, mobile and desktop journeys including timing, dispute and QR generation.  
+Test results: All 26 passed. Eight initial journeys passed. Fixed a missing confirmed bundle label and passed four more browser checks.  
+Known limitations: Camera QR reading uses the phone scanner with manual entry. Dispute resolution requires an operator. No real handover or email tested.  
+Next feature: Interactive network and live rooms.

@@ -140,10 +140,18 @@ function pendingSwap(state: Snapshot, uid: string, id: string) {
 }
 
 // Volatile fixture, never used as a fallback for a configured Supabase project.
-const spaces = new Map<string, { snapshot: Snapshot; listeners: Set<() => void> }>()
+const spaces = new Map<
+  string,
+  {
+    snapshot: Snapshot
+    listeners: Set<() => void>
+    codes: Map<string, { code: string; expires: number }>
+  }
+>()
 export function createDemo(seed = createSeed, name = newId()): Repository {
-  if (!spaces.has(name)) spaces.set(name, { snapshot: seed(), listeners: new Set() })
+  if (!spaces.has(name)) spaces.set(name, { snapshot: seed(), listeners: new Set(), codes: new Map() })
   const space = spaces.get(name)!
+  const codes = space.codes
   let userId = space.snapshot.uid
   function chooseUser(id: string) {
     userId = id
@@ -177,6 +185,14 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
     const state = structuredClone(space.snapshot)
     expire(state)
     const result = change(state, userId)
+    for (const m of state.matches)
+      if (m.status === 'pending') {
+        delete m.receipts
+        delete m.meeting
+        delete m.verified
+        delete m.arrived
+        delete m.disputed
+      }
     if (state.matches.some((m) => m.status === 'pending' && blocked(state, m.userIds)))
       throw Error('Exchange unavailable')
     space.snapshot = state
@@ -263,6 +279,7 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
       show(state)
     },
     async reset() {
+      codes.clear()
       const fresh = seed()
       chooseUser(fresh.uid)
       await write((state) => {
@@ -567,16 +584,70 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
         match.openedBy = [...new Set([...(match.openedBy ?? []), uid])]
       })
     },
-    complete(id) {
+    meet(reference, op, args) {
+      return write((state, uid) => {
+        const { match: m, items } = currentSwap(state, uid, reference.id)
+        if (m.status !== 'confirmed' || m.disputed || (m.revision ?? 1) !== (reference.revision ?? 1))
+          throw Error('Exchange unavailable or changed')
+        const key = (user: string) => m.id + ':' + (m.revision ?? 1) + ':' + user
+        if (op === 'code') {
+          const code = newId().slice(0, 12)
+          codes.set(key(uid), { code, expires: Date.now() + 300000 })
+          return code
+        }
+        if (op === 'verify') {
+          const supplier = m.userIds[(m.userIds.indexOf(uid) + 1) % m.userIds.length]
+          const found = codes.get(key(supplier))
+          if (
+            !found ||
+            found.expires <= Date.now() ||
+            found.code !== String(args.code).toLowerCase().trim()
+          )
+            throw Error('Incorrect or expired exchange code')
+          codes.delete(key(supplier))
+          m.verified = [...new Set([...(m.verified ?? []), uid])]
+        } else if (op === 'arrive') m.arrived = [...new Set([...(m.arrived ?? []), uid])]
+        else if (op === 'schedule' && !m.receipts?.length && !m.arrived?.length) {
+          const place = String(args.place ?? '').trim(),
+            time = Number(args.time)
+          if (place.length < 2 || place.length > 120 || !(time > Date.now()))
+            throw Error('Choose a public place and a future time')
+          m.meeting = { place, time }
+        } else if (op === 'cancel' && !m.receipts?.length) {
+          m.status = 'cancelled'
+          m.accepted = []
+          for (const item of items) {
+            item.status = 'active'
+            delete item.swapId
+            item.revision = (item.revision ?? 1) + 1
+          }
+        } else if (op === 'dispute' && String(args.reason ?? '').trim().length >= 3) m.disputed = true
+        else throw Error('Action unavailable')
+        m.updatedAt = Date.now()
+        return 'recorded'
+      })
+    },
+    complete(id, reference) {
       return write((state, uid) => {
         const { match, items } = currentSwap(state, uid, id)
         if (match.status !== 'confirmed') throw new Error('Everyone must accept first.')
+        if (
+          match.disputed ||
+          (reference &&
+            ((reference.revision ?? 1) !== (match.revision ?? 1) ||
+              reference.itemIds.join('/') !== match.itemIds.join('/')))
+        )
+          throw Error('Exchange unavailable or changed')
+        match.receipts = [...new Set([...(match.receipts ?? []), uid])]
+        match.updatedAt = Date.now()
+        if (!match.userIds.every((id) => match.receipts!.includes(id))) return false
         match.status = 'completed'
         match.updatedAt = Date.now()
         for (const item of items) {
           item.status = 'swapped'
           item.updatedAt = match.updatedAt
         }
+        return true
       })
     },
     rate(id, stars) {

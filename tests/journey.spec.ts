@@ -8,6 +8,18 @@ const navigate = (page: Page, name: string) =>
   page.getByRole('navigation').getByText(name, { exact: true }).click()
 const gallery = (page: Page) => page.locator('input[type=file]:not([capture]):not([multiple])')
 
+async function attest(page: Page) {
+  await button(page, 'Confirm handover').click()
+  await button(page, 'Confirm my handover').click()
+}
+async function confirmAs(page: Page, user: string, item: string) {
+  await button(page, 'Close').click()
+  await switchDemoUser(page, user)
+  await navigate(page, 'Matches')
+  await page.getByRole('button', { name: /^In progress/ }).click()
+  await page.getByRole('article').filter({ hasText: item }).getByRole('button').click()
+  await attest(page)
+}
 async function fitsScreen(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
@@ -75,11 +87,10 @@ test('two demo users match on the third choice, chat and confirm an exchange', a
   await button(page, 'Send proposal').click()
   await expect(page.getByRole('log')).toContainText('Library entrance')
   await button(page, 'View swap').click()
-  await button(page, 'Mark as completed').click()
-  await button(page, 'Complete swap').click()
+  await attest(page)
 
-  await expect(page.getByText(phone, { exact: true })).toBeVisible()
-  await switchTo('Min Khant')
+  await expect(page.getByRole('dialog')).toContainText('1 of 2 handovers')
+  await confirmAs(page, 'Min Khant', toy)
   await page.getByRole('button', { name: /^Swapped/ }).click()
   await expect(page.getByText(toy, { exact: true })).toBeVisible()
 })
@@ -316,8 +327,9 @@ test('Eco Garden grows on completion and respects reduced motion', async ({ page
   await navigate(page, 'Matches')
   await page.getByRole('button', { name: /^In progress/ }).click()
   await page.getByText('City Bike', { exact: true }).click()
-  await button(page, 'Mark as completed').click()
-  await button(page, 'Complete swap').click()
+  await attest(page)
+  await confirmAs(page, 'Min Khant', 'City Bike')
+  await switchDemoUser(page, 'Mia Park')
   await navigate(page, 'Profile')
   await expect(garden.getByRole('img', { name: 'A tiny sprout' })).toBeVisible()
   await expect(garden.getByRole('progressbar')).toHaveAttribute('value', '1')
@@ -361,9 +373,12 @@ test('Loop Finder opens a group chat and reserves three items only after everyon
   await invitation.getByRole('button').click()
   await button(page, 'Accept loop').click()
   await expect(modal).toHaveAccessibleName('Loop confirmed')
-  await button(page, 'Mark as completed').click()
-  await button(page, 'Complete swap').click()
-  await expect(page.getByText('Street Skateboard', { exact: true })).toBeVisible()
+  await attest(page)
+  await expect(modal).toContainText('1 of 3 handovers')
+  await confirmAs(page, 'Sam Rivera', 'Three-way swap')
+  await expect(modal).toContainText('2 of 3 handovers')
+  await confirmAs(page, 'Min Khant', 'Three-way swap')
+  await expect(page.getByRole('heading', { name: 'Instax Mini 11' })).toBeVisible()
 })
 
 test('Swap Room replaces the offer and clears approval from the previous pair', async ({ page }) => {
@@ -596,8 +611,10 @@ test('a bundle is dragged into a box and the whole trade completes with both app
   await expect(room).toContainText('Instax Mini 11')
   await fitsScreen(page)
   await button(page, 'Accept swap').click()
-  await button(page, 'Mark as completed').click()
-  await button(page, 'Complete swap').click()
+  await attest(page)
+  await confirmAs(page, 'Min Khant', '3-item bundle')
+  await switchDemoUser(page, 'Mia Park')
+  await page.getByRole('button', { name: /^Swapped/ }).click()
   await expect(page.getByRole('heading', { name: 'Acoustic Guitar' })).toBeVisible()
 })
 
@@ -671,8 +688,12 @@ test('a swipe reveals only the recipient’s completed gift and the reveal survi
   await page.getByText('Mystery box · Book', { exact: true }).click()
   await button(page, 'Accept swap').click()
   await expect(button(page, 'Unwrap gift')).toHaveCount(0)
-  await button(page, 'Mark as completed').click()
-  await button(page, 'Complete swap').click()
+  await attest(page)
+  await confirmAs(page, 'Alice Chen', 'Mystery box')
+  await button(page, 'Close').click()
+  await switchDemoUser(page, 'Min Khant')
+  await page.getByRole('button', { name: /^Swapped/ }).click()
+  await page.getByRole('heading', { name: 'Secret porcelain cup' }).click()
   const strip = page.locator('.tear-strip')
   await strip.waitFor()
   await expect(page.getByText('Surprise novel')).toHaveCount(0)

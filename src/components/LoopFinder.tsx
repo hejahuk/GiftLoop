@@ -1,3 +1,4 @@
+import { Handover } from './Handover'
 import { BeforeAfter } from '../components/BeforeAfter'
 import { useMemo, useState } from 'react'
 import {
@@ -329,11 +330,7 @@ export function LoopRoom({ pair, loop }: { pair: Pair; loop: Loop }) {
             </button>
           </div>
         )}
-        {match.status === 'confirmed' && (
-          <button className="btn" onClick={() => open({ kind: 'complete', id: match.id })}>
-            Mark as completed
-          </button>
-        )}
+        {match.status === 'confirmed' && <Handover pair={pair} />}
       </div>
     </Modal>
   )

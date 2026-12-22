@@ -88,7 +88,7 @@ Open a pending two-person match to see each person’s approval beside their off
 
 ## Loop Finder
 
-Open **Matches → Loop Finder** to see three-way swaps based on active listings and public wanted categories. Tap a handoff to see the item’s description and owner. **Accept & invite both** records your approval and opens a separate group chat. The other two people each accept or decline. All three items stay available until everyone agrees. Reserving them closes competing offers, and editing an item cancels the pending invitation. Each person can review the person they received their item from.
+Open **Matches → Loop Finder** to see circles of three to eight people based on active listings and public wanted categories. Tap a handoff to see the item’s description and owner. **Accept & invite both** records your approval and opens a separate group chat. The other two people each accept or decline. All three items stay available until everyone agrees. Reserving them closes competing offers, and editing an item cancels the pending invitation. Each person can review the person they received their item from.
 
 In Ready to Swap, try Emma → Alex → Daniel → Emma. Emma passes the bottle to Alex, Alex passes the headphones to Daniel, and Daniel passes the power bank to Emma. The invitation is optional, so the existing two-person matches still work. Older clients continue to receive two-person conversations only.
 
@@ -134,7 +134,7 @@ The deployed project is already provisioned. To reproduce on another project, ap
 
 ## Offline demo walkthrough
 
-With both environment values blank, open **Matches → Same city** as Min. Alice offers headphones for Min’s water bottle. Try **Message** and the calendar button to suggest a public meetup. Alice already accepted this example. Choose **View swap → Accept swap** to reserve the items, then **Mark as completed**. Open the item under **Swapped** to rate your partner.
+With both environment values blank, open **Matches → Same city** as Min. Alice offers headphones for Min’s water bottle. Try **Message** and the calendar button to suggest a public meetup. Alice already accepted this example. Choose **View swap → Accept swap** to reserve the items, then **Confirm handover** after the simulated physical meeting. Switch to Alice to confirm her side as well. Open the item under **Swapped** to rate your partner.
 
 For a fresh match, list a Toy as Min and select Mug, Backpack and Phone as wanted items. In the same tab, use **Profile → Switch demo user → Alice Chen**. Offer a Phone and request a Toy. Switch users to chat and approve from each side. **Profile → Reset demo** restores the sample data.
 
@@ -144,7 +144,7 @@ To test a one-sided request, reset the demo and offer Min’s **Monstera Plant**
 
 - The private Postgres tables hold profiles, preferences, read markers, listings, matches, chat and ratings. The RPCs derive identity from `auth.uid()`. Clients cannot directly modify the private tables. Each participant sees their own messages and rating submissions, plus profile score averages and counts.
 - App users, including guests, can see active listings, wanted categories and the owner’s name, photo, general location and aggregate rating. The snapshot returns the full list of exact selections only to the listing owner. Requests and chats are visible to the participants.
-- A save checks categories and exact selections, prevents self-matches and deduplicates sorted item pairs. Editing starts fresh approvals. Sending an offer from Explore leaves approvals on other pairs intact. The second approval reserves both items in a transaction and cancels competing matches. Either person can complete a swap. Each can rate the other once.
+- A save checks categories and exact selections, prevents self-matches and deduplicates sorted item pairs. Editing starts fresh approvals. Sending an offer from Explore leaves approvals on other pairs intact. The second approval reserves both items in a transaction and cancels competing matches. Each person must confirm their own physical handover before completion. Each can rate the other once.
 - The database serializes catalog changes with an advisory lock. Realtime sends a shared catalog revision for listing changes and private updates for requests and chats. Clients refresh their filtered snapshot, with a 30-second refresh to cover missed events. Each snapshot includes the active catalog, so this design targets small hackathon groups.
 - Images are resized to JPEG and uploaded to a private Supabase Storage bucket. Signed-in users can access listing and profile photos. Chat photos require match membership. Signed URLs grant anyone with the URL access for up to an hour. Deleting a listing does not erase uploaded files. Review existing Storage policies, guest cleanup, quotas and abuse protections before opening a public service.
 - Same city compares the final comma-separated part of the general location. Enter a city or “Neighborhood, City”. No GPS is needed.

@@ -315,7 +315,25 @@ function configure(): Repository {
       if (error) throw Error(error.message)
       await reload()
     },
-    complete: (id) => decide('complete', id),
+    async meet(match, op, args) {
+      const { data, error } = await client.rpc('giftloop_meet', {
+        op,
+        args: { ...args, id: match.id, revision: match.revision ?? 1 },
+      })
+      if (error) throw Error(error.message)
+      if (op !== 'code') await reload()
+      return data
+    },
+    async complete(id, match) {
+      if (!match) throw Error('Review the exchange first.')
+      const { data, error } = await client.rpc('giftloop_meet', {
+        op: 'receipt',
+        args: { id, revision: match.revision ?? 1, items: match.itemIds },
+      })
+      if (error) throw Error(error.message)
+      await reload()
+      return data === 'completed'
+    },
     async rate(id, stars) {
       await change('rate', { id, stars })
     },

@@ -38,7 +38,13 @@ export type Listing = ListingInput & {
   updatedAt: number
   swapId?: string
 }
+export type MeetOp = 'schedule' | 'arrive' | 'dispute' | 'cancel' | 'code' | 'verify'
 export type Match = {
+  receipts?: string[]
+  arrived?: string[]
+  verified?: string[]
+  disputed?: boolean
+  meeting?: { place: string; time: number }
   id: string
   itemIds: string[]
   userIds: string[]
@@ -104,7 +110,8 @@ export interface Repository {
   accept(id: string, revision?: number): Promise<void>
   decline(id: string): Promise<void>
   unwrap(id: string): Promise<void>
-  complete(id: string): Promise<void>
+  meet(match: Match, op: MeetOp, args: Record<string, unknown>): Promise<string>
+  complete(id: string, match?: Match): Promise<boolean>
   rate(id: string, stars: number): Promise<void>
   sendMessage(matchId: string, text: string, photo?: string): Promise<void>
   upload(
