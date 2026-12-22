@@ -1,0 +1,75 @@
+.eco-garden {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 20px;
+  background: #edf5e7;
+  box-shadow: 0 0 0 1px #dcead9;
+  color: var(--green);
+}
+.eco-garden > div {
+  width: 59%;
+  padding: 20px 0 19px clamp(18px, 4vw, 26px);
+}
+.eco-garden h2 {
+  color: var(--deep);
+}
+.eco-garden p {
+  margin-block: 6px 13px;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  max-width: 26ch;
+  text-wrap: pretty;
+}
+.eco-garden > svg {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 42%;
+  height: 100%;
+  z-index: -1;
+}
+.garden-progress {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.garden-progress progress {
+  flex: 1;
+  min-width: 0;
+  max-width: 152px;
+  height: 7px;
+  appearance: none;
+  border: none;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #d1e4cb;
+  color: #337451;
+}
+.garden-progress progress::-webkit-progress-bar {
+  background: transparent;
+}
+.garden-progress progress::-webkit-progress-value {
+  background: currentColor;
+  border-radius: 10px;
+}
+.garden-progress progress::-moz-progress-bar {
+  background: currentColor;
+  border-radius: 10px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .garden-growth {
+    transform-box: fill-box;
+    transform-origin: bottom center;
+    animation: garden-grow 0.4s ease-out;
+  }
+  @keyframes garden-grow {
+    from {
+      transform: scale(0.9);
+      opacity: 0.6;
+    }
+  }
+}

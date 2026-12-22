@@ -1,4 +1,5 @@
 import { DemoAccounts } from '../components/DemoAccounts'
+import { EcoGarden } from '../components/EcoGarden'
 import { GoogleSignIn } from '../components/GoogleSignIn'
 import { Score } from '../components/Rating'
 import { useState } from 'react'
@@ -43,43 +44,45 @@ export function ProfilePage() {
         <h1>Profile</h1>
       </div>
       <div className="grid gap-[18px] md:grid-cols-2">
-        <section className="panel md:flex md:flex-col md:justify-center">
-          <div className="flex items-center gap-4 md:flex-col md:text-center md:pt-3">
-            <Avatar person={me} size={80} />
-            <div className="min-w-0 [overflow-wrap:anywhere]">
-              <h2>{me.name}</h2>
-              <p className="muted mt-1 flex items-start gap-1 text-sm md:justify-center">
-                <MapPin size={15} className="mt-0.5 shrink-0" />
-                {me.location || 'Add your location'}
-              </p>
-              <Score person={me} />
+        <div className="stack">
+          <section className="panel @container md:flex md:flex-col md:grow md:justify-center">
+            <div className="mb-5 flex flex-col gap-5 @md:flex-row @md:items-center @md:justify-between">
+              <div className="flex min-w-0 items-center gap-4">
+                <Avatar person={me} size={80} />
+                <div className="min-w-0 [overflow-wrap:anywhere]">
+                  <h2>{me.name}</h2>
+                  <p className="muted mt-1 flex items-start gap-1 text-sm">
+                    <MapPin size={15} className="mt-0.5 shrink-0" />
+                    {me.location || 'Add your location'}
+                  </p>
+                  <Score person={me} />
+                </div>
+              </div>
+
+              {data.demoUsername ? (
+                <button className="btn small" onClick={() => open({ kind: 'user' })}>
+                  <UsersRound size={17} /> Switch Demo User
+                </button>
+              ) : (
+                <button className="btn outline small" onClick={() => open({ kind: 'profile' })}>
+                  <Pencil size={16} /> Edit profile
+                </button>
+              )}
             </div>
-          </div>
-          <div className="my-5 flex justify-center">
-            {data.demoUsername ? (
-              <button className="btn small max-md:w-full" onClick={() => open({ kind: 'user' })}>
-                <UsersRound size={17} /> Switch Demo User
+            <div className="border-t border-[var(--line)] pt-2">
+              <button className="row-link" onClick={() => go('items')}>
+                <PackageOpen size={20} /> Active listings{' '}
+                <span className="muted ml-auto">{active}</span>
+                <ChevronRight size={17} />
               </button>
-            ) : (
-              <button
-                className="btn outline small max-md:w-full"
-                onClick={() => open({ kind: 'profile' })}
-              >
-                <Pencil size={16} /> Edit profile
+              <button className="row-link" onClick={() => go('items', 'swapped')}>
+                <History size={20} /> Swap history <span className="muted ml-auto">{swapped}</span>
+                <ChevronRight size={17} />
               </button>
-            )}
-          </div>
-          <div className="border-t border-[var(--line)] pt-2">
-            <button className="row-link" onClick={() => go('items')}>
-              <PackageOpen size={20} /> Active listings <span className="muted ml-auto">{active}</span>
-              <ChevronRight size={17} />
-            </button>
-            <button className="row-link" onClick={() => go('items', 'swapped')}>
-              <History size={20} /> Swap history <span className="muted ml-auto">{swapped}</span>
-              <ChevronRight size={17} />
-            </button>
-          </div>
-        </section>
+            </div>
+          </section>
+          <EcoGarden />
+        </div>
         <div className="stack">
           <section className="panel">
             <h2 className="mb-2">In-app notifications</h2>

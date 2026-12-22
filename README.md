@@ -82,6 +82,10 @@ Serve `/oauth-callback.html` as a static file at the app origin. Allow the sign-
 
 Refreshing as a guest creates a new guest identity. Guest listings remain in Supabase but the old guest loses access. Google sign-in switches accounts and does not transfer guest listings. Sign in before posting to retain access. This migration starts with empty live tables. It does not import or erase data left by older browser or Firebase versions.
 
+## Eco Garden
+
+Open **Profile** to see your garden. Completed swaps count once each. The illustration changes from a packet of seeds to a sprout, a leafy plant, flowers and finally a garden at 0, 1, 5, 10 and 50 swaps. Pending and arranged swaps start growing your garden only after completion. The brief growth animation follows the system’s reduced-motion setting.
+
 ## Explore and exact requests
 
 1. Open **Explore** to browse other people’s active listings. Search by item, category, name or location, or use **Same city**. Choose a listing, select one of your active items and tap **Send request**. **List a new item to offer** opens the editor with that listing already selected.
