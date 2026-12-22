@@ -1,0 +1,279 @@
+.lobby-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 24px;
+}
+.lobby-side,
+.stage-area,
+.proposal,
+.offer-form,
+.picks,
+.rounds {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.live-panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.25rem;
+}
+.create-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--mint);
+  border-radius: 16px;
+  padding: 8px 16px;
+  overflow: hidden;
+}
+.create-heading img {
+  width: 38%;
+  max-width: 165px;
+}
+.create-heading h2 {
+  font-size: clamp(1.4rem, 2.5vw, 1.85rem);
+}
+.room-scope button {
+  flex: 1;
+  justify-content: center;
+}
+.join-line {
+  display: flex;
+  gap: 10px;
+}
+.join-line input {
+  letter-spacing: 0.12em;
+}
+.join-invite {
+  width: min(100%, 460px);
+  margin: 24px auto;
+}
+.room-row,
+.room-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.room-row > span,
+.room-header > div {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+.room-header {
+  margin: 20px 0;
+}
+.room-row small,
+.room-header > span,
+.rounds small,
+.invite small {
+  color: var(--muted);
+  font-size: 0.845rem;
+}
+button.room-row {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+}
+button.room-row[aria-pressed='true'],
+button.room-row:hover {
+  background: var(--mint);
+  border-color: #ac9eeb;
+}
+.room-row i {
+  border-radius: 50%;
+  background: var(--green);
+  color: white;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 29px;
+  height: 29px;
+  font-weight: bold;
+  font-style: normal;
+}
+.picks {
+  gap: 8px;
+}
+.proposal {
+  background: #e3f7ee;
+  padding: 15px;
+  border-radius: 16px;
+}
+.proposal p {
+  color: #164838;
+}
+.how,
+.rounds details {
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+.how summary,
+.rounds summary {
+  color: var(--deep);
+  cursor: pointer;
+  font-weight: 700;
+  padding: 8px 0;
+}
+.rounds p {
+  padding: 7px 0;
+}
+.invite {
+  background: #e9e5ff;
+  border-radius: 21px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 16px;
+}
+.invite svg:first-child {
+  border-radius: 8px;
+  max-width: 46%;
+}
+.invite strong {
+  font-family: var(--heading);
+  letter-spacing: 0.06em;
+  font-size: clamp(1.06rem, 2vw, 1.55rem);
+  color: var(--deep);
+}
+.invite > div {
+  display: grid;
+  min-width: 0;
+}
+.projector.big .invite > svg {
+  height: auto;
+  width: 220px;
+}
+.projector.big .invite strong {
+  font-size: clamp(1rem, 2.1vw, 2rem);
+}
+.feedback {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.feedback:empty {
+  display: none;
+}
+.transfer {
+  border-radius: 22px;
+  background: #352378;
+  color: white;
+  text-align: center;
+  padding: 18px;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+}
+.transfer span {
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.transfer > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin: 10px 0;
+}
+.transfer strong {
+  font-size: 1.35rem;
+  color: #ffedaf;
+}
+.transfer img {
+  width: 86px;
+}
+.transfer p {
+  margin-bottom: 8px;
+}
+.transfer small {
+  color: #e4ddff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .transfer.flying img {
+    animation: send-across 3s ease-in-out both;
+  }
+  @keyframes send-across {
+    0%,
+    100% {
+      transform: none;
+    }
+    43%,
+    49% {
+      transform: translateX(110vw) rotate(30deg);
+      opacity: 0;
+    }
+    50%,
+    55% {
+      transform: translateX(-110vw) rotate(-30deg);
+      opacity: 0;
+    }
+  }
+}
+@media (min-width: 801px) {
+  .session .stage-area {
+    position: sticky;
+    top: 16px;
+  }
+  .session .theatre {
+    max-height: min(54vh, 500px);
+  }
+  .transferring .theatre {
+    max-height: 42vh;
+  }
+}
+@media (max-width: 800px) {
+  .lobby-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .lobby-grid .lobby-side {
+    display: contents;
+  }
+  .enter-room {
+    grid-row: 1;
+  }
+  .room-header {
+    margin: 16px 0;
+  }
+  .room-header > span {
+    font-size: 0.76rem;
+  }
+  .session .stage-area,
+  .session .lobby-side {
+    display: contents;
+  }
+  .session .invite {
+    grid-row: 1;
+  }
+  .session .feedback {
+    grid-row: 2;
+  }
+  .session .how {
+    grid-row: 7;
+  }
+  .session.transferring .transfer {
+    grid-row: 1;
+  }
+  .session .theatre {
+    height: clamp(290px, 72cqw, 400px);
+  }
+  .create-heading {
+    padding: 12px;
+  }
+  .create-heading img {
+    width: 34%;
+  }
+  .live-panel .room-scope button {
+    font-size: 0.78rem;
+    padding: 9px 4px;
+  }
+}

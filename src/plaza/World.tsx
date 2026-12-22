@@ -258,7 +258,9 @@ export function World({ network, theme = 'plaza', start, offset = 0, me, choose 
           </div>
           {choose && current.id !== me && current.gift && (
             <button className="btn small outline" onClick={() => choose(current)}>
-              Choose gift
+              {me && people.find((p) => p.id === me)?.wants.includes(current.id)
+                ? 'Remove pick'
+                : 'Choose gift'}
             </button>
           )}
         </div>

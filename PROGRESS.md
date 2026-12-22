@@ -122,3 +122,14 @@ Tests performed: TypeScript, Playwright at desktop and phone widths, component s
 Test results: Six new checks passed. Corrected desktop nav alignment and preserved simulator labelling on mobile.<br>
 Known limitations: No physical phone or projector test. The eight scenes use simulated exchanges.<br>
 Next feature: Server-authoritative live sessions and cross-device timing.
+
+## Live rooms
+
+Feature: Room lifecycle, exact gift preferences and timed transfer<br>
+Status: TESTING<br>
+Files changed: src/plaza, src/data, supabase/migrations/021_plaza.sql, Playwright configuration, session and room tests, README and architecture<br>
+Functionality implemented: Private and public rooms, invitations, projector, choices, host controls and migration, room history, server-side matching and confirmation, same-tab guest reload, synchronized reveal and optional audio and vibration.<br>
+Tests performed: Production build, npm test, test:oauth and test:e2e, targeted session storage checks.<br>
+Test results: Build passed, 88 unit and database tests passed, 10 simulated sign-in checks passed, 72 browser checks passed. An opt-in three-browser rehearsal is included for a configured server.<br>
+Known limitations: Up to eight seats including the host. Offers are room-only names. No camera mapping of physical screens or hardware tests. A lazy Three.js chunk exceeds the build warning threshold.<br>
+Next feature: Verify the configured deployment and stop at this checkpoint.

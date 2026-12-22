@@ -83,6 +83,7 @@ export type Snapshot = {
 }
 export type EmailAction = 'login' | 'register' | 'verify' | 'forgot' | 'reset'
 export interface Repository {
+  plaza?: import('../plaza/room').Plaza
   personal?(
     op: 'preferences' | 'report' | 'block' | 'unblock',
     args: Record<string, unknown>,
