@@ -1,4 +1,5 @@
 import { EmailAccess } from './components/EmailAccess'
+import { discover, ringKey, loopIds } from './data/loops'
 import { IncomingOffer } from './components/IncomingOffer'
 import { MatchCelebration } from './components/MatchCelebration'
 import { useEffect, useState, useRef } from 'react'
@@ -196,6 +197,15 @@ function Workspace({ repo, data }: { repo: Repository; data: Snapshot }) {
         fresh.find((p) => !!p.match.requestedBy && !p.loop),
       )
       return
+    }
+    if (me.notifyMatches && before.uid === data.uid) {
+      const routes = (snapshot: Snapshot) =>
+        discover(snapshot, { viewer: me.id, min: 3, max: 8, limit: 12 }).loops.map((r) =>
+          ringKey(loopIds(r)),
+        )
+      const old = new Set(routes(before))
+      if (routes(data).some((k) => !old.has(k)))
+        toast('A new circular exchange is available in Loop Finder.')
     }
     const last = data.messages.at(-1)
     if (

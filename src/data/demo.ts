@@ -1,3 +1,4 @@
+import { canLoop } from './loops'
 import { categories, conditions, valueBands } from './categories'
 import { canMatch, matchId } from './matching'
 import { createSeed } from './seed'
@@ -114,17 +115,6 @@ function resolveItems(state: Snapshot, ids: Match['itemIds']) {
   })
 }
 
-function canLoop(items: Listing[]) {
-  return (
-    items.length === 3 &&
-    !items.some((item) => item.mystery) &&
-    new Set(items.map((item) => item.ownerId)).size === 3 &&
-    items.every(
-      (item, i) => item.status === 'active' && item.wants.includes(items[(i + 1) % 3].category),
-    )
-  )
-}
-
 function currentSwap(state: Snapshot, uid: string, id: string) {
   const match = state.matches.find((m) => m.id === id && m.userIds.includes(uid))
   if (match?.status !== 'pending' && match?.status !== 'confirmed') {
@@ -136,7 +126,7 @@ function currentSwap(state: Snapshot, uid: string, id: string) {
       ? items.every((item) => item.status === 'reserved' && item.swapId === id)
       : match.userIds.length === 2 && items.length > 2
         ? items.every((i) => i.status === 'active' && match.userIds.includes(i.ownerId))
-        : items.length === 3
+        : items.length >= 3
           ? canLoop(items)
           : canMatch(items[0], items[1])
   if (!valid) throw new Error('One of these items is no longer available.')
@@ -482,22 +472,22 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
         return id
       })
     },
-    proposeLoop(itemIds, itemRevisions = [1, 1, 1]) {
+    proposeLoop(itemIds, itemRevisions = itemIds.map(() => 1)) {
       return write((state, uid) => {
         const items = resolveItems(state, itemIds)
         if (!canLoop(items) || items[0].ownerId !== uid) {
-          throw new Error('Choose three active listings that match in a loop, starting with yours.')
+          throw new Error('Choose 3 to 8 active listings that match in a loop, starting with yours.')
         }
         if (
-          itemRevisions.length !== 3 ||
+          itemRevisions.length !== items.length ||
           items.some((item, i) => (item.revision ?? 1) !== itemRevisions[i])
         )
           throw new Error('A listing changed. Review the loop again.')
         // Rotating the cycle preserves who receives which item. Sorting all
         // three would collapse two different directions into the same swap.
         const start = itemIds.indexOf([...itemIds].sort()[0])
-        const [a, b, c] = [...items.slice(start), ...items.slice(0, start)]
-        const id = [a.id, b.id, c.id].join('_')
+        const ring = [...items.slice(start), ...items.slice(0, start)]
+        const id = ring.map((x) => x.id).join('_')
         const previous = state.matches.find((match) => match.id === id)
         if (previous?.status === 'pending') return id
         if (previous && previous.status !== 'cancelled') {
@@ -507,8 +497,8 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
         const proposal: Match = {
           id,
           revision: previous ? (previous.revision ?? 1) + 1 : 1,
-          itemIds: [a.id, b.id, c.id],
-          userIds: [a.ownerId, b.ownerId, c.ownerId],
+          itemIds: ring.map((x) => x.id),
+          userIds: ring.map((x) => x.ownerId),
           requestedBy: uid,
           accepted: [uid],
           status: 'pending',

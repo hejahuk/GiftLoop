@@ -1,3 +1,4 @@
+import { loopLabel } from '../data/loops'
 import { demoTrades, EarlierTrades } from '../components/DemoTrades'
 import { BeforeAfter } from '../components/BeforeAfter'
 import { ItemSpin } from '../components/ItemSpin'
@@ -38,7 +39,8 @@ function confirmedLabel(demoUsername?: string | null) {
 function statusText({ match, partner, mine }: Pair, demoUsername?: string | null) {
   if (match.status === 'completed') return 'Swap completed'
   if (match.status === 'confirmed') return confirmedLabel(demoUsername)
-  if (match.userIds.length === 3) return match.accepted.length + ' of 3 accepted'
+  if (match.userIds.length > 2)
+    return match.accepted.length + ' of ' + match.userIds.length + ' accepted'
   if (match.accepted.includes(mine.ownerId)) return 'Waiting for ' + firstName(partner)
   if (match.accepted.includes(partner.id)) return firstName(partner) + ' accepted'
   if (match.requestedBy) return match.requestedBy === partner.id ? 'Swap request' : 'Sent request'
@@ -54,7 +56,7 @@ export function Matches() {
       p.match.status === 'pending' &&
       (!local ||
         (sameCity(me.location, p.partner.location) &&
-          (!p.loop || sameCity(me.location, p.loop[2].person.location)))),
+          (!p.loop || p.loop.every((m) => sameCity(me.location, m.person.location))))),
   )
   const { earlier, grouped } = demoTrades(pairs, data.demoUsername)
   const confirmed = pairs.filter((p) => p.match.status === 'confirmed' && !grouped.has(p.match.id))
@@ -137,7 +139,7 @@ export function Matches() {
                     <div className="min-w-0">
                       <strong className="block truncate">{swapNames(pair)}</strong>
                       {pair.loop ? (
-                        <div className="text-xs muted">Three-way swap</div>
+                        <div className="text-xs muted">{loopLabel(pair.loop.length)}</div>
                       ) : (
                         pair.partner.location && (
                           <div className="truncate text-xs muted">{pair.partner.location}</div>

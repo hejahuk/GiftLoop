@@ -9,7 +9,7 @@ import {
   Infinity as LoopIcon,
   MessageCircle,
 } from 'lucide-react'
-import { findLoops, loopIds, type Loop } from '../data/loops'
+import { loopLabel, rank, discover, loopIds, type Loop } from '../data/loops'
 import { firstName, type Pair, useApp } from '../state'
 import { Empty, ErrorNotice, Modal, Picture, Spinner, useAction } from './Common'
 import { RatePartner } from './Rating'
@@ -17,12 +17,12 @@ import './loops.css'
 
 function useLoops(local: boolean) {
   const { data } = useApp()
-  return useMemo(() => findLoops(data, local), [data, local])
+  return useMemo(() => discover(data, { viewer: data.uid, min: 3, max: 8, local }), [data, local])
 }
 
 export function LoopEntry({ local }: { local: boolean }) {
   const { open } = useApp()
-  const loops = useLoops(local)
+  const { loops, truncated } = useLoops(local)
   return (
     <button
       className={'loop-entry' + (loops.length ? ' available' : '')}
@@ -35,8 +35,13 @@ export function LoopEntry({ local }: { local: boolean }) {
         <strong>Loop Finder</strong>
         <span className="block text-sm">
           {loops.length
-            ? loops.length + ' possible three-way ' + (loops.length === 1 ? 'swap' : 'swaps')
-            : 'How three-way swaps work'}
+            ? loops.length +
+              (truncated ? '+' : '') +
+              ' possible circular ' +
+              (loops.length === 1 ? 'swap' : 'swaps')
+            : truncated
+              ? 'Search limit reached'
+              : 'How circular swaps work'}
         </span>
       </span>
       {loops.length > 0 && (
@@ -55,6 +60,18 @@ const nameOf = (loop: Loop, index: number) => (index === 0 ? 'You' : firstName(l
 
 // The arrows follow the items: you → recipient → supplier → you.
 function Diagram({ loop, accepted = [] }: { loop: Loop; accepted?: string[] }) {
+  if (loop.length !== 3)
+    return (
+      <div className="large-ring" aria-hidden>
+        {[loop[0], ...loop.slice(1).reverse()].map((m) => (
+          <div key={m.item.id}>
+            <Picture src={m.item.photo} alt="" />
+            <strong>{firstName(m.person)}</strong>
+            <ArrowRight size={16} />
+          </div>
+        ))}
+      </div>
+    )
   return (
     <div className="loop-diagram" aria-hidden>
       <div>
@@ -89,39 +106,43 @@ function Diagram({ loop, accepted = [] }: { loop: Loop; accepted?: string[] }) {
 function RouteList({ loop, accepted }: { loop: Loop; accepted?: string[] }) {
   return (
     <div className="loop-legs">
-      {[0, 2, 1].map((i) => {
-        const { person, item } = loop[i]
-        const ready = accepted?.includes(person.id)
-        return (
-          <details key={item.id}>
-            <summary>
-              <span className="min-w-0">
-                <span className="flex gap-1 items-center text-sm muted">
-                  <span className="truncate">{nameOf(loop, i)}</span>
-                  <ArrowRight size={14} aria-label="gives to" />
-                  <span className="truncate">{nameOf(loop, (i + 2) % 3)}</span>
+      {loop
+        .map((_, k) => (loop.length - k) % loop.length)
+        .map((i) => {
+          const { person, item } = loop[i]
+          const ready = accepted?.includes(person.id)
+          return (
+            <details key={item.id}>
+              <summary>
+                <span className="min-w-0">
+                  <span className="flex gap-1 items-center text-sm muted">
+                    <span className="truncate">{nameOf(loop, i)}</span>
+                    <ArrowRight size={14} aria-label="gives to" />
+                    <span className="truncate">
+                      {nameOf(loop, (i + loop.length - 1) % loop.length)}
+                    </span>
+                  </span>
+                  <strong>{item.name}</strong>
                 </span>
-                <strong>{item.name}</strong>
-              </span>
-              {accepted && (
-                <span className={'loop-ready' + (ready ? ' yes' : '')}>
-                  {ready ? 'Accepted' : 'Reviewing'}
-                </span>
-              )}
-              <ChevronRight size={17} />
-            </summary>
-            <div className="loop-info">
-              <Picture src={item.photo} alt={item.name} />
-              <div>
-                <strong>{person.name}</strong>
-                {person.location && <p className="muted">{person.location}</p>}
-                <p className="mt-2">{item.condition}</p>
-                <p className="whitespace-pre-line">{item.description}</p>
+                {accepted && (
+                  <span className={'loop-ready' + (ready ? ' yes' : '')}>
+                    {ready ? 'Accepted' : 'Reviewing'}
+                  </span>
+                )}
+                <ChevronRight size={17} />
+              </summary>
+              <div className="loop-info">
+                <Picture src={item.photo} alt={item.name} />
+                <div>
+                  <strong>{person.name}</strong>
+                  {person.location && <p className="muted">{person.location}</p>}
+                  <p className="mt-2">{item.condition}</p>
+                  <p className="whitespace-pre-line">{item.description}</p>
+                </div>
               </div>
-            </div>
-          </details>
-        )
-      })}
+            </details>
+          )
+        })}
     </div>
   )
 }
@@ -135,7 +156,7 @@ function loopKey(loop: Loop) {
 export function LoopFinder({ local }: { local: boolean }) {
   const { go, open, repo, toast, items } = useApp()
   const { busy, run, error, setError } = useAction()
-  const loops = useLoops(local)
+  const { loops, truncated } = useLoops(local)
   // A realtime update must never replace the offer under a user's finger.
   const [selected, setSelected] = useState(() => loops[0] && loopKey(loops[0]))
   const index = loops.findIndex((l) => loopKey(l) === selected)
@@ -176,13 +197,14 @@ export function LoopFinder({ local }: { local: boolean }) {
             </button>
           }
         >
-          In a three-way swap, you give to one person and get something from another. Pick wanted
-          categories on your listing so we can connect all three.
+          {truncated && 'Large inventory. Try the same city filter. '}In a three-way swap, you give to
+          one person and get something from another. Pick wanted categories on your listing so we can
+          connect all three.
         </Empty>
       ) : (
         <div className="modal-body stack loop-body">
           <div className="flex items-center justify-between gap-3">
-            <h3>Three-way swap</h3>
+            <h3>{loopLabel(loop.length)}</h3>
             {loops.length > 1 && (
               <div className="flex items-center text-sm">
                 <button
@@ -210,9 +232,23 @@ export function LoopFinder({ local }: { local: boolean }) {
           <Diagram loop={loop} key={loopIds(loop).join('/')} />
           <RouteList loop={loop} key={'legs-' + loopIds(loop).join('/')} />
           <p className="muted text-sm">
-            You’ll accept this trade and invite {nameOf(loop, 1)} and {nameOf(loop, 2)} to a group chat.
-            All three must accept to reserve the items.
+            You receive {loop[1].item.name} from {nameOf(loop, 1)} and give {loop[0].item.name} to{' '}
+            {nameOf(loop, loop.length - 1)}. Everyone must accept before reservation.
           </p>
+          <details className="access">
+            <summary>Why this loop?</summary>
+            {loop.map((a, i) => {
+              const b = loop[(i + 1) % loop.length]
+              return (
+                <p key={a.item.id}>
+                  {a.person.name} receives {b.item.category} · choice {rank(a, b)}
+                </p>
+              )
+            })}
+            <p className="muted text-sm">
+              Higher choices, nearby handoffs and listings that have waited longer move up the list.
+            </p>
+          </details>
           <ErrorNotice error={error} />
           <button
             className="btn"
@@ -228,7 +264,8 @@ export function LoopFinder({ local }: { local: boolean }) {
               })
             }
           >
-            {busy ? <Spinner /> : <LoopIcon size={21} />} Accept &amp; invite both
+            {busy ? <Spinner /> : <LoopIcon size={21} />}{' '}
+            {loop.length === 3 ? 'Accept & invite both' : 'Accept & invite group'}
           </button>
         </div>
       )}
@@ -245,12 +282,14 @@ export function LoopRoom({ pair, loop }: { pair: Pair; loop: Loop }) {
   const complete = match.status === 'completed'
   return (
     <Modal
-      title={pending ? 'Three-way swap' : complete ? 'Loop completed' : 'Loop confirmed'}
+      title={pending ? loopLabel(loop.length) : complete ? 'Loop completed' : 'Loop confirmed'}
       busy={busy}
     >
       <div className="modal-body stack loop-body">
         <div className="flex gap-2 items-center justify-between">
-          <strong className="text-[var(--green)]">{match.accepted.length} of 3 accepted</strong>
+          <strong className="text-[var(--green)]">
+            {match.accepted.length} of {loop.length} accepted
+          </strong>
           <button className="btn small outline" disabled={busy} onClick={() => go('chats', match.id)}>
             <MessageCircle size={16} />
             {complete ? 'Chat history' : 'Group chat'}
@@ -266,8 +305,8 @@ export function LoopRoom({ pair, loop }: { pair: Pair; loop: Loop }) {
         ) : (
           <p className="text-sm muted" role="status">
             {pending
-              ? 'All three people must accept. Until then, each item stays available for other swaps.'
-              : 'All three items are reserved. Arrange a time to meet together in a public place.'}
+              ? 'All participants must accept. Until then, each item stays available for other swaps.'
+              : 'All items are reserved. Arrange a time to meet together in a public place.'}
           </p>
         )}
         <ErrorNotice error={error} />

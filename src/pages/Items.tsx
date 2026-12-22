@@ -1,3 +1,4 @@
+import { loopLabel } from '../data/loops'
 import { Scanner } from '../components/Scanner'
 import { draft } from '../data/drafts'
 import { ListingOptions, Specs, Availability } from '../components/ListingOptions'
@@ -408,7 +409,7 @@ export function ItemDetails({ item }: { item: Listing }) {
             onClick={() => open({ kind: 'swap', id: match.id })}
           >
             <Picture src={theirs.photo} className="thumbnail" alt="" />
-            {loop ? 'Three-way swap for' : 'Match with'} {theirs.name}
+            {loop ? loopLabel(loop.length) + ' for' : 'Match with'} {theirs.name}
             <ArrowRight size={18} />
           </button>
         ))}

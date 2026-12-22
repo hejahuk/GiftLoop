@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "benchmark": "tsx scripts/benchmark.ts",
     "test": "tsx --test tests/*.test.ts",
     "test:e2e": "playwright test",
     "deploy": "npm run build && firebase deploy --only hosting",

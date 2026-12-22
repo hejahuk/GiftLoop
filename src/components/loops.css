@@ -214,3 +214,33 @@
     }
   }
 }
+
+.large-ring {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  background: var(--mint);
+  padding: 15px;
+  border-radius: var(--radius);
+}
+.large-ring > div {
+  display: grid;
+  grid-template-columns: 68px auto;
+  gap: 6px;
+  align-items: center;
+  overflow: hidden;
+}
+.large-ring img {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.large-ring strong {
+  font-size: 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  grid-row: 2;
+}

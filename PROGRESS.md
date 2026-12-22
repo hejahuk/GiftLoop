@@ -78,3 +78,14 @@ Tests performed: Actual MediaPipe inference on a laptop photo, simulated missing
 Test results: 4/4 passed after prioritizing central confident objects over the table beneath them.  
 Known limitations: Limited object vocabulary. Blur and colour are heuristics. Brand recognition, semantic embeddings and background removal remain open. Model and WASM load on demand.  
 Next feature: Variable-length exchange graph.
+
+## Phase 5 · Directed graph and reservations
+
+Feature: Phase 5 · Directed graph and reservations  
+Status: COMPLETED  
+Files changed: src/data/loops, demo, types, state, App, LoopFinder, pages, migration 019, benchmark and rings tests, docs/PERFORMANCE.md  
+Functionality implemented: Bounded indexed cycle discovery, preference scoring, disjoint allocation, generalized SQL consent, route explanations, automatic recalculation and in-app alert. Preserved exact requests and bundle paths.  
+Tests performed: 23 graph, fixture and PostgreSQL checks, two browser journeys, generated benchmarks from 100 to 10,000 listings.  
+Test results: All passed. Reverse index changed the largest case from zero to 120 routes. Median 4.61 ms, p95 5.43 ms.  
+Known limitations: Bounded search does not guarantee a global optimum. Automated discovery uses explicit categories only. Multi-connection database stress and semantic alternatives remain open.  
+Next feature: Physical handoff and exchange state.
