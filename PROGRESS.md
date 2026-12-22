@@ -1,6 +1,6 @@
 # GiftLoop verification log
 
-Entries describe the tested scope only. COMPLETED applies to the named increment. Provider and physical-device work are tracked separately. The checkpoint is on the GitHub branch `upgrade/giftloop`. The default branch and hosted services remain unchanged.
+Entries describe the tested scope only. COMPLETED applies to the named increment. Provider and physical-device work are tracked separately. Release notes below describe the merges into `main`, the website, database migrations and Android packages.
 
 ## Baseline
 
@@ -148,18 +148,18 @@ Next feature: Paused at the requested push checkpoint.
 ## Village listings and consent
 
 Feature: Live room gift details and connections to real marketplace listings<br>
-Status: TESTING<br>
+Status: COMPLETED<br>
 Files changed: supabase/migrations/022_village.sql, src/plaza, tests/rooms.test.ts, tests/shared-db.ts<br>
 Functionality implemented: Share a current listing or submit room-only details and a JPEG preview. Optional profile photo sharing. Separate unanimous post-result reservation creates a real swap with chat and separate receipts. Room movement uses seat-scoped updates.<br>
 Tests performed: Six PostgreSQL integration tests, TypeScript compilation.<br>
 Test results: Passed, including authorization, changed offers, stale listings, a three-owner reservation and persistence after the host closes the room.<br>
-Known limitations: Hosted integration and visual checks pending. A room image expires with room access.<br>
+Known limitations: A room image expires with room access. The durable three-listing reservation was tested in isolated PostgreSQL. Public checks use private room gifts so they leave the marketplace unchanged.<br>
 Next feature: Walkable village and live avatar movement.
 
 ## Walkable market and screen alignment
 
 Feature: Walkable multiplayer village, real-user home and optional screen alignment<br>
-Status: TESTING<br>
+Status: COMPLETED<br>
 Files changed: src/plaza, src/pages, src/design.css, public/village.webp, migration 022, package metadata, browser and database tests, README and architecture notes<br>
 Functionality implemented: Linked market stalls, cottages, a canal and three bridges, keyboard and touch movement, camera rotation, presence updates, overview, detailed stall inspection, screen markers, host-only calibration and directional reveals. The main landing page surfaces account access, public listings and real rooms. Sample profiles are collapsed.<br>
 Tests performed: Browser layout checks at 320, 440 and 1330 pixels, all 64 directed navigation combinations, PostgreSQL and consent tests, QR detection with two valid and one unrelated marker, and build checks.<br>
@@ -177,3 +177,25 @@ Tests performed: Authenticated production preview with migration 022, three isol
 Test results: All 74 local browser tests passed. The hosted database test passed in 33.4 seconds. The second participant observed movement, details, a JPEG preview, map toggling and a reconnect. All participants got the expected results. The test reset and closed its private room.<br>
 Known limitations: The Android workflow's first run hit HTTP 429 while downloading Kotlin dependencies from Maven Central. A new build runs on this commit. Physical camera and vibration tests remain outstanding.<br>
 Next feature: Verify the public website release.
+
+## Version 11 website release
+
+Feature: A shared village for people in a live exchange room<br>
+Status: COMPLETED<br>
+Files changed: PROGRESS.md, README.md and the existing website deployment bundle<br>
+Functionality implemented: Merged [PR #3](https://github.com/hejahuk/GiftLoop/pull/3) into main. Applied [migration 022](https://github.com/hejahuk/GiftLoop/actions/runs/51111740423) and published version 11 to the [same website](https://giftloop-swap.tiledrook8.chatgpt.site/#items). My Items, Explore and Live lead to real rooms.<br>
+Tests performed: Compared the live script, stylesheet and village art against the configured production build. Verified the home screen and ran private three-guest exchanges on the public site at 1366, 440 and 390 pixels.<br>
+Test results: The first public invite timed out. Two subsequent full runs passed in 31.1 and 32.3 seconds. Each covered joining, a reload, seeing another guest move, inspecting a photo, description and condition, switching views, confirming a three-person loop, receiving the correct gift, resetting and closing the room. One run logged two rejected movement requests. The final run had no HTTP errors. No page exceptions occurred in either completed run.<br>
+Known limitations: Browser automation used Chrome with phone-sized viewports. Real device camera alignment, haptics and audio timing still need hardware testing. Supabase reported Google, email and guest sign-in enabled. Hosted callback tests handled simulated success and cancellation, with a missing default favicon on the standalone return page. The tests did not sign in to personal accounts. Hosting the exchange on the website supports a timed transfer even when cameras are unavailable.<br>
+Next feature: Verify that the Android package connects to the same backend.
+
+## Android live configuration
+
+Feature: Use the website's Supabase project in the Android build<br>
+Status: COMPLETED<br>
+Files changed: README.md, PROGRESS.md and the two public GitHub Actions repository variables<br>
+Functionality implemented: The first successful Android retry had empty client configuration and embedded the offline catalog. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to the existing website's public client settings. Rebuilt main at 202e242 in [Android job 51113629473](https://github.com/hejahuk/GiftLoop/actions/runs/51113629473). Use this artifact or a newer configured build.<br>
+Tests performed: Compared both inputs to the production client, checked the workflow's signing verification, downloaded the debug package, checked ZIP integrity and inspected the embedded bundle for native authentication and the village modules.<br>
+Test results: The build, signature and package checks passed. The configured APK contains the native auth chunk that was absent from the offline package. The Chrome tests above used this project's live database.<br>
+Known limitations: The ARM64 debug APK has not been run on a physical phone. Use a supported mobile browser to host camera alignment. The APK has no direct camera or vibration permission. Marketplace reservations and physical receipts were exercised against isolated PostgreSQL only.<br>
+Next feature: Verify a browser-to-Android room and camera alignment with physical devices.

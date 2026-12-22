@@ -6,11 +6,11 @@ GiftLoop finds cashless swaps between two people and circular exchanges with up 
 
 ## Upgrade checkpoint
 
-This branch adds account, listing, image recognition, matching and physical handover features to the existing React, Vite, Tailwind and Supabase app. [Live rooms](https://giftloop-swap.tiledrook8.chatgpt.site/#live) support private or public events with up to eight people. The village shows the real people in your room. You choose whether to share your profile picture.
+GiftLoop supports personal accounts, item listings, image recognition, circular matches and physical handovers. [Live rooms](https://giftloop-swap.tiledrook8.chatgpt.site/#live) support private or public events with up to eight people. The village shows the real people in your room. You choose whether to share your profile picture.
 
 ### Run a live swap
 
-1. Choose **Live** with a guest or personal account. Give your room a name and choose a theme and size. The host can use **Projector** without contributing a gift. The host counts toward capacity.
+1. Sign in before listing to keep your items across devices. Guests can join with a room-only gift. Open [Live](https://giftloop-swap.tiledrook8.chatgpt.site/#live) and enter a public room or create one. Choose a name, theme and size. A private village starts with just the host. Other avatars appear as people join the same room. The host counts toward capacity and can use **Projector** without contributing a gift.
 2. Share the QR code, invitation link or eight-character code. Use a nickname. Anyone with the invitation can enter a private room. Public rooms also appear in the lobby.
 3. Walk with WASD or arrow keys, drag the joystick on a phone, or tap a path. Drag the scene to turn. Tap a stand or choose someone from the roster to walk over and see their gift. **Map** shows all the stands. **Simple** keeps offers and choices available without graphics.
 4. Select an available listing or add a room-only gift with a photo, condition, category, brand and description. Only people in the room can view a room-only preview. A shared marketplace listing remains visible in the marketplace. Choose up to three other gifts in preference order. A three-person loop works when A picks B's gift, B picks C's and C picks A's.
@@ -30,20 +30,19 @@ Use migrations through 022 with anonymous authentication and Realtime. Set GIFTL
 
 ## Quick start
 
-Use Node.js 22.12+ and npm. For this checkpoint, check out the upgrade/giftloop branch after cloning.
+Use Node.js 22.12+ and npm. The current release is on `main`.
 
 ```sh
 git clone https://github.com/hejahuk/GiftLoop.git
 cd GiftLoop
-git switch upgrade/giftloop
 npm ci
 cp .env.example .env
 npm run dev
 ```
 
-Open the URL printed by Vite. Leave both variables blank for a temporary demo. It has four sample users, works entirely in memory and resets on refresh. Tabs are independent. The demo never saves data to browser storage. If Supabase fails, choose **Open temporary demo** on the error screen to use sample data. Reload to retry Supabase. Demo edits never sync.
+For live rooms, configure both public Supabase values as described below, restart Vite, and open the URL it prints. Leaving both values blank starts a temporary demo. It has four sample users, works entirely in memory and resets on refresh. Tabs are independent. The demo never saves data to browser storage. If Supabase fails, choose **Open temporary demo** on the error screen to use sample data. Reload to retry Supabase. Demo edits never sync.
 
-## Android demo with Tauri 2
+## Android app with Tauri 2
 
 The APK embeds the Vite build. It needs no development server. The web app still runs with `npm run dev` and builds to `dist/` with `npm run build` without Android or Rust tooling.
 
@@ -59,13 +58,13 @@ find src-tauri/gen/android/app/build/outputs/apk -name '*debug.apk'
 
 Install the resulting debug APK on an ARM64 Android phone by opening the file or running `adb install -r path/to/file.apk` with USB debugging enabled. A different debug signing key requires uninstalling the previous build first. This build is for sideloading. Play Store distribution requires a release signing key. For live development with a connected phone run `npm run android:dev`. Desktop development uses `npm run desktop:dev` with the [platform prerequisites](https://v2.tauri.app/start/prerequisites/).
 
-For a cloud build, open **Actions → Android APK → Run workflow** on GitHub and download the **GiftLoop-Android** artifact. The workflow also runs on app changes pushed to main. It defaults to demo mode. To use Supabase, set the two public environment variables below as GitHub Actions repository variables before starting the build. GitHub has no access to your ignored local .env.
+For a cloud build, open **Actions → Android APK → Run workflow** on GitHub and download the **GiftLoop-Android** artifact. The workflow also runs on app changes pushed to main. The main repository uses the website's public Supabase URL and publishable key. In a fork, set both GitHub Actions repository variables below before building. If both are missing, Vite bundles an offline catalog. GitHub has no access to your ignored local .env. To test a live build, open Live and join a private room hosted on the website. For optional camera-based phone alignment, use a supported mobile browser as host.
 
 ## Connect Supabase
 
 1. Use the automatic migration workflow below. For a manual installation, apply the remaining [numbered SQL files](supabase/migrations) in order, once each, as a database administrator. If you have already applied 001 and 002, start with 003. The demo migrations use the Supabase http and Vault extensions and require trigger privileges on the Auth tables. The migrations expect Auth, Storage and the default `supabase_realtime` publication. They create a private schema, authenticated RPCs, row-protected change feeds and a private bucket named `giftloop`. Leave the `giftloop` schema out of the Data API’s exposed schemas.
 2. Enable **Authentication → Providers → Anonymous sign-ins** for automatic guest access. For returning users, follow [Google sign-in](#google-sign-in) below.
-3. In the project’s Connect dialog, copy the API URL and **publishable** key into the local `.env`. Use an sb_publishable_ key for demo sign-in.
+3. In the project’s Connect dialog, copy the API URL and **publishable** key into the local `.env`. Use a key beginning with sb_publishable_.
 
 ```dotenv
 VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
@@ -76,11 +75,11 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_YOUR_KEY
 
 ## Google sign-in
 
-GiftLoop opens on **My Items**. In a Supabase build, choose **Profile → Sign in with Google**. The demo uses sample accounts. No separate application server is required.
+GiftLoop opens on **My Items**. Choose **Sign in with Google** here or in **Profile**. No separate application server is required.
 
 ### Create a Google client
 
-1. In [Google Auth Platform](https://console.cloud.google.com/auth/clients), configure the consent screen and create a **Web application** OAuth client. Both the website and Android app use this client through hosted Supabase. Use the basic email and profile scopes. If your project is in testing, add the demo accounts as test users.
+1. In [Google Auth Platform](https://console.cloud.google.com/auth/clients), configure the consent screen and create a **Web application** OAuth client. Both the website and Android app use this client through hosted Supabase. Use the basic email and profile scopes. If your project is in testing, add the Google accounts you plan to use as test users.
 2. Add `https://<project-ref>.supabase.co/auth/v1/callback` to Google's **Authorized redirect URIs**, replacing the placeholder with your project reference. Copy the exact callback URL from Supabase → Authentication → Providers → Google.
 3. Enable the provider using either the command or the dashboard below. SQL migrations do not configure OAuth.
 
