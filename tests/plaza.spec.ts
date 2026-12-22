@@ -1,3 +1,7 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createElement } from 'react'
+import { QRCodeSVG } from 'qrcode.react'
+import { marker } from '../src/plaza/screenMap'
 import { test, expect } from '@playwright/test'
 test('presentation explains a real ring and recalculates when a person leaves', async ({ page }) => {
   const errors: string[] = []
@@ -40,4 +44,49 @@ test('missing graphics support keeps the network accessible', async ({ page }) =
   await expect(page.getByText(/3D is unavailable/)).toBeVisible()
   await page.getByLabel('Scenario').selectOption('pair')
   await expect(page.getByText('2 of 2 matched')).toBeVisible()
+})
+
+test('local camera reader recognizes the session markers and ignores unrelated codes', async ({
+  page,
+}) => {
+  await page.goto('/')
+
+  const ids = ['123456abcdef', '654321abcdef']
+  const codes = [...ids, 'not-a-participant'].map(
+    (id) =>
+      'data:image/svg+xml;charset=utf-8,' +
+      encodeURIComponent(
+        renderToStaticMarkup(
+          createElement(QRCodeSVG, {
+            xmlns: 'http://www.w3.org/2000/svg',
+            value: marker(id),
+            level: 'M',
+            size: 164,
+            marginSize: 4,
+          }),
+        ),
+      ),
+  )
+  const found = await page.evaluate(
+    async ({ ids, codes }) => {
+      const source = '/src/plaza/screenScan.ts'
+      const { scanFrame } = await import(source)
+      const canvas = document.createElement('canvas')
+      canvas.width = 660
+      canvas.height = 240
+      const ctx = canvas.getContext('2d')!
+      ctx.fillStyle = 'white'
+      ctx.fillRect(0, 0, 660, 240)
+      for (const [i, url] of codes.entries()) {
+        const img = new Image()
+        img.src = url
+        await img.decode()
+        ctx.drawImage(img, 20 + i * 210, 25, 164, 164)
+      }
+      return scanFrame(ctx.getImageData(0, 0, 660, 240), ids, {})
+    },
+    { ids, codes },
+  )
+  expect(Object.keys(found).sort()).toEqual(['123456abcdef', '654321abcdef'])
+  expect(found['123456abcdef'].x).toBeLessThan(found['654321abcdef'].x)
 })

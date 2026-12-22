@@ -14,9 +14,12 @@ import {
 import { colors, type Quality, type Network, type Theme, type Stand } from './model'
 import type { Controls, Playback } from './scene'
 import './world.css'
+import { Village } from './Village'
+import type { Plaza, Room } from './room'
 import { Specs } from './Offer'
 
 type Props = {
+  village?: { api: Plaza; room: Room }
   network: Network
   theme?: Theme
   start?: number
@@ -24,7 +27,7 @@ type Props = {
   me?: string
   choose?: (who: Stand) => void
 }
-export function World({ network, theme = 'plaza', start, offset = 0, me, choose }: Props) {
+export function World({ village, network, theme = 'plaza', start, offset = 0, me, choose }: Props) {
   const { people, from } = network
   const [flat, setFlat] = useState(false)
   const [failure, setFailure] = useState(false)
@@ -37,6 +40,7 @@ export function World({ network, theme = 'plaza', start, offset = 0, me, choose 
   const current = people.find((p) => p.id === selected) ?? people.find((p) => p.id === me) ?? people[0]
   const target = people.find((p) => from[p.id] === current?.id)
   const incoming = people.find((p) => p.id === from[current?.id])
+  const villageVisit = useRef<((p: Stand) => void) | undefined>(undefined)
   const api = useRef<Controls | undefined>(undefined)
   const surface = useRef<HTMLDivElement>(null)
   const state = useRef<Playback>({ selected: -1, reduced: false, offset: 0 })
@@ -74,7 +78,7 @@ export function World({ network, theme = 'plaza', start, offset = 0, me, choose 
   }, [startAt, offset])
   useEffect(() => {
     setReplay(undefined)
-    if (view) return
+    if (view || village) return
     const host = surface.current!
     const canvas = host.querySelector('canvas')!
     let disposed = false
@@ -118,6 +122,7 @@ export function World({ network, theme = 'plaza', start, offset = 0, me, choose 
   }
   function visit(person: Stand) {
     setSelected(person.id)
+    villageVisit.current?.(person)
     api.current?.focus(people.indexOf(person))
   }
   const actions = [
@@ -140,7 +145,7 @@ export function World({ network, theme = 'plaza', start, offset = 0, me, choose 
             }}
           >
             <Box size={16} />
-            3D view
+            {village ? 'Village' : '3D view'}
           </button>
           <button aria-pressed={view} onClick={() => setFlat(true)}>
             <List size={17} />
@@ -160,7 +165,19 @@ export function World({ network, theme = 'plaza', start, offset = 0, me, choose 
         )}
       </div>
       {failure && <p role="status">3D is unavailable here. All gifts are listed below.</p>}
-      {!view && (
+      {!view && village && (
+        <Village
+          {...village}
+          quality={quality}
+          offset={offset}
+          start={startAt}
+          select={(p) => setSelected(p.id)}
+          choose={choose}
+          visitRef={villageVisit}
+          failed={() => setFailure(true)}
+        />
+      )}
+      {!view && !village && (
         <div className={'theatre ' + theme} ref={surface} data-ready={ready}>
           {!ready && <span role="status">Opening plaza…</span>}
           <canvas
@@ -207,7 +224,7 @@ export function World({ network, theme = 'plaza', start, offset = 0, me, choose 
           const to = people.find((q) => from[q.id] === p.id)
           return (
             <button key={p.id} onClick={() => visit(p)} aria-pressed={p === current}>
-              {p.photo ? <img src={p.photo} alt="" /> : <Gift size={19} color={colors[i]} />}
+              {p.photo ? <img src={p.photo} alt="" /> : <Gift size={19} color={colors[p.plot ?? i]} />}
               <span>
                 <b>
                   {p.name}

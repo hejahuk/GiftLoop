@@ -1,7 +1,7 @@
 begin;
 
 -- Permanent plots for this event. A departure must not move anybody else's stand.
-alter table giftloop.rooms add column stream uuid unique not null default gen_random_uuid();
+alter table giftloop.rooms add column alignment jsonb not null default '{}',add column stream uuid unique not null default gen_random_uuid();
 alter table giftloop.seats add column plot smallint check(plot between 0 and 7),
  add column details jsonb not null default '{}', add column preview text,
  add column share_photo boolean not null default false, add column arrange boolean not null default false,
@@ -160,7 +160,20 @@ begin
    end if;
   end if;
  end if;
- if op='arrange' then
+ if op='align' then
+  obj:=room_v21('get',args);
+  select * into r from rooms where code=c;
+  if r.host is distinct from mine.seat or r.starts is not null then raise exception 'Only the host can align an open room.';end if;
+  if jsonb_typeof(args->'points') is distinct from 'object' or length((args->'points')::text)>1900 or exists(
+   select from jsonb_each(args->'points') d where not exists(select from seats where room=c and not banned and seat::text=d.key)
+   or jsonb_typeof(d.value->'x') is distinct from 'number' or (d.value->>'x')::numeric not between 0 and 1
+   or jsonb_typeof(d.value->'y') is distinct from 'number' or (d.value->>'y')::numeric not between 0 and 1
+   or jsonb_typeof(d.value->'angle') is distinct from 'number' or abs((d.value->>'angle')::numeric)>3.142
+  ) then raise exception 'Scan the current screens again.';end if;
+  update rooms set alignment=coalesce((select jsonb_object_agg(d.key,jsonb_build_object('x',d.value->'x','y',d.value->'y','angle',d.value->'angle'))
+   from jsonb_each(args->'points') d),'{}'::jsonb) where code=c;
+  notify:=true;
+ elsif op='arrange' then
   if (args->>'round')::bigint is distinct from floor(extract(epoch from r.starts)*1000)::bigint
     or (args->>'plan')::int is distinct from r.plan then raise exception 'Check the latest results.';end if;
   perform giftloop.village_trade(r,mine.seat,coalesce((args->>'agree')::boolean,false));
@@ -182,6 +195,7 @@ begin
    notify:=true;
   end if;
  elsif op in ('kick','reset') then
+  update rooms set alignment='{}' where code=c;
   update seats set details='{}',preview=null,arrange=false,trade=null where room=c and (op='reset' or banned);
   delete from public.giftloop_steps where seat in (select seat from seats where room=c and banned);
  end if;
@@ -192,7 +206,7 @@ begin
   obj:=room_v21('get',args);
  end if;
  select * into r from rooms where code=c;
- return obj||jsonb_build_object('stream',r.stream,'people',(
+ return obj||jsonb_build_object('stream',r.stream,'alignment',r.alignment,'people',(
   select jsonb_agg(e||s.details||jsonb_strip_nulls(jsonb_build_object('plot',s.plot,'step',to_jsonb(m),
    'avatarPath',case when s.share_photo then nullif(p.photo,'') end,'arrange',s.arrange,'trade',case when s.actor=u then s.trade end)) order by n)
   from jsonb_array_elements(obj->'people') with ordinality q(e,n)

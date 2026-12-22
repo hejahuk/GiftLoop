@@ -570,3 +570,216 @@ dialog::backdrop {
     gap: 12px;
   }
 }
+
+.village-banner {
+  display: flex;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: clamp(305px, 28vw, 382px);
+  background: #ebe7ff;
+  align-items: center;
+  border-radius: 27px;
+}
+.village-banner .town-copy {
+  width: 54%;
+  padding: clamp(25px, 3.4vw, 51px);
+}
+.town-copy h2 {
+  font-size: clamp(2.2rem, 4.26vw, 3.82rem);
+  line-height: 1.1;
+  letter-spacing: -0.047em;
+  font-weight: 800;
+  color: #231e48;
+  margin: 13px 0 15px;
+}
+.town-copy h2 span {
+  color: var(--violet);
+  display: block;
+}
+.town-copy p {
+  font-size: clamp(1rem, 1.36vw, 1.16rem);
+  color: #514970;
+  max-width: 415px;
+}
+.village-banner > img {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 52%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -1;
+  clip-path: ellipse(85% 120% at 85% 50%);
+}
+.village-banner.compact {
+  min-height: 191px;
+}
+.compact .town-copy {
+  padding-block: 24px;
+}
+.compact h2 {
+  font-size: clamp(1.5rem, 2.46vw, 2.05rem);
+}
+.compact h2 span {
+  display: inline;
+}
+.village-account,
+.village-catalog header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin: 28px 0 16px;
+}
+.village-account {
+  padding-bottom: 23px;
+  border-bottom: 1px solid var(--line);
+}
+.village-account > div:first-child {
+  flex: 1;
+  min-width: 252px;
+}
+.village-account p {
+  color: var(--muted);
+  font-size: 0.94rem;
+  margin-top: 5px;
+  max-width: 590px;
+}
+.village-catalog > div {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.village-catalog > div button {
+  background: white;
+  overflow: hidden;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 19px;
+  display: flex;
+  flex-direction: column;
+}
+.village-catalog > div button:hover {
+  border-color: #a493ee;
+}
+.village-catalog > div img,
+.village-catalog > div .fallback {
+  aspect-ratio: 1.56;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  background: #f1eff8;
+}
+.village-catalog > div span:not(.fallback) {
+  display: grid;
+  gap: 5px;
+  padding: 13px;
+  width: 100%;
+}
+.village-catalog b {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.village-catalog small {
+  color: var(--muted);
+}
+.sample-profiles {
+  margin-top: 38px;
+  color: var(--muted);
+  font-size: 0.93rem;
+}
+.sample-profiles summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.village-link {
+  margin-left: auto;
+}
+@media (max-width: 965px) {
+  .village-banner .plaza-cta .btn {
+    font-size: 0.88rem;
+    padding-inline: 12px;
+  }
+  .village-banner .plaza-cta {
+    gap: 8px;
+  }
+  .village-account .btn {
+    font-size: 0.9rem;
+    padding-inline: 13px;
+  }
+}
+@media (max-width: 780px) {
+  .village-banner {
+    flex-direction: column;
+    align-items: stretch;
+    border-radius: 22px;
+  }
+  .village-banner > img {
+    position: static;
+    order: -1;
+    width: 100%;
+    height: clamp(145px, 42vw, 245px);
+    clip-path: none;
+    object-position: center 49%;
+  }
+  .village-banner .town-copy {
+    width: 100%;
+    padding: 19px 20px 21px;
+  }
+  .village-banner .town-copy h2 {
+    margin: 5px 0 8px;
+    font-size: clamp(1.5rem, 6.86vw, 2.25rem);
+  }
+  .village-banner .town-copy h2 span {
+    display: inline;
+  }
+  .town-copy p {
+    font-size: 0.94rem;
+  }
+  .village-banner .plaza-cta .btn {
+    padding-inline: 7px;
+    font-size: clamp(0.76rem, 3.3vw, 0.93rem);
+    min-height: 43px;
+  }
+  .village-account {
+    gap: 10px;
+    margin-top: 23px;
+  }
+  .village-account > div:first-child {
+    min-width: 100%;
+  }
+  .village-account .btn {
+    font-size: 0.86rem;
+    padding-inline: 12px;
+  }
+  .village-catalog > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .village-catalog > div span:not(.fallback) {
+    font-size: 0.9rem;
+    padding: 10px;
+  }
+  .village-banner.compact > img {
+    height: 100px;
+  }
+  .village-banner.compact .town-copy {
+    padding: 14px;
+  }
+  .village-banner.compact .eyebrow {
+    display: none;
+  }
+}
+@media (max-width: 440px) {
+  .heading:has(.village-link) {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .heading .village-link,
+  .heading:has(.village-link) .btn.small {
+    padding-inline: 9px;
+    font-size: 0.8rem;
+  }
+}

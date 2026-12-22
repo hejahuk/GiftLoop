@@ -83,7 +83,7 @@ function SearchItems({ query, setQuery }: { query: string; setQuery: (value: str
 }
 
 export function Explore() {
-  const { data, me, pairs, open, repo, toast } = useApp()
+  const { data, me, pairs, open, repo, toast, go } = useApp()
   const [mode, setMode] = useState<'Browse' | 'Swipe' | 'Saved' | 'Map'>('Browse')
   const { run, busy, error } = useAction()
   const [dragging, drag] = useState(false)
@@ -119,6 +119,11 @@ export function Explore() {
     <>
       <div className="heading">
         <h1>Explore</h1>
+        {repo.plaza && !data.demoUsername && (
+          <button className="btn small village-link" onClick={() => go('live')}>
+            3D village
+          </button>
+        )}
         <button
           className={'btn small ' + (local ? '' : 'outline')}
           aria-pressed={local}

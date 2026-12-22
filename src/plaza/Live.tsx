@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ChevronLeft, DoorOpen, KeyRound, Lock, Play, Radio, UsersRound } from 'lucide-react'
+import { ChevronLeft, DoorOpen, KeyRound, Lock, Radio, UsersRound } from 'lucide-react'
 import { useApp, readableError } from '../state'
 import { useAction, ErrorNotice } from '../components/Common'
 import { SharePhoto } from './Offer'
@@ -19,10 +19,11 @@ export default function Live() {
     <>
       <div className="heading">
         <h1>Live rooms</h1>
-        <button className="btn outline small" onClick={() => go('live', 'show')}>
-          <Play size={15} />
-          Watch demo
-        </button>
+        {api && (
+          <button className="btn outline small" onClick={() => go('items')}>
+            My Items
+          </button>
+        )}
       </div>
       {!api ? (
         <section className="live-panel">
@@ -57,7 +58,10 @@ function Lobby({ api }: { api: Plaza }) {
   const [listed, setListed] = useState(false)
   const [capacity, setCapacity] = useState(8)
   const [theme, setTheme] = useState<Theme>('plaza')
-  const [code, setCode] = useState(detail.toUpperCase().slice(0, 8))
+  const [code, setCode] = useState(detail === 'join' ? '' : detail.toUpperCase().slice(0, 8))
+  useEffect(() => {
+    if (detail === 'join') document.getElementById('village-room-code')?.focus()
+  }, [detail])
   const [rooms, setRooms] = useState<Summary[]>([])
   const [failure, setFailure] = useState('')
   const { busy, error, run } = useAction()
@@ -111,8 +115,12 @@ function Lobby({ api }: { api: Plaza }) {
             </div>
             <h2>Create a room</h2>
           </div>
-          <img src="/plaza.webp" alt="" />
+          <img src="/village.webp" alt="" />
         </div>
+        <p>
+          Host a walkable 3D village. Invite up to seven other people to meet at the stalls and exchange
+          gifts.
+        </p>
         <label>
           Room name
           <input
@@ -191,6 +199,7 @@ function Lobby({ api }: { api: Plaza }) {
           <p>Scan the host’s QR code with your phone camera or enter the eight characters here.</p>
           <div className="join-line">
             <input
+              id="village-room-code"
               aria-label="Room code"
               autoComplete="off"
               placeholder="A1B2C3D4"
@@ -206,13 +215,18 @@ function Lobby({ api }: { api: Plaza }) {
         <section className="live-panel">
           <h2>
             <DoorOpen size={22} />
-            Your rooms & public rooms
+            Your rooms & open villages
           </h2>
           {failure ? (
             <ErrorNotice error={failure} />
           ) : rooms.length ? (
             rooms.map((room) => (
-              <button className="room-row" key={room.code} onClick={() => go('live', room.code)}>
+              <button
+                className="room-row"
+                key={room.code}
+                disabled={!room.joined && room.total >= room.capacity}
+                onClick={() => go('live', room.code)}
+              >
                 <span>
                   <b>{room.title}</b>
                   <small>

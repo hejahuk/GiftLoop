@@ -7,6 +7,7 @@ import { useRoom } from './connection'
 import { World } from './World'
 import { Projector } from './Presentation'
 import { Offering, Reservation, SharePhoto } from './Offer'
+import { ScreenSetup } from './ScreenSetup'
 import { Transfer } from './Transfer'
 import type { Plaza, Room, Action } from './room'
 import type { Stand } from './model'
@@ -82,6 +83,10 @@ export function Session({ api, code }: { api: Plaza; code: string }) {
   const [name, setName] = useState(data.guest ? '' : me.name.slice(0, 24))
   const [done, setDone] = useState(false)
   const start = room?.start
+  useEffect(() => {
+    if (start && start + 3000 > Date.now() + offset)
+      document.querySelector('.transfer')?.scrollIntoView({ block: 'start' })
+  }, [start])
   useEffect(() => {
     setDone(false)
     if (!start) return
@@ -175,6 +180,7 @@ export function Session({ api, code }: { api: Plaza; code: string }) {
           <Transfer room={room} offset={offset} />
           <World
             network={room}
+            village={{ room, api }}
             start={room.start ?? undefined}
             offset={offset}
             me={room.me}
@@ -192,6 +198,9 @@ export function Session({ api, code }: { api: Plaza; code: string }) {
         </div>
         <div className="lobby-side">
           {host && open && <Invite room={room} />}
+          {open && (
+            <ScreenSetup room={room} busy={busy} save={(points) => void send('align', { points })} />
+          )}
           {open && (
             <section className="live-panel">
               <Offering

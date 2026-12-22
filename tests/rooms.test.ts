@@ -207,3 +207,16 @@ test('an edited marketplace item leaves the village and clears decisions before 
   assert.equal(fresh.people[0].gift, '')
   assert.equal(fresh.people[0].listing, undefined)
 })
+
+test('screen positions are host controlled and never accept unknown seats', async (t) => {
+  const { a, b, act, create, join } = await event(t)
+  const host = await create(),
+    p = await join(b, 'River')
+  const points = { [host.me]: { x: 0.1, y: 0.3, angle: 0 }, [p.me]: { x: 0.8, y: 0.2, angle: 0.12 } }
+  await assert.rejects(act(b, 'align', { points }), /Only the host/)
+  await assert.rejects(act(a, 'align', { points: { x: points[p.me] } }), /Scan/)
+  await assert.rejects(act(a, 'align', { points: { [p.me]: { x: 2, y: 0.3, angle: 0 } } }), /Scan/)
+  await act(a, 'align', { points })
+  assert.deepEqual((await act(b, 'get')).alignment, points)
+  assert.deepEqual((await act(a, 'reset')).alignment, {})
+})

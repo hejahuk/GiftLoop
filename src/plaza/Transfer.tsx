@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Vibrate, Volume2, VolumeX } from 'lucide-react'
+import { transferStyle } from './screenMap'
 import type { Room } from './room'
 
 export function Transfer({ room, offset }: { room: Room; offset: number }) {
@@ -70,7 +71,11 @@ export function Transfer({ room, offset }: { room: Room; offset: number }) {
   return (
     <>
       {start && (
-        <div className={'transfer' + (flying ? ' flying' : '')} role="status">
+        <div
+          style={transferStyle(room) as React.CSSProperties}
+          className={'transfer' + (flying ? ' flying' : '')}
+          role="status"
+        >
           <span>
             {arrived
               ? result
@@ -84,7 +89,9 @@ export function Transfer({ room, offset }: { room: Room; offset: number }) {
             {!!incoming && (
               <img
                 src={
-                  arrived ? incoming?.photo || '/gift-mascot.webp' : self.photo || '/gift-mascot.webp'
+                  elapsed >= 1500
+                    ? incoming?.photo || '/gift-mascot.webp'
+                    : self.photo || '/gift-mascot.webp'
                 }
                 alt=""
                 style={

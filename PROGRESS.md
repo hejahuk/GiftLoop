@@ -155,3 +155,14 @@ Tests performed: Six PostgreSQL integration tests, TypeScript compilation.<br>
 Test results: Passed, including authorization, changed offers, stale listings, a three-owner reservation and persistence after the host closes the room.<br>
 Known limitations: Hosted integration and visual checks pending. A room image expires with room access.<br>
 Next feature: Walkable village and live avatar movement.
+
+## Walkable market and screen alignment
+
+Feature: Walkable multiplayer village, real-user home and optional screen alignment<br>
+Status: TESTING<br>
+Files changed: src/plaza, src/pages, src/design.css, public/village.webp, migration 022, package metadata, browser and database tests, README and architecture notes<br>
+Functionality implemented: Linked market stalls, cottages, a canal and three bridges, keyboard and touch movement, camera rotation, presence updates, overview, detailed stall inspection, screen markers, host-only calibration and directional reveals. The main landing page surfaces account access, public listings and real rooms. Sample profiles are collapsed.<br>
+Tests performed: Browser layout checks at 320, 440 and 1330 pixels, all 64 directed navigation combinations, PostgreSQL and consent tests, QR detection with two valid and one unrelated marker, and build checks.<br>
+Test results: 95 Node and database tests and ten simulated sign-in checks passed. Fixed an initial camera-state issue that prevented walking. The first QR test showed a single-pass detector could miss adjacent codes. Both marker checks passed after tiled scanning and correcting the SVG fixture.<br>
+Known limitations: Alignment uses a saved snapshot. Moving a phone calls for another scan. Android and iPhone hardware, cameras, vibration and audio timing require device verification.<br>
+Next feature: Deploy and verify with independent live room members.

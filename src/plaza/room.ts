@@ -12,6 +12,7 @@ export type Summary = {
 export type Round = { time: number; results: { name: string; gift: string; giver: string }[] }
 export type Room = Network &
   Omit<Summary, 'joined' | 'total'> & {
+    alignment?: import('./screenMap').Screens
     stream: string
     host: string
     me: string
@@ -36,6 +37,7 @@ export type Action =
   | 'reset'
   | 'visibility'
   | 'arrange'
+  | 'align'
 export type Plaza = {
   walk: (stream: string, x: number, z: number, heading: number) => Promise<boolean>
   steps: (stream: string, receive: (step: Step) => void) => () => void
