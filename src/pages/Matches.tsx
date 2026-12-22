@@ -176,12 +176,10 @@ function Exchange({
 }) {
   const { open } = useApp()
   const { mine, theirs, match } = pair
-  const [initialStatus] = useState(match.status)
   const confirmed = full && match.status === 'confirmed'
   if (pair.bundle) return <BundleView pair={pair} full={full} />
-  const justConfirmed = initialStatus === 'pending' && confirmed
   return (
-    <div className={'exchange' + (justConfirmed ? ' just-confirmed' : '')}>
+    <div className="exchange">
       {[mine, theirs].map((item, i) => (
         <div key={item.id} className="min-w-0">
           <div className="relative">

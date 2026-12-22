@@ -1,3 +1,4 @@
+import { MatchCelebration } from './components/MatchCelebration'
 import { useEffect, useState, useRef } from 'react'
 import {
   ArrowRightLeft,
@@ -198,6 +199,7 @@ function Workspace({ repo, data }: { repo: Repository; data: Snapshot }) {
       }}
     >
       <Header />
+      <MatchCelebration />
       <main
         key={'page-' + route}
         className={'frame main ' + (route === 'chats' && detail ? 'chat-page' : '')}

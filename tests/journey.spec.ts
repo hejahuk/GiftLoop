@@ -642,3 +642,18 @@ test('a swipe reveals only the recipient’s completed gift and the reveal survi
   await button(page, 'Unwrap gift').click()
   await expect(page.getByRole('dialog')).toContainText('Secret porcelain cup')
 })
+
+test('only a new confirmation brings the two item photos together once', async ({ page }) => {
+  await page.goto('/#matches')
+  await page.getByText('Wireless Headphones', { exact: true }).click()
+  const cheer = page.locator('.match-celebration')
+  await expect(cheer).toHaveCount(0)
+  await button(page, 'Accept swap').click()
+  await expect(cheer.locator('img')).toHaveCount(2)
+  await expect(cheer.locator('path')).toHaveCount(2)
+  await expect(cheer).toHaveCount(0)
+  await button(page, 'Close').click()
+  await page.getByRole('button', { name: /^In progress/ }).click()
+  await page.getByText('Wireless Headphones', { exact: true }).click()
+  await expect(cheer).toHaveCount(0)
+})

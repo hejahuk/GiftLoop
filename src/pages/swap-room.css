@@ -74,33 +74,6 @@
     padding-inline: 6px;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .just-confirmed .swap-photo {
-    animation: agree 435ms ease-in-out;
-  }
-  .just-confirmed > :nth-child(2) .swap-photo {
-    --step: -7px;
-  }
-  .just-confirmed .room-success {
-    animation: seal 350ms 80ms ease-out backwards;
-  }
-  @keyframes agree {
-    45% {
-      transform: translateX(var(--step, 7px));
-    }
-  }
-  @keyframes seal {
-    0% {
-      scale: 0.86;
-    }
-    60% {
-      scale: 1.1;
-    }
-    100% {
-      scale: 1;
-    }
-  }
-}
 .gift-reveal {
   background: #fff5df;
   border: 1px solid #f3e4bf;
