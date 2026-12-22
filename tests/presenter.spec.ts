@@ -118,6 +118,7 @@ test('four Supabase demo accounts can arrange independent swaps and reset for an
     throw new Error('Use HTTPS or localhost for the presenter test.')
   const [emma, alex, priya, daniel] = demoProfiles
   await page.goto(target.href)
+  await page.getByText('Try sample profiles', { exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Try GiftLoop — No sign-up needed' })).toBeVisible()
   for (const person of demoProfiles)
     await expect(button(page, 'Continue as ' + first(person))).toContainText(person.title)

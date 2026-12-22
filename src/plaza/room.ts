@@ -1,4 +1,4 @@
-import type { Network, Theme } from './model'
+import type { Network, Theme, Step } from './model'
 
 export type Summary = {
   code: string
@@ -12,6 +12,8 @@ export type Summary = {
 export type Round = { time: number; results: { name: string; gift: string; giver: string }[] }
 export type Room = Network &
   Omit<Summary, 'joined' | 'total'> & {
+    alignment?: import('./screenMap').Screens
+    stream: string
     host: string
     me: string
     revision: number
@@ -34,7 +36,11 @@ export type Action =
   | 'kick'
   | 'reset'
   | 'visibility'
+  | 'arrange'
+  | 'align'
 export type Plaza = {
+  walk: (stream: string, x: number, z: number, heading: number) => Promise<boolean>
+  steps: (stream: string, receive: (step: Step) => void) => () => void
   list: () => Promise<Summary[]>
   request: (action: Action, args: object) => Promise<Room | { left: true }>
   listen: (uid: string, refresh: () => void) => () => void

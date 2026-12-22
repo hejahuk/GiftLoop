@@ -1,8 +1,42 @@
-import { Play, Radio, Users } from 'lucide-react'
+import { Play, Radio, Users, KeyRound } from 'lucide-react'
 import { useApp } from '../state'
 
 export function Banner({ compact = false }: { compact?: boolean }) {
-  const { go } = useApp()
+  const { go, repo, data } = useApp()
+  if (repo.plaza && !data.demoUsername)
+    return (
+      <section
+        className={'village-banner' + (compact ? ' compact' : '')}
+        aria-label="Live gift exchange"
+      >
+        <div className="town-copy">
+          <span className="eyebrow">
+            <Radio size={17} /> Live multiplayer
+          </span>
+          <h2>
+            Explore the <span>gift village</span>
+          </h2>
+          {!compact && (
+            <p>Walk the market together, visit a friend's stall and pick a gift you’d like to swap.</p>
+          )}
+          <div className="plaza-cta">
+            <button className="btn" onClick={() => go('live')}>
+              <Users size={17} />
+              Open live rooms
+            </button>
+            <button className="btn" onClick={() => go('live', 'join')}>
+              <KeyRound size={17} />
+              Join by code
+            </button>
+          </div>
+        </div>
+        <img
+          src="/village.webp"
+          alt="Market stalls by the canal in the walkable gift village"
+          fetchPriority="high"
+        />
+      </section>
+    )
   return (
     <section aria-label="Live gift exchange" className={'plaza-banner' + (compact ? ' short' : '')}>
       <div className="plaza-copy">

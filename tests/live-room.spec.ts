@@ -45,8 +45,25 @@ test('three independent guests can reconnect, match and finish a private round',
     await expect(host.getByText(/3\/8 people/)).toBeVisible()
     await second.reload()
     await expect(second.getByText('Pine (you)', { exact: true }).last()).toBeVisible()
+    await Promise.all(
+      pages.map((p) => expect(p.locator('.village')).toHaveAttribute('data-ready', 'true')),
+    )
+    const pin = second.locator('.mini-pin[data-name="Oak"]')
+    const x = Number(await pin.getAttribute('data-x'))
+    await host.locator('.village canvas').focus()
+    await host.keyboard.down('a')
+    await host.waitForTimeout(660)
+    await host.keyboard.up('a')
+    await expect.poll(async () => Number(await pin.getAttribute('data-x'))).toBeLessThan(x - 0.4)
     for (const [index, p] of pages.entries()) {
       await p.getByLabel('What are you bringing?').fill(gifts[index])
+      await p.getByLabel('Gift details').fill('Private sample with a small scratch')
+      await p.getByLabel('Condition', { exact: true }).selectOption('Good')
+      if (index === 0) {
+        await p.getByLabel('Category', { exact: true }).selectOption('Mug')
+        await p.getByLabel('Choose photo from gallery').setInputFiles('public/images/mug.jpg')
+        await expect(p.getByRole('img', { name: 'Photo preview' })).toBeVisible()
+      }
       await button(p, 'Add gift').click()
       await expect(p.getByText('Your gift', { exact: true })).toBeVisible()
       await Promise.all(
@@ -59,6 +76,15 @@ test('three independent guests can reconnect, match and finish a private round',
           ),
       )
     }
+    await second.locator('.stand-list button').filter({ hasText: 'Oak' }).click()
+    const details = second.locator('.village-inspect')
+    await expect(details).toContainText('Private sample with a small scratch')
+    await expect(details).toContainText('Good')
+    await expect(details.locator('img')).toHaveAttribute('src', /^data:image\/jpeg/)
+    await button(second, 'Close gift').click()
+    await button(second, 'Map').click()
+    await expect(button(second, 'Walk')).toBeVisible()
+    await button(second, 'Walk').click()
     for (const [i, p] of pages.entries()) {
       const gift = gifts[(i + 1) % 3]
       const row = p.locator('.picks button').filter({ hasText: gift })

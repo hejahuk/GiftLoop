@@ -35,7 +35,7 @@ import {
   Spinner,
   useAction,
 } from '../components/Common'
-import { DemoAccounts } from '../components/DemoAccounts'
+import { Welcome } from '../plaza/Welcome'
 import { availableSample } from '../data/presenters'
 import { categories, conditions, valueBands } from '../data/categories'
 import type { Listing } from '../data/types'
@@ -144,12 +144,12 @@ export function Items() {
       {add}
     </div>
   )
-  if (data.guest && data.demoReady && repo.signInDemo && !items.length) {
+  if (data.guest && repo.plaza && !data.demoUsername && !items.length) {
     return (
       <>
         {heading}
         <Banner />
-        <DemoAccounts welcome />
+        <Welcome />
       </>
     )
   }
