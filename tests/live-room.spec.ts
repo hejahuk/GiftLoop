@@ -58,9 +58,9 @@ test('three independent guests can reconnect, match and finish a private round',
     for (const [index, p] of pages.entries()) {
       await p.getByLabel('What are you bringing?').fill(gifts[index])
       await p.getByLabel('Gift details').fill('Private sample with a small scratch')
-      await p.getByLabel('Condition', { exact: true }).selectOption('Good')
+      await p.getByRole('combobox', { name: /^Condition/ }).selectOption('Good')
       if (index === 0) {
-        await p.getByLabel('Category', { exact: true }).selectOption('Mug')
+        await p.getByRole('combobox', { name: /^Category/ }).selectOption('Mug')
         await p.getByLabel('Choose photo from gallery').setInputFiles('public/images/mug.jpg')
         await expect(p.getByRole('img', { name: 'Photo preview' })).toBeVisible()
       }
@@ -71,7 +71,10 @@ test('three independent guests can reconnect, match and finish a private round',
           .filter((other) => other !== p)
           .map((other) =>
             expect(
-              other.locator('section.live-panel').getByText(gifts[index], { exact: true }).first(),
+              other
+                .locator('section.live-panel .room-row')
+                .getByText(gifts[index], { exact: true })
+                .first(),
             ).toBeVisible(),
           ),
       )

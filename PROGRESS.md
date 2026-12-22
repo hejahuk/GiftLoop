@@ -166,3 +166,14 @@ Tests performed: Browser layout checks at 320, 440 and 1330 pixels, all 64 direc
 Test results: 95 Node and database tests and ten simulated sign-in checks passed. Fixed an initial camera-state issue that prevented walking. The first QR test showed a single-pass detector could miss adjacent codes. Both marker checks passed after tiled scanning and correcting the SVG fixture.<br>
 Known limitations: Alignment uses a saved snapshot. Moving a phone calls for another scan. Android and iPhone hardware, cameras, vibration and audio timing require device verification.<br>
 Next feature: Deploy and verify with independent live room members.
+
+## Configured village verification
+
+Feature: Verify a three-person gift exchange using live anonymous sessions<br>
+Status: COMPLETED<br>
+Files changed: tests/live-room.spec.ts, PROGRESS.md<br>
+Functionality implemented: Scoped the category and condition checks to the form controls and distinguished a visible gift from the same word in a hidden option.<br>
+Tests performed: Authenticated production preview with migration 022, three isolated Chrome sessions, desktop and phone widths. Complete local browser suite rerun.<br>
+Test results: All 74 local browser tests passed. The hosted database test passed in 33.4 seconds. The second participant observed movement, details, a JPEG preview, map toggling and a reconnect. All participants got the expected results. The test reset and closed its private room.<br>
+Known limitations: The Android workflow's first run hit HTTP 429 while downloading Kotlin dependencies from Maven Central. A new build runs on this commit. Physical camera and vibration tests remain outstanding.<br>
+Next feature: Verify the public website release.
