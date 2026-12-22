@@ -235,6 +235,7 @@ function configure(): Repository {
     saveListing(input, id) {
       return change('save', { ...input, id, photo: raw(input.photo) })
     },
+    counter: (id, offerId) => change('counter', { id, offerId }),
     proposeLoop: (itemIds) => change('loop', { itemIds }),
     request: (id, targetId) => change('request', { id, targetId }),
     deleteListing: (id) => decide('delete', id),

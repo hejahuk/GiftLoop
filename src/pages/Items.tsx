@@ -380,8 +380,17 @@ export function DeleteItem({ item }: { item: Listing }) {
   )
 }
 
-export function ListingForm({ item, wantedId }: { item?: Listing; wantedId?: string }) {
-  const { repo, go, toast, pairs, data, items } = useApp()
+export function ListingForm({
+  item,
+  wantedId,
+  returnToOffer,
+}: {
+  item?: Listing
+  wantedId?: string
+  returnToOffer?: string
+}) {
+  const { repo, go, toast, pairs, data, items, open } = useApp()
+  const returnToRoom = returnToOffer ? () => open({ kind: 'counter', id: returnToOffer }) : undefined
   const [sample] = useState(() =>
     !item && !items.length && !wantedId
       ? demoProfiles.find((profile) => profile.username === data.demoUsername)
@@ -431,7 +440,8 @@ export function ListingForm({ item, wantedId }: { item?: Listing; wantedId?: str
           },
           item?.id,
         )
-        go('items')
+        if (returnToRoom) returnToRoom()
+        else go('items')
         const added = wantedItemIds.filter((id) => !item?.wantedItemIds?.includes(id)).length
         toast(
           added
@@ -447,7 +457,7 @@ export function ListingForm({ item, wantedId }: { item?: Listing; wantedId?: str
     })
   }
   return (
-    <Modal title={item ? 'Edit item' : 'Add item'} busy={busy}>
+    <Modal title={item ? 'Edit item' : 'Add item'} busy={busy} onClose={returnToRoom}>
       <form className="modal-body stack" onSubmit={submit}>
         {data.guest && (
           <p className="notice">

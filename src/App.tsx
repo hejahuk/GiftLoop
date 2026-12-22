@@ -32,6 +32,7 @@ import { GoogleSignIn } from './components/GoogleSignIn'
 import { Avatar, Empty, Modal, Spinner } from './components/Common'
 import { DeleteItem, ItemDetails, Items, ListingForm } from './pages/Items'
 import { Explore, ExploreDetails } from './pages/Explore'
+import { ChangeOffer } from './components/ChangeOffer'
 import { Decision, Matches, SwapDetails } from './pages/Matches'
 import { LoopFinder } from './components/LoopFinder'
 import { Chats } from './pages/Chats'
@@ -369,13 +370,17 @@ function Overlay({ panel }: { panel: Panel }) {
     case 'finder':
       return <LoopFinder local={panel.local} />
     case 'listing':
-      return <ListingForm item={panel.item} wantedId={panel.wantedId} />
+      return (
+        <ListingForm item={panel.item} wantedId={panel.wantedId} returnToOffer={panel.returnToOffer} />
+      )
     case 'explore':
       return <ExploreDetails id={panel.id} offerId={panel.offerId} />
     case 'delete':
       return <DeleteItem item={panel.item} />
     case 'item':
       return <ItemDetails item={panel.item} />
+    case 'counter':
+      return <ChangeOffer id={panel.id} />
     case 'swap':
       return <SwapDetails pair={pairs.find((p) => p.match.id === panel.id)} />
     case 'decline':

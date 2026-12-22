@@ -66,7 +66,7 @@ async function openSwap(page: Page, mine: Person, partner: Person, arranged = fa
   await expect(card).toContainText(partner.title)
   await card.getByRole('button').click()
   await expect(
-    page.getByRole('dialog', { name: arranged ? 'Swap arranged' : 'Match details' }),
+    page.getByRole('dialog', { name: arranged ? 'Swap arranged' : 'Swap Room' }),
   ).toBeVisible()
 }
 

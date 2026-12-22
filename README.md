@@ -82,6 +82,10 @@ Serve `/oauth-callback.html` as a static file at the app origin. Allow the sign-
 
 Refreshing as a guest creates a new guest identity. Guest listings remain in Supabase but the old guest loses access. Google sign-in switches accounts and does not transfer guest listings. Sign in before posting to retain access. This migration starts with empty live tables. It does not import or erase data left by older browser or Firebase versions.
 
+## Swap Room
+
+Open a pending two-person match to see each person’s approval beside their offer. Select **Change offer** to choose another active listing or add one. A label highlights the categories your partner wants. Sending the replacement closes the original conversation and asks both people to approve the new trade. Messages stay with their original item pair. If the proposed items already have a pending match, you can view it without changing either offer.
+
 ## Loop Finder
 
 Open **Matches → Loop Finder** to see three-way swaps based on active listings and public wanted categories. Tap a handoff to see the item’s description and owner. **Accept & invite both** records your approval and opens a separate group chat. The other two people each accept or decline. All three items stay available until everyone agrees. Reserving them closes competing offers, and editing an item cancels the pending invitation. Each person can review the person they received their item from.

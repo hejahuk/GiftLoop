@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import './swap-room.css'
 import { LoopEntry, LoopRoom } from '../components/LoopFinder'
 import { Score, RatePartner } from '../components/Rating'
 import { sameCity } from '../data/matching'
@@ -6,6 +7,7 @@ import {
   ArrowRightLeft,
   Check,
   CheckCheck,
+  Repeat2,
   ChevronRight,
   MapPin,
   MessageCircle,
@@ -144,7 +146,12 @@ export function Matches() {
                 )}
                 <Exchange pair={pair} />
                 <div className="row-link justify-center mt-3 text-[var(--green)]">
-                  View details <ChevronRight size={17} />
+                  {pair.loop
+                    ? 'View loop'
+                    : pair.match.status === 'pending'
+                      ? 'Open Swap Room'
+                      : 'View details'}{' '}
+                  <ChevronRight size={17} />
                 </div>
               </button>
             </article>
@@ -155,17 +162,38 @@ export function Matches() {
   )
 }
 
-function Exchange({ pair, full = false }: { pair: Pair; full?: boolean }) {
-  const { mine, theirs } = pair
+function Exchange({
+  pair,
+  full = false,
+  busy = false,
+}: {
+  pair: Pair
+  full?: boolean
+  busy?: boolean
+}) {
+  const { open } = useApp()
+  const { mine, theirs, match } = pair
+  const [initialStatus] = useState(match.status)
+  const confirmed = full && match.status === 'confirmed'
+  const justConfirmed = initialStatus === 'pending' && confirmed
   return (
-    <div className="exchange">
+    <div className={'exchange' + (justConfirmed ? ' just-confirmed' : '')}>
       {[mine, theirs].map((item, i) => (
         <div key={item.id} className="min-w-0">
           <div className="relative">
             <Picture className="swap-photo" src={item.photo} alt={item.name} />
+            {full &&
+              match.status !== 'completed' &&
+              (match.accepted.includes(item.ownerId) ? (
+                <span className="room-status accepted">
+                  <Check size={14} /> Accepted
+                </span>
+              ) : (
+                <span className="room-status">Reviewing</span>
+              ))}
             {i === 0 && (
-              <span className="arrows">
-                <ArrowRightLeft size={20} />
+              <span className={confirmed ? 'arrows room-success' : 'arrows'}>
+                {confirmed ? <Check size={21} strokeWidth={3} /> : <ArrowRightLeft size={20} />}
               </span>
             )}
           </div>
@@ -175,6 +203,15 @@ function Exchange({ pair, full = false }: { pair: Pair; full?: boolean }) {
             <>
               <div className="text-sm my-2 muted">{item.condition}</div>
               <p className="text-sm leading-relaxed whitespace-pre-line">{item.description}</p>
+              {i === 0 && match.status === 'pending' && (
+                <button
+                  className="change-offer"
+                  disabled={busy}
+                  onClick={() => open({ kind: 'counter', id: match.id })}
+                >
+                  <Repeat2 size={16} /> Change offer
+                </button>
+              )}
             </>
           )}
         </div>
@@ -199,9 +236,7 @@ export function SwapDetails({ pair }: { pair?: Pair }) {
   const completed = match.status === 'completed'
   return (
     <Modal
-      title={
-        completed ? 'Swap completed' : pending ? 'Match details' : confirmedLabel(data.demoUsername)
-      }
+      title={completed ? 'Swap completed' : pending ? 'Swap Room' : confirmedLabel(data.demoUsername)}
       wide
       busy={busy}
     >
@@ -226,8 +261,8 @@ export function SwapDetails({ pair }: { pair?: Pair }) {
         {requestText(pair) && (
           <p className="text-sm font-medium text-[var(--green)]">{requestText(pair)}</p>
         )}
-        <Exchange pair={pair} full />
-        <div className="notice flex items-center gap-3">
+        <Exchange pair={pair} full busy={busy} />
+        <div className="notice flex items-center gap-3" role="status">
           {completed ? (
             <PartyPopper size={22} />
           ) : pending ? (
@@ -243,7 +278,7 @@ export function SwapDetails({ pair }: { pair?: Pair }) {
                 year: 'numeric',
               })
             : !pending
-              ? 'Both of you accepted. Arrange a meetup in chat, then mark the swap complete once you’ve traded items.'
+              ? 'Both items are reserved. Pick a public meeting place in chat.'
               : accepted
                 ? 'You accepted! Waiting for ' + firstName(partner) + ' to accept.'
                 : match.accepted.includes(partner.id)

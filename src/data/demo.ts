@@ -37,6 +37,27 @@ function existingPair(state: Snapshot, id: string, targetId: string) {
   return state.matches.find((m) => m.id === key)
 }
 
+function requestSwap(state: Snapshot, uid: string, id: string, targetId: string, time: number) {
+  const item = ownListing(state, uid, id)
+  const target = availableTarget(state, uid, targetId)
+  const previous = existingPair(state, id, targetId)
+  const targets = (item.wantedItemIds ??= [])
+  if (!targets.includes(targetId)) {
+    if (targets.length >= 64) throw new Error('Choose fewer wanted items.')
+    targets.push(targetId)
+    item.updatedAt = time
+  }
+  // This edits only the exact interest, leaving other approvals intact.
+  if (previous?.status === 'pending') {
+    if (!previous.requestedBy) {
+      previous.requestedBy = uid
+      previous.updatedAt = time
+    }
+    return previous.id
+  }
+  return openPair(state, item, target, uid, time, previous)
+}
+
 function openPair(
   state: Snapshot,
   item: Listing,
@@ -245,26 +266,22 @@ export function createDemo(seed = createSeed, name = newId()): Repository {
       })
     },
     request(id, targetId) {
+      return write((state, uid) => requestSwap(state, uid, id, targetId, Date.now()))
+    },
+    counter(id, offerId) {
       return write((state, uid) => {
-        const item = ownListing(state, uid, id)
-        const target = availableTarget(state, uid, targetId)
-        const previous = existingPair(state, id, targetId)
+        const { match, items } = pendingSwap(state, uid, id)
+        if (items.length !== 2) throw new Error('Only two-person swaps can change offers.')
+        const targetId = items[1 - match.userIds.indexOf(uid)].id
+        const alternative = existingPair(state, offerId, targetId)
+        if (alternative?.status === 'pending' || alternative?.status === 'confirmed') {
+          throw new Error('You already have a swap for these items.')
+        }
         const time = Date.now()
-        const targets = (item.wantedItemIds ??= [])
-        if (!targets.includes(targetId)) {
-          if (targets.length >= 64) throw new Error('Choose fewer wanted items.')
-          targets.push(targetId)
-          item.updatedAt = time
-        }
-        // This edits only the exact interest, leaving other approvals intact.
-        if (previous?.status === 'pending') {
-          if (!previous.requestedBy) {
-            previous.requestedBy = uid
-            previous.updatedAt = time
-          }
-          return previous.id
-        }
-        return openPair(state, item, target, uid, time, previous)
+        const next = requestSwap(state, uid, offerId, targetId, time)
+        match.status = 'declined'
+        match.updatedAt = time
+        return next
       })
     },
     proposeLoop(itemIds) {

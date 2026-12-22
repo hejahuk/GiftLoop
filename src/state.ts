@@ -4,10 +4,10 @@ import type { Listing, Match, Profile, Repository, Snapshot } from './data/types
 
 export type Route = 'items' | 'explore' | 'matches' | 'chats' | 'profile'
 export type Panel =
-  | { kind: 'listing'; item?: Listing; wantedId?: string }
+  | { kind: 'listing'; item?: Listing; wantedId?: string; returnToOffer?: string }
   | { kind: 'explore'; id: string; offerId?: string }
   | { kind: 'delete' | 'item'; item: Listing }
-  | { kind: 'swap' | 'decline' | 'complete'; id: string }
+  | { kind: 'swap' | 'decline' | 'complete' | 'counter'; id: string }
   | { kind: 'alerts' | 'user' | 'profile' | 'reset' }
   | { kind: 'finder'; local: boolean }
   | { kind: 'photo'; url: string }

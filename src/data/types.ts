@@ -65,6 +65,7 @@ export interface Repository {
   ): () => void
   editProfile(changes: Partial<Omit<Profile, 'id' | 'ratingCount' | 'ratingTotal'>>): Promise<void>
   saveListing(input: ListingInput, id?: string): Promise<string>
+  counter(id: string, offerId: string): Promise<string>
   proposeLoop(itemIds: [string, string, string]): Promise<string>
   request(id: string, targetId: string): Promise<string>
   deleteListing(id: string): Promise<void>
