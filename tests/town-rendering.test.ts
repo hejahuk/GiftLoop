@@ -65,6 +65,13 @@ test('town batches preserve wood and cloth UVs, and every street uses the same p
       assert.equal(uv.count, position.count)
       assert.ok(uv.array.every(Number.isFinite))
       checkTextureScale(parts[0].geometry, finish === finishes.cloth)
+      if (finish === finishes.wood) {
+        for (let i = 0; i < position.count; i++) {
+          const t = (position.getZ(i) + 0.81) / 1.65
+          const ceiling = 2.71 - 0.46 * t - 0.48 * t * (1 - t)
+          assert.ok(position.getY(i) <= ceiling, 'support pokes through the canopy')
+        }
+      }
     }
   }
 })

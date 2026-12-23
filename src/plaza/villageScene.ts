@@ -161,7 +161,7 @@ export function makeVillage(
   ball(bead, '#fffdf8', 0, 0, 0, 0.143)
   bake(bead)
   const dot = batch(bead, plots.length)
-  const counters = plots.map(({ x, z }) => new T.Vector3(x + 0.63, 1.028, z + 0.5))
+  const counters = plots.map(({ x, z }) => new T.Vector3(x + 0.51, 1.008, z + 0.344))
   const links = group(scene)
   const arcs = new Map<number, T.QuadraticBezierCurve3>()
   const owners = new Map<number, Stand>()

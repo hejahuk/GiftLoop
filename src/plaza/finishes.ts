@@ -62,6 +62,7 @@ export function townFinishes(quality: Quality, theme: Theme) {
       name,
       color: name === 'meadow' && !snow ? 0x85af59 : name === 'stone' ? 0xd9c8ac : 0xffffff,
       vertexColors: true,
+      side: name === 'canvas' ? T.DoubleSide : T.FrontSide,
       roughness,
       normalScale: new T.Vector2(relief, relief),
       aoMap: ground ? occlusion : null,
@@ -123,10 +124,10 @@ export function projectGround(earth: T.Group, finishes: TownFinishes) {
   }
 }
 
-// Keep the weave square on every face and the wood grain parallel to each board.
-export function finishBox(mesh: T.Mesh, finishes: TownFinishes, kind: 'wood' | 'cloth') {
+// Keep the wood grain parallel to each board.
+export function grain(mesh: T.Mesh, material: T.MeshStandardMaterial) {
   if (!(mesh.geometry instanceof T.BoxGeometry)) return
-  mesh.material = finishes[kind]
+  mesh.material = material
   const { position, uv } = mesh.geometry.attributes
   const { width: w, height: h, depth: d } = mesh.geometry.parameters
   const offset = mesh.position.x * 0.73 + mesh.position.z * 0.23 + mesh.position.y * 0.37
@@ -137,7 +138,6 @@ export function finishBox(mesh: T.Mesh, finishes: TownFinishes, kind: 'wood' | '
       b = axis === 1 ? d : h
     const u = uv.getX(i) * a,
       v = uv.getY(i) * b
-    if (kind === 'cloth') uv.setXY(i, u / w, v / w)
-    else uv.setXY(i, (a >= b ? u : v) / 2.4 + offset, (a >= b ? v : u) / 1.1 + offset)
+    uv.setXY(i, (a >= b ? u : v) / 2.4 + offset, (a >= b ? v : u) / 1.1 + offset)
   }
 }
