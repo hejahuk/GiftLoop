@@ -13,7 +13,7 @@ export function plazaClient(
       if (cached && cached.until > Date.now()) return cached.url
       const url = await load()
       if (url) photos.set(id, { url, until: Date.now() + 240000 })
-      if (photos.size > 40) photos.delete(photos.keys().next().value!)
+      if (photos.size > 200) photos.delete(photos.keys().next().value!)
       return url
     }
     if (person.image)
@@ -32,7 +32,7 @@ export function plazaClient(
       })
   }
   async function request(op: string, args: object = {}) {
-    const { data, error } = await client.rpc('giftloop_room', { op, args: { ...args, village: 1 } })
+    const { data, error } = await client.rpc('giftloop_room', { op, args: { ...args, village: 2 } })
     if (error) throw new Error(error.message)
     if (data?.joinRequired) throw new Error('Join this room first.')
     if (data?.stream)
@@ -50,7 +50,31 @@ export function plazaClient(
       if (error) throw Error(error.message)
       return !!data
     },
-    steps(stream, receive) {
+    steps(stream, receive, crowded) {
+      if (crowded) {
+        let stopped = false,
+          timer = 0,
+          cursor = 0
+        async function poll() {
+          if (!document.hidden) {
+            const { data } = await client.rpc('giftloop_walkers', {
+              channel_id: stream,
+              since_stamp: Math.max(0, cursor - 1000),
+            })
+            if (stopped) return
+            for (const step of data || []) {
+              cursor = Math.max(cursor, step.stamp)
+              receive(step)
+            }
+          }
+          if (!stopped) timer = window.setTimeout(poll, 750)
+        }
+        void poll()
+        return () => {
+          stopped = true
+          window.clearTimeout(timer)
+        }
+      }
       const channel = client
         .channel('village-' + crypto.randomUUID())
         .on(
