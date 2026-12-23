@@ -18,6 +18,8 @@ test('three independent guests can reconnect, match and finish a private round',
   )
   const errors: string[] = []
   const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
+  const stand = (p: Page, owner: string) =>
+    p.locator('.stand-list button').filter({ has: p.locator('b', { hasText: owner }) })
   for (const p of pages) {
     p.on('pageerror', (e) => errors.push(e.message))
     p.on('dialog', (d) => d.accept())
@@ -87,7 +89,7 @@ test('three independent guests can reconnect, match and finish a private round',
     await button(second, 'Play').click()
     await expect(second.locator('.village')).toHaveAttribute('data-ready', 'true', { timeout: 20000 })
     await button(second, 'People and gifts, 3 in room').click()
-    await second.locator('.stand-list button').filter({ hasText: 'Oak' }).click()
+    await stand(second, 'Oak').click()
     const details = second.locator('.village-inspect')
     await expect(details).toContainText('Private sample with a small scratch')
     await expect(details).toContainText('Good')
@@ -102,15 +104,11 @@ test('three independent guests can reconnect, match and finish a private round',
       const row = p.locator('.picks button').filter({ hasText: gift })
       await row.click()
       await expect(row).toHaveAttribute('aria-pressed', 'true')
-      await Promise.all(
-        pages.map((page) =>
-          expect(page.locator('.stand-list button').filter({ hasText: names[i] })).toHaveCount(1),
-        ),
-      )
+      await Promise.all(pages.map((page) => expect(stand(page, names[i])).toHaveCount(1)))
       // Wait until all players have seen the new plan before the next edit.
       await Promise.all(
         pages.map(async (page) => {
-          await page.locator('.stand-list button').filter({ hasText: names[i] }).click()
+          await stand(page, names[i]).click()
           await expect(page.locator('.stand-details')).toContainText('Wants ' + gift)
         }),
       )

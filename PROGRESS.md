@@ -221,3 +221,14 @@ Tests performed: TypeScript and configured Vite build, Node and PostgreSQL tests
 Test results: All 10,000 ordered stall routes passed along with the perimeter loop, wildlife motion and terrain checks. All 99 unit and database tests passed. The 11 SDK and application tests passed, including Play gating, 100 map markers, remote position updates, navigation, closing, reloading and resuming. All 74 original browser checks passed. At phone widths the initial map clipped the last number and the lobby wrapped Join. Both were corrected and checked again.<br>
 Known limitations: Screenshots and the full roster test used Chrome with emulated phone sizes. The direct link opens the web interface. A visitor must press Play to enter the town. Physical device performance remains unverified.<br>
 Next feature: Publish to the existing site and verify a private exchange against hosted Supabase.
+
+## Configured town verification
+
+Feature: Check the regular room and Play against live Supabase<br>
+Status: COMPLETED<br>
+Files changed: tests/live-room.spec.ts and PROGRESS.md<br>
+Functionality implemented: The roster displays the recipient alongside the stall owner. Scope the private browser check to the owner so a matched name appears once.<br>
+Tests performed: Applied migration 023 via [GitHub Actions](https://github.com/hejahuk/GiftLoop/actions/runs/51231494679) after [PR #4](https://github.com/hejahuk/GiftLoop/pull/4) merged. Exercised the configured production client with three isolated guest sessions at 1366, 440 and 390 pixels.<br>
+Test results: The first run matched an owner's nickname on two rows after the last pick. The corrected check passed in 33.8 seconds, including join, reload, Play, visible remote movement, exit, a photo and description, map switching, three-way picks, confirmation, timed delivery, reset and closure.<br>
+Known limitations: This private rehearsal used three guests and room-only gifts. It left the real listing catalog unchanged.<br>
+Next feature: Verify the website deployment, movement in a larger group and the Android build.
