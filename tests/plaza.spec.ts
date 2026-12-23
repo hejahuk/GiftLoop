@@ -3,6 +3,27 @@ import { createElement } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { marker } from '../src/plaza/screenMap'
 import { test, expect } from '@playwright/test'
+
+test('town surfaces load local colour, normal and roughness maps, with colour only on Low', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const maps = await page.evaluate(async () => {
+    const path = '/src/plaza/finishes.ts'
+    const { townFinishes }: typeof import('../src/plaza/finishes') = await import(path)
+    const result = []
+    for (const quality of ['High', 'Low'] as const) {
+      const town = townFinishes(quality, 'plaza')
+      await town.ready
+      const surfaces = [town.street, town.lawn, town.wood, town.cloth, town.roof]
+      result.push(surfaces.map((m) => [!!m.map, !!m.normalMap, !!m.roughnessMap]))
+      town.dispose()
+    }
+    return result
+  })
+  expect(maps).toEqual([Array(5).fill([true, true, true]), Array(5).fill([true, false, false])])
+})
+
 test('presentation explains a real ring and recalculates when a person leaves', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))

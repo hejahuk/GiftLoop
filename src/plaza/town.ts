@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { kit } from './kit'
+import { finishBox, projectGround, type TownFinishes } from './finishes'
 import { wildlife } from './wildlife'
 import type { Theme } from './model'
 import { plots, bridges, trees, bounds, boulevard, districts, houses, lamps } from './walk'
@@ -10,32 +11,43 @@ const stone = '#f9e6c1',
   glass = '#468499'
 const walls = ['#ffe6b1', '#fec2ab', '#dbebfa', '#fae6f1', '#f5dec5', '#f2eece']
 const roofs = ['#cb4547', '#5586b4', '#398e82', '#a967a7', '#ed744f', '#58708f']
-export function buildTown(scene: T.Scene, surface: T.MeshStandardMaterial, theme: Theme, low: boolean) {
-  const { group, box, disc, ball, ring, shape, bake, gift, tube, white, pink, gold } = kit(
+function townKit(surface: T.MeshStandardMaterial, finishes: TownFinishes) {
+  const tools = kit(surface, true)
+  function timber(...args: Parameters<typeof tools.box>) {
+    const board = tools.box(...args)
+    finishBox(board, finishes, 'wood')
+    return board
+  }
+  return { ...tools, timber }
+}
+export function buildTown(
+  scene: T.Scene,
+  surface: T.MeshStandardMaterial,
+  theme: Theme,
+  low: boolean,
+  finishes: TownFinishes,
+) {
+  const { group, box, timber, disc, ball, ring, shape, bake, gift, tube, white, pink, gold } = townKit(
     surface,
-    true,
+    finishes,
   )
   const snow = theme === 'winter',
     party = theme === 'party',
     campus = theme === 'campus'
-  const green = snow ? '#e1f4ff' : party ? '#adc880' : '#8bc855',
-    turf = snow ? '#bedae7' : '#63a557'
-  const path = snow ? '#fffaff' : '#f6d79b'
+  const green = snow ? '#e1f4ff' : party ? '#fff3d7' : '#ffffff',
+    turf = snow ? '#bedae7' : '#99ac89'
+  const path = snow ? '#eff6ff' : '#fffaef'
   const earth = group(scene)
   const occluders: T.Group[] = []
   const sails: T.Group[] = []
-  function shade(parent: T.Group, x: number, y: number, z: number, w: number, d: number) {
-    const patch = shape(parent, new T.CircleGeometry(1, 10), snow ? '#bcd8ef' : '#77b453', x, y, z)
-    patch.rotation.x = -PI / 2
-    patch.scale.set(w, d, 1)
-  }
-  for (const { x, z } of plots) shade(earth, x + 0.15, -0.036, z - 0.15, 1.48, 0.78)
+  for (const { x, z } of plots) finishes.shade(x, z, 1.75, 1.04)
   box(earth, '#46c3dc', 5.5, -0.34, 0, 3.4, 0.22, 94, 0)
   for (const side of [-1, 1]) {
     const breadth = side < 0 ? 52 : 42,
       edge = 5.5 + side * 1.32
-    box(earth, green, edge + (side * breadth) / 2, -0.56, 0, breadth, 1, 94, 0)
-    for (let k = -38; k <= 38; k++) box(earth, turf, edge, -0.23, k * 1.01, 0.38, 0.39, 1, 0)
+    box(earth, green, edge + (side * breadth) / 2, -0.56, 0, breadth, 1, 94, 0).material = finishes.lawn
+    for (let k = -38; k <= 38; k++)
+      box(earth, turf, edge, -0.23, k * 1.01, 0.38, 0.39, 1, 0).material = finishes.street
   }
   // Main boulevards join the small market streets on both banks.
   function lane(points: number[][], width: number) {
@@ -45,22 +57,12 @@ export function buildTown(scene: T.Scene, surface: T.MeshStandardMaterial, theme
         d = Math.hypot(x - u, z - v)
       const strip = group(earth, (x + u) / 2, -0.062, (z + v) / 2)
       strip.rotation.y = Math.atan2(u - x, v - z)
-      box(strip, path, 0, 0, 0, width, 0.08, d, 0)
-      for (const side of i === 1 ? [-1, 1] : [1])
-        shape(strip, new T.CircleGeometry(width / 2, 16), path, 0, 0.041, (side * d) / 2).rotation.x =
-          -PI / 2
-      for (let j = 0; j < d * 0.4; j++)
-        box(
-          strip,
-          j % 2 ? '#fbe3b4' : '#ebc589',
-          sin(i + j * 3) * width * 0.33,
-          0.046,
-          j * 2.5 - d / 2,
-          0.24,
-          0.018,
-          0.135,
-          0,
-        ).rotation.y = j * 0.93
+      box(strip, path, 0, 0, 0, width, 0.08, d, 0).material = finishes.street
+      for (const side of i === 1 ? [-1, 1] : [1]) {
+        const cap = shape(strip, new T.CircleGeometry(width / 2, 16), path, 0, 0.041, (side * d) / 2)
+        cap.rotation.x = -PI / 2
+        cap.material = finishes.street
+      }
     }
   }
   for (const side of [-1, 1]) {
@@ -202,17 +204,18 @@ export function buildTown(scene: T.Scene, surface: T.MeshStandardMaterial, theme
     const crossing = group(earth, 5.5, 0, z)
     for (let j = -6; j <= 6; j++) {
       const lift = 0.13 * (1 - Math.pow(j / 6, 2))
-      box(crossing, j % 2 ? '#ce8851' : '#d99b67', j * 0.313, lift - 0.049, 0, 0.3, 0.15, 2.4, 0)
+      timber(crossing, j % 2 ? '#bd865b' : '#d99e70', j * 0.313, lift - 0.049, 0, 0.3, 0.15, 2.4, 0)
     }
     for (const side of [-1, 1]) {
       for (const x of [-1.72, -0.86, 0, 0.86, 1.72]) {
-        box(crossing, wood, x, 0.25, side * 1.19, 0.118, 0.66, 0.118, 0)
+        timber(crossing, wood, x, 0.25, side * 1.19, 0.118, 0.66, 0.118, 0)
         disc(crossing, gold, x, 0.612, side * 1.19, 0.053, 0.11, 0.105, 6)
       }
-      box(crossing, wood, 0, 0.53, side * 1.19, 3.68, 0.11, 0.116, 0.025)
+      timber(crossing, wood, 0, 0.53, side * 1.19, 3.68, 0.11, 0.116, 0.025)
     }
   }
-  disc(earth, path, 0, -0.043, 0, 3.19, 0.06, 3.19, 48)
+  finishes.shade(0, 0, 2.17)
+  disc(earth, path, 0, -0.043, 0, 3.19, 0.06, 3.19, 48).material = finishes.street
   ring(earth, '#dcac70', 0, -0.02, 0, 2.95, 0.042)
   disc(earth, '#d99b7c', 0, 0.16, 0, 1.38, 0.355, 1.46, 32)
   disc(earth, white, 0, 0.347, 0, 1.48, 0.18, 1.49)
@@ -260,22 +263,24 @@ export function buildTown(scene: T.Scene, surface: T.MeshStandardMaterial, theme
         roof = snow ? white : roofs[index % roofs.length],
         height = large ? 4.18 : 2.62 + (index % 3) * 0.26
       box(h, body, 0, height * 0.5, 0, 3.34, height, 2.78, 0)
-      box(h, wood, 0, 0.184, 0, 3.43, 0.27, 2.83, 0)
-      box(h, wood, 0, height - 0.14, 0, 3.52, 0.16, 2.9, 0)
-      shade(h, 0.19, 0.026, -0.23, 2.32, 1.92)
+      timber(h, wood, 0, 0.184, 0, 3.43, 0.27, 2.83, 0)
+      timber(h, wood, 0, height - 0.14, 0, 3.52, 0.16, 2.9, 0)
       const peak = shape(h, new T.CylinderGeometry(1.83, 1.83, 3.28, 3), body, 0, height - 0.596, 0)
       peak.rotation.set(0, 0, PI / 2)
       peak.rotateY(PI / 2)
       for (const side of [-1, 1]) {
-        box(h, wood, side * 1.579, height * 0.5, 1.406, 0.143, height, 0.115, 0)
-        box(h, roof, 0, height + 0.469, side * 0.782, 3.84, 0.258, 2.029, 0).rotation.x = side * 0.633
+        timber(h, wood, side * 1.579, height * 0.5, 1.406, 0.143, height, 0.115, 0)
+        const slope = box(h, roof, 0, height + 0.469, side * 0.782, 3.84, 0.258, 2.029, 0)
+        slope.rotation.x = side * 0.633
+        slope.material = finishes.roof
+        if (side < 0) slope.rotateY(PI)
         box(h, roof, 0, height - 0.099, side * 1.617, 3.936, 0.156, 0.194, 0)
         const px = side * 1.017
         box(h, white, px, 1.33, 1.425, 0.812, 1.024, 0.155, 0)
         box(h, glass, px, 1.33, 1.522, 0.685, 0.92, 0.06, 0)
         box(h, white, px, 1.33, 1.566, 0.069, 1, 0.06, 0)
         box(h, white, px, 1.33, 1.566, 0.772, 0.064, 0.06, 0)
-        box(h, wood, px, 0.843, 1.575, 0.87, 0.208, 0.361, 0)
+        timber(h, wood, px, 0.843, 1.575, 0.87, 0.208, 0.361, 0)
         for (let j = -1; j <= 1; j++)
           shape(
             h,
@@ -286,8 +291,8 @@ export function buildTown(scene: T.Scene, surface: T.MeshStandardMaterial, theme
             1.6,
           )
       }
-      box(h, wood, 0, 0.91, 1.425, 1, 1.97, 0.144, 0)
-      box(h, roofs[(index + 2) % 6], 0, 0.884, 1.538, 0.806, 1.79, 0.15, 0)
+      timber(h, wood, 0, 0.91, 1.425, 1, 1.97, 0.144, 0)
+      timber(h, roofs[(index + 2) % 6], 0, 0.884, 1.538, 0.806, 1.79, 0.15, 0)
       shape(h, new T.IcosahedronGeometry(0.069), gold, 0.268, 0.814, 1.629)
       box(h, stone, 0, 0.098, 1.73, 1.28, 0.188, 0.6, 0)
       box(h, body, -1.065, height + 0.69, -0.76, 0.451, 1.6, 0.478, 0)
@@ -306,12 +311,13 @@ export function buildTown(scene: T.Scene, surface: T.MeshStandardMaterial, theme
     } else scene.add(h)
     h.position.set(x, -0.058, z)
     h.rotation.y = yaw
+    finishes.shade(x, z, 3.04, 2.58, yaw)
     occluders.push(h)
   }
   for (const [i, [x, z]] of houses.entries()) {
     if ((x === -22 && z === -1) || (x === 22 && z === -21) || (x === -18 && z === 19)) {
       const mill = group(scene, x, 0, z)
-      shade(mill, 0.19, -0.032, -0.23, 2.1, 1.82)
+      finishes.shade(x, z, 2.58)
       disc(mill, stone, 0, 2.15, 0, 1.08, 4.42, 1.67, 12)
       disc(mill, snow ? white : roofs[i % 6], 0, 5.08, 0, 0.07, 1.69, 1.47, 12)
       box(mill, bark, 0, 0.86, 1.57, 0.77, 1.75, 0.26, 0)
@@ -345,7 +351,6 @@ export function buildTown(scene: T.Scene, surface: T.MeshStandardMaterial, theme
     let g = groves.get(key)?.clone()
     if (!g) {
       g = group(scene)
-      shade(g, 0.18, -0.035, -0.12, 0.94, 0.74)
       disc(g, wood, 0, 0.811, 0, 0.129, 1.69, 0.186, 8)
       const color =
         party || key === 1 ? '#f587b8' : campus || key === 2 ? '#ef9438' : i % 2 ? '#60b353' : '#3da874'
@@ -381,6 +386,7 @@ export function buildTown(scene: T.Scene, surface: T.MeshStandardMaterial, theme
     } else scene.add(g)
     g.position.set(x, 0, z)
     g.scale.setScalar(scale)
+    finishes.shade(x, z, 1.06 * scale)
     occluders.push(g)
   }
   trees.forEach(([x, z], i) => {
@@ -413,6 +419,7 @@ export function buildTown(scene: T.Scene, surface: T.MeshStandardMaterial, theme
         ).scale.set(6.4, 6 + 2 * sin(i * 7), 6.8)
     }
   for (const [x, z] of lamps) {
+    finishes.shade(x, z, 0.36)
     disc(earth, '#374763', x, 1.145, z, 0.055, 2.35, 0.089, 10)
     disc(earth, '#374763', x, 2.293, z, 0.249, 0.148, 0.16, 6)
     box(earth, '#ffe084', x, 2.55, z, 0.3, 0.43, 0.3, 0.031)
@@ -449,6 +456,7 @@ export function buildTown(scene: T.Scene, surface: T.MeshStandardMaterial, theme
     }
   }
   bake(earth)
+  projectGround(earth, finishes)
   const animals = wildlife(scene, surface, low)
   function animate(t: number) {
     for (const wheel of sails) wheel.rotation.z = 0.62 + t * 0.48
@@ -464,25 +472,29 @@ export function stall(
   color: string,
   occupied: boolean,
   withOffer: boolean,
+  finishes: TownFinishes,
 ) {
-  const { group, box, shape, gift, bake, white, gold } = kit(surface, true)
+  const { group, box, timber, shape, gift, bake, white, gold } = townKit(surface, finishes)
   const { x, z } = plots[plot]
   const shop = group(scene, x, 0, z)
   const accent = occupied
     ? color
     : ['#d16655', '#517ac4', '#46a585', '#df8945', '#5588b3', '#a878c9', '#57a874', '#d6717c'][plot % 8]
-  box(shop, wood, 0, 0.449, 0, 2.016, 0.865, 1.02, 0)
-  for (let n = -3; n <= 3; n++) box(shop, '#e6a362', n * 0.271, 0.456, 0.532, 0.242, 0.771, 0.039, 0)
-  box(shop, '#ffe0a3', 0, 0.929, 0, 2.268, 0.158, 1.18, 0)
-  for (const side of [-1, 1]) box(shop, bark, side * 0.962, 1.55, -0.376, 0.138, 2.92, 0.149, 0)
+  timber(shop, wood, 0, 0.449, 0, 2.016, 0.865, 1.02, 0)
+  for (let n = -3; n <= 3; n++) timber(shop, '#e6a362', n * 0.271, 0.456, 0.532, 0.242, 0.771, 0.039, 0)
+  timber(shop, '#ffe0a3', 0, 0.929, 0, 2.268, 0.158, 1.18, 0)
+  for (const side of [-1, 1]) timber(shop, bark, side * 0.962, 1.55, -0.376, 0.138, 2.92, 0.149, 0)
   for (let j = -3; j <= 3; j++) {
     const c = j % 2 ? accent : white
-    box(shop, c, j * 0.357, 2.364, -0.034, 0.361, 0.173, 1.658, 0).rotation.x = 0.292
-    box(shop, c, j * 0.357, 2.02, 0.764, 0.358, 0.312, 0.109, 0)
+    const panel = box(shop, c, j * 0.357, 2.364, -0.034, 0.357, 0.173, 1.658, 0)
+    panel.rotation.x = 0.292
+    finishBox(panel, finishes, 'cloth')
+    const valance = box(shop, c, j * 0.357, 2.02, 0.764, 0.357, 0.312, 0.109, 0)
+    finishBox(valance, finishes, 'cloth')
   }
   if (!occupied) {
     for (let j = -1; j <= 1; j++) {
-      box(shop, wood, j * 0.61, 1.136, 0, 0.541, 0.258, 0.64, 0)
+      timber(shop, wood, j * 0.61, 1.136, 0, 0.541, 0.258, 0.64, 0)
       for (let k = -1; k <= 1; k++)
         shape(
           shop,

@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { daylight } from './daylight'
+import { townFinishes } from './finishes'
 import { kit } from './kit'
 import { buildTown, stall } from './town'
 import { colors, plotColor, type Network, type Quality, type Stand, type Theme } from './model'
@@ -18,7 +20,7 @@ export type VillageState = Playback & {
 }
 
 function character(scene: T.Scene, surface: T.MeshStandardMaterial, plot: number) {
-  const { group, ball, person, disc, bake } = kit(surface, true)
+  const { group, ball, person, bake } = kit(surface, true)
   const color = plotColor(plot)
   const model = group(scene),
     body = group(model)
@@ -39,10 +41,39 @@ function character(scene: T.Scene, surface: T.MeshStandardMaterial, plot: number
     bake(arm)
     arms.push(arm)
   }
-  const base = group(model)
-  disc(base, '#6e8e66', 0, 0.002, 0, 0.43, 0.018, 0.43, 12)
-  bake(base)
   return { model, body, legs, arms }
+}
+
+// A single instanced soft contact shadow for all nearby walkers, including Low.
+function footprints() {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 64
+  const ctx = canvas.getContext('2d')!
+  const fade = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
+  fade.addColorStop(0, 'rgba(34, 19, 12, 0.56)')
+  fade.addColorStop(0.5, 'rgba(34, 19, 12, 0.36)')
+  fade.addColorStop(1, 'rgba(34, 19, 12, 0)')
+  ctx.fillStyle = fade
+  ctx.fillRect(0, 0, 64, 64)
+  const map = new T.CanvasTexture(canvas)
+  map.colorSpace = T.SRGBColorSpace
+  const material = new T.MeshBasicMaterial({
+    map,
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+  })
+  const root = new T.Group()
+  const shade = new T.Mesh(new T.PlaneGeometry(1.02, 0.79), material)
+  shade.rotation.x = -PI / 2
+  root.add(shade)
+  return {
+    root,
+    dispose() {
+      map.dispose()
+      material.dispose()
+    },
+  }
 }
 
 export function makeVillage(
@@ -63,25 +94,12 @@ export function makeVillage(
     powerPreference: 'high-performance',
   })
   renderer.setPixelRatio(cover ? 2 : Math.min(devicePixelRatio, low ? 1 : high ? 1.5 : 1.2))
-  renderer.shadowMap.enabled = high
-  renderer.shadowMap.type = T.PCFShadowMap
   const scene = new T.Scene()
-  scene.background = new T.Color(theme === 'party' ? '#ffe1e1' : '#b2e6ff')
-  const fog = new T.Fog(scene.background, 18, 45)
-  scene.fog = fog
-  const sun = new T.DirectionalLight(0xffefd3, 2.22)
-  sun.position.set(-8, 17, 9)
-  sun.castShadow = high
-  Object.assign(sun.shadow.camera, { left: -18, right: 18, bottom: -18, top: 18, near: 0.1, far: 53 })
-  sun.shadow.mapSize.set(1536, 1536)
-  sun.shadow.bias = -0.00027
-  sun.shadow.normalBias = 0.026
-  scene.add(new T.HemisphereLight(0xfff9ff, 0xcab4ff, 1.96), sun, sun.target)
-  const rim = new T.DirectionalLight(0xfffaff, 1.05)
-  rim.position.set(12, 6, -4)
-  scene.add(rim)
+  const lighting = daylight(renderer, scene, theme, quality)
+  const { fog } = lighting
+  const finishes = townFinishes(quality, theme)
   const surface = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.73 })
-  const { statue, ripples, animate, occluders } = buildTown(scene, surface, theme, low)
+  const { statue, ripples, animate, occluders } = buildTown(scene, surface, theme, low, finishes)
   const { group, ball, box, disc, ring, tube, bake, shape } = kit(surface, true)
 
   // Reuse each style's geometry. Only submit matrices for objects in the camera's view.
@@ -93,10 +111,11 @@ export function makeVillage(
       if (!(source instanceof T.Mesh)) return
       let mesh = batches.get(source.geometry)
       if (!mesh) {
-        mesh = new T.InstancedMesh(source.geometry, surface, count)
+        mesh = new T.InstancedMesh(source.geometry, source.material, count)
         mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
         mesh.frustumCulled = false
-        mesh.castShadow = mesh.receiveShadow = true
+        mesh.castShadow = source.castShadow
+        mesh.receiveShadow = source.receiveShadow
         batches.set(source.geometry, mesh)
         scene.add(mesh)
       }
@@ -109,9 +128,11 @@ export function makeVillage(
     return { root, draw }
   }
   const scenery = occluders.map((obj) => batch(obj, occluders.length))
+  const contact = footprints()
+  const feet = batch(contact.root, plots.length)
   const styles = colors.map((color, i) => {
-    const { shop, parcel } = stall(scene, surface, i, color, true, true)
-    const empty = stall(scene, surface, i, color, false, false)
+    const { shop, parcel } = stall(scene, surface, i, color, true, true, finishes)
+    const empty = stall(scene, surface, i, color, false, false, finishes)
     empty.parcel.removeFromParent()
     const figure = character(scene, surface, i)
     const walker = group(scene)
@@ -351,11 +372,7 @@ export function makeVillage(
     fog.near = range + (overhead ? 55 : 5)
     fog.far = range + (overhead ? 95 : low ? 18 : 27)
     const distant = range > 34
-    if (high) {
-      sun.target.position.copy(aim)
-      sun.position.set(aim.x - 8, aim.y + 17, aim.z + 9)
-      sun.castShadow = !overhead
-    }
+    lighting.follow(aim, overhead)
     function hidesPlayer(x: number, z: number, radius: number, limit: number) {
       if (overhead || cover) return false
       const dx = x - pos.x,
@@ -437,6 +454,8 @@ export function makeVillage(
           arms[j].rotation.x = step * (j ? -1 : 1) * 0.53
         }
         actor.draw()
+        feet.root.position.set(x, y + 0.015, z)
+        feet.draw()
       }
       const pin = pins[i]
       if (pin && (pin.dataset.x !== x.toFixed(2) || pin.dataset.z !== z.toFixed(2))) {
@@ -466,6 +485,11 @@ export function makeVillage(
     first = false
   }
   draw(performance.now())
+  let disposed = false
+  if (cover)
+    void finishes.ready.then(() => {
+      if (!disposed) renderer.render(scene, camera)
+    })
   return {
     update,
     tap(x: number, y: number) {
@@ -490,6 +514,7 @@ export function makeVillage(
       state.map = false
     },
     dispose() {
+      disposed = true
       cancelAnimationFrame(frame)
       observer.disconnect()
       onScreen.disconnect()
@@ -498,7 +523,11 @@ export function makeVillage(
         if (o instanceof T.Mesh) o.geometry.dispose()
       })
       surface.dispose()
-      sun.shadow.dispose()
+      contact.dispose()
+      finishes.dispose()
+      lighting.dispose()
+      // A theme change can reuse this canvas. Clear unpack flags before the next renderer.
+      renderer.resetState()
       renderer.dispose()
     },
   }

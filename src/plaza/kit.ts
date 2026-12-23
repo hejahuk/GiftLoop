@@ -26,12 +26,13 @@ export function kit(surface: T.MeshStandardMaterial, low: boolean) {
   function bake(g: T.Group) {
     g.updateWorldMatrix(true, true)
     const inverse = g.matrixWorld.clone().invert()
-    const parts: T.BufferGeometry[] = []
+    // Keep one batch per finish. Untextured kits still produce a single mesh.
+    const batches = new Map<T.Material, T.BufferGeometry[]>()
     g.traverse((o) => {
       if (!(o instanceof T.Mesh)) return
       const geo: T.BufferGeometry = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry
       geo.applyMatrix4(new T.Matrix4().multiplyMatrices(inverse, o.matrixWorld))
-      geo.deleteAttribute('uv')
+      if (o.material === surface) geo.deleteAttribute('uv')
       const col = new T.Color(o.userData.tint)
       const rgb = new Float32Array(geo.attributes.position.count * 3)
       for (let i = 0; i < rgb.length; i += 3) {
@@ -40,16 +41,19 @@ export function kit(surface: T.MeshStandardMaterial, low: boolean) {
         rgb[i + 2] = col.b
       }
       geo.setAttribute('color', new T.BufferAttribute(rgb, 3))
+      const parts = batches.get(o.material) ?? []
       parts.push(geo)
+      batches.set(o.material, parts)
       if (geo !== o.geometry) o.geometry.dispose()
     })
     g.clear()
-    if (!parts.length) return
-    const m = new T.Mesh(mergeGeometries(parts), surface)
-    m.castShadow = true
-    m.receiveShadow = true
-    g.add(m)
-    parts.forEach((p) => p.dispose())
+    for (const [material, parts] of batches) {
+      const m = new T.Mesh(mergeGeometries(parts), material)
+      m.castShadow = true
+      m.receiveShadow = true
+      g.add(m)
+      parts.forEach((p) => p.dispose())
+    }
   }
   function disc(
     p: Parent,
