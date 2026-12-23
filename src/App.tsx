@@ -15,10 +15,8 @@ import {
   LayoutGrid,
   MessageCircle,
   UserRound,
-  UsersRound,
 } from 'lucide-react'
 import { BundleEditor } from './components/Bundle'
-import { demo } from './data/demo'
 import { repository } from './data/firebase'
 import type { Repository, Snapshot } from './data/types'
 import {
@@ -35,7 +33,6 @@ import {
   timeAgo,
   useApp,
 } from './state'
-import { DemoAccounts, PresenterReset } from './components/DemoAccounts'
 import { GoogleSignIn } from './components/GoogleSignIn'
 import { Avatar, Empty, Modal, Spinner } from './components/Common'
 import { DeleteItem, ItemDetails, Items, ListingForm } from './pages/Items'
@@ -44,7 +41,7 @@ import { ChangeOffer } from './components/ChangeOffer'
 import { Decision, Matches, SwapDetails } from './pages/Matches'
 import { LoopFinder } from './components/LoopFinder'
 import { Chats } from './pages/Chats'
-import { ProfileEdit, ProfilePage, ResetDemo, UserSwitch } from './pages/Profile'
+import { ProfileEdit, ProfilePage } from './pages/Profile'
 
 const Live = lazy(() => import('./plaza/Live'))
 const pages = {
@@ -64,10 +61,9 @@ function getRoute() {
   }
 }
 export default function App() {
-  const [repo, setRepo] = useState(repository)
-  return <Session key={repo === demo ? 'demo' : 'live'} repo={repo} tryDemo={() => setRepo(demo)} />
+  return <Session repo={repository} />
 }
-function Session({ repo, tryDemo }: { repo: Repository; tryDemo: () => void }) {
+function Session({ repo }: { repo: Repository }) {
   const [data, setData] = useState<Snapshot>()
   const [error, setError] = useState('')
   useEffect(
@@ -94,11 +90,6 @@ function Session({ repo, tryDemo }: { repo: Repository; tryDemo: () => void }) {
             </button>
             <GoogleSignIn repo={repo} />
             <EmailAccess repo={repo} />
-            {repo !== demo && (
-              <button className="text-sm font-bold underline" onClick={tryDemo}>
-                Open temporary demo
-              </button>
-            )}
           </div>
         }
       >
@@ -304,7 +295,7 @@ function notifications({ pairs, me, data }: ReturnType<typeof useApp>) {
           firstName(partner)
       else if (match.status === 'confirmed')
         text =
-          (data.demoUsername ? 'Swap arranged with ' : 'Swap confirmed with ') +
+          'Swap confirmed with ' +
           swapNames(pair) +
           ' for ' +
           theirs.name +
@@ -331,7 +322,7 @@ function notifications({ pairs, me, data }: ReturnType<typeof useApp>) {
 
 function Header() {
   const app = useApp()
-  const { me, route, open, go, pairs, repo, seen, markRead } = app
+  const { me, route, open, go, pairs, seen, markRead } = app
   const alerts = notifications(app)
   const count = pairs.filter(needsResponse).length
   const chats =
@@ -363,11 +354,7 @@ function Header() {
       <div className="frame nav-inner">
         <button className="wordmark" onClick={() => go('items')}>
           <img src="/gift.svg" alt="" />
-          <span>
-            GiftLoop
-            {repo.switchUser && <span className="demo-badge">Local demo</span>}
-            {app.data.demoUsername && <span className="demo-badge">Demo Mode · {firstName(me)}</span>}
-          </span>
+          <span>GiftLoop</span>
         </button>
         <nav aria-label="Main">
           {(Object.keys(pages) as Route[]).map((key) => {
@@ -415,7 +402,7 @@ function Header() {
               <div className="popup account-menu">
                 <div className="px-3 py-2.5">
                   <strong>{me.name}</strong>
-                  <div className="text-xs muted">{repo.switchUser ? 'Demo mode' : me.location}</div>
+                  <div className="text-xs muted">{me.location}</div>
                 </div>
                 <button
                   onClick={() => {
@@ -426,17 +413,6 @@ function Header() {
                   <UserRound size={17} />
                   My profile
                 </button>
-                {(repo.switchUser || app.data.demoUsername) && (
-                  <button
-                    onClick={() => {
-                      setMenu(false)
-                      open({ kind: 'user' })
-                    }}
-                  >
-                    <UsersRound size={17} />
-                    {app.data.demoUsername ? 'Switch Demo User' : 'Switch demo user'}
-                  </button>
-                )}
               </div>
             )}
           </div>
@@ -477,11 +453,7 @@ function Overlay({ panel }: { panel: Panel }) {
     case 'complete':
       return <Decision id={panel.id} complete={panel.kind === 'complete'} />
     case 'profile':
-      return app.data.demoUsername ? null : <ProfileEdit />
-    case 'user':
-      return app.data.demoUsername ? <DemoAccounts /> : <UserSwitch />
-    case 'reset':
-      return app.data.demoUsername ? <PresenterReset /> : <ResetDemo />
+      return <ProfileEdit />
     case 'photo':
       return (
         <Modal title="Shared photo" wide>

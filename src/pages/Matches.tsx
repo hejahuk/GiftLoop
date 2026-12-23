@@ -1,6 +1,5 @@
 import { Handover } from '../components/Handover'
 import { loopLabel } from '../data/loops'
-import { demoTrades, EarlierTrades } from '../components/DemoTrades'
 import { BeforeAfter } from '../components/BeforeAfter'
 import { ItemSpin } from '../components/ItemSpin'
 import { Unwrap } from '../components/Unwrap'
@@ -33,17 +32,13 @@ import {
 } from '../components/Common'
 import { firstName, swapNames, requestText, type Pair, useApp } from '../state'
 
-function confirmedLabel(demoUsername?: string | null) {
-  return demoUsername ? 'Swap arranged' : 'Swap confirmed'
-}
-
-function statusText({ match, partner, mine }: Pair, demoUsername?: string | null) {
+function statusText({ match, partner, mine }: Pair) {
   if (match.status === 'completed') return 'Swap completed'
   if (match.disputed) return 'Disputed'
   if (match.status === 'confirmed' && match.receipts?.length)
     return match.receipts.length + ' of ' + match.userIds.length + ' handovers'
   if (match.status === 'confirmed' && match.meeting) return 'Scheduled'
-  if (match.status === 'confirmed') return confirmedLabel(demoUsername)
+  if (match.status === 'confirmed') return 'Swap confirmed'
   if (match.userIds.length > 2)
     return match.accepted.length + ' of ' + match.userIds.length + ' accepted'
   if (match.accepted.includes(mine.ownerId)) return 'Waiting for ' + firstName(partner)
@@ -53,7 +48,7 @@ function statusText({ match, partner, mine }: Pair, demoUsername?: string | null
 }
 
 export function Matches() {
-  const { pairs, go, open, detail, me, data } = useApp()
+  const { pairs, go, open, detail, me } = useApp()
   const [local, setLocal] = useState(false)
   const active = detail === 'confirmed' ? 'confirmed' : 'pending'
   const pending = pairs.filter(
@@ -63,8 +58,7 @@ export function Matches() {
         (sameCity(me.location, p.partner.location) &&
           (!p.loop || p.loop.every((m) => sameCity(me.location, m.person.location))))),
   )
-  const { earlier, grouped } = demoTrades(pairs, data.demoUsername)
-  const confirmed = pairs.filter((p) => p.match.status === 'confirmed' && !grouped.has(p.match.id))
+  const confirmed = pairs.filter((p) => p.match.status === 'confirmed')
   const visible = active === 'pending' ? pending : confirmed
   return (
     <>
@@ -85,7 +79,7 @@ export function Matches() {
         <Choice
           choices={[
             ['pending', 'Matches', pending.length],
-            ['confirmed', data.demoUsername ? 'Arranged' : 'In progress', confirmed.length],
+            ['confirmed', 'In progress', confirmed.length],
           ]}
           active={active}
           onChange={(v) => go('matches', v === 'confirmed' ? v : '')}
@@ -155,7 +149,7 @@ export function Matches() {
                       )}
                     </div>
                   </div>
-                  <span className="tag">{statusText(pair, data.demoUsername)}</span>
+                  <span className="tag">{statusText(pair)}</span>
                 </div>
                 {requestText(pair) && (
                   <p className="text-sm mb-4 font-medium text-[var(--green)]">{requestText(pair)}</p>
@@ -170,7 +164,6 @@ export function Matches() {
                   <ChevronRight size={17} />
                 </div>
               </button>
-              <EarlierTrades trades={earlier.get(pair.match.id)} />
             </article>
           ))}
         </div>
@@ -241,7 +234,7 @@ function Exchange({
 }
 
 export function SwapDetails({ pair }: { pair?: Pair }) {
-  const { repo, go, open, me, data } = useApp()
+  const { repo, go, open, me } = useApp()
   const { run, busy, error, setError } = useAction()
   const [reviewed, setReviewed] = useState(pair?.match.revision ?? 1)
   if (!pair)
@@ -274,7 +267,7 @@ export function SwapDetails({ pair }: { pair?: Pair }) {
   const completed = match.status === 'completed'
   return (
     <Modal
-      title={completed ? 'Swap completed' : pending ? 'Swap Room' : confirmedLabel(data.demoUsername)}
+      title={completed ? 'Swap completed' : pending ? 'Swap Room' : 'Swap confirmed'}
       wide
       busy={busy}
     >

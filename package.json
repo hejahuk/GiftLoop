@@ -19,7 +19,6 @@
     "android:dev": "tauri android dev",
     "desktop:dev": "tauri dev",
     "test:rooms": "playwright test -c playwright.rooms.config.ts",
-    "test:presenter": "playwright test -c playwright.presenter.config.ts",
     "test:oauth": "playwright test -c playwright.oauth.config.ts"
   },
   "keywords": [],

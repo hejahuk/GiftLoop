@@ -24,7 +24,6 @@ import {
   wishlist as backendWishlist,
 } from './backend/marketplace'
 import { ClientFirestoreStore, fetchMediaDataUrl, uploadMediaDoc } from './backend/store'
-import { demo } from './demo'
 import { emailFlow } from './email'
 import { signInWithGoogle } from './googleAuth'
 import { sessionOptions } from './session'
@@ -88,6 +87,34 @@ async function compressJpeg(file: Blob): Promise<string> {
   }
 }
 
+function unconfiguredRepository(error: Error): Repository {
+  const fail = async () => {
+    throw error
+  }
+  return {
+    subscribe(_next, onError) {
+      onError(error)
+      return () => {}
+    },
+    editProfile: fail,
+    saveInterest: fail,
+    saveListing: fail,
+    counter: fail,
+    bundle: fail,
+    proposeLoop: fail,
+    request: fail,
+    deleteListing: fail,
+    accept: fail,
+    decline: fail,
+    unwrap: fail,
+    meet: fail,
+    complete: fail,
+    rate: fail,
+    sendMessage: fail,
+    upload: fail,
+  }
+}
+
 function configure(): Repository {
   const required = [
     firebaseConfig.apiKey,
@@ -96,9 +123,8 @@ function configure(): Repository {
     firebaseConfig.appId,
   ]
   const present = required.filter(Boolean).length
-  if (present === 0) return demo
   if (present !== required.length) {
-    throw new Error('Provide all public Firebase configuration variables together.')
+    throw new Error('Configure all public Firebase environment variables before starting GiftLoop.')
   }
 
   const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig)
@@ -426,13 +452,7 @@ function initialize(): Repository {
   try {
     return configure()
   } catch (e) {
-    return {
-      ...demo,
-      subscribe(_next, fail) {
-        fail(e as Error)
-        return () => {}
-      },
-    }
+    return unconfiguredRepository(e instanceof Error ? e : new Error(String(e)))
   }
 }
 

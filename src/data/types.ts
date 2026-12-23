@@ -32,7 +32,6 @@ export type Listing = ListingInput & {
   ownerId: string
   revision?: number
   sealed?: boolean
-  demoCopyOf?: string
   status: 'active' | 'reserved' | 'swapped' | 'deleted' | 'paused'
   createdAt: number
   updatedAt: number
@@ -69,9 +68,6 @@ export type Snapshot = {
   blockedMembers?: Pick<Profile, 'id' | 'name'>[]
   seen?: Record<string, number>
   guest?: boolean
-  demoUsername?: string | null
-  demoReady?: boolean
-  demoCards?: Record<string, 'starter' | 'next' | 'empty' | 'other'>
   email?: string
   provider?: string
   uid: string
@@ -121,10 +117,6 @@ export interface Repository {
     matchId?: string,
   ): Promise<string>
   markRead?(keys: string[]): Promise<void>
-  signInDemo?(username: string): Promise<void>
-  resetDemo?(mode: 'fresh' | 'ready', presenterCode: string): Promise<void>
   signIn?(signal: AbortSignal): Promise<void>
   signOut?(): Promise<void>
-  switchUser?(id: string): Promise<void>
-  reset?(): Promise<void>
 }

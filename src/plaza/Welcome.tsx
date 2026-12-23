@@ -1,7 +1,6 @@
 import { useApp } from '../state'
 import { Picture } from '../components/Common'
 import { GoogleSignIn } from '../components/GoogleSignIn'
-import { DemoAccounts } from '../components/DemoAccounts'
 import { ArrowRight, Mail } from 'lucide-react'
 
 export function Welcome() {
@@ -59,12 +58,6 @@ export function Welcome() {
           </p>
         )}
       </section>
-      {data.demoReady && repo.signInDemo && (
-        <details className="sample-profiles">
-          <summary>Try sample profiles</summary>
-          <DemoAccounts welcome />
-        </details>
-      )}
     </>
   )
 }

@@ -1,33 +1,53 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { allocate, discover, loopIds, ringKey, findLoops } from '../src/data/loops'
-import { createSeed } from '../src/data/seed'
-import { createDemo } from '../src/data/demo'
 import { pairsFor } from '../src/state'
-import type { Snapshot } from '../src/data/types'
+import type { Listing, Profile, Snapshot } from '../src/data/types'
 import { swapDatabase } from './shared-db'
 
 const cats = ['Book', 'Mouse', 'Laptop', 'Guitar', 'Phone', 'Camera', 'Bag', 'Mug']
 
+function baseProfile(id: string, name: string): Profile {
+  return {
+    id,
+    name,
+    photo: '',
+    location: 'Singapore',
+    notifyMatches: true,
+    notifyMessages: true,
+  }
+}
+
+function baseListing(id: string, ownerId: string, category: string, wants: string[]): Listing {
+  return {
+    id,
+    ownerId,
+    name: category,
+    photo: '/images/books.webp',
+    category,
+    condition: 'Good',
+    description: '',
+    wants,
+    status: 'active',
+    createdAt: 1,
+    updatedAt: 1,
+  }
+}
+
 function ring(n: number): Snapshot {
-  const data = createSeed()
   return {
     uid: '0',
-    profiles: cats.slice(0, n).map((name, i) => ({ ...data.profiles[0], name, id: String(i) })),
-    listings: cats.slice(0, n).map((category, i) => ({
-      ...data.listings[0],
-      id: 'i' + i,
-      ownerId: String(i),
-      category,
-      wants: [cats[(i + 1) % n]],
-    })),
+    profiles: cats.slice(0, n).map((name, i) => baseProfile(String(i), name)),
+    listings: cats.slice(0, n).map((category, i) =>
+      baseListing('i' + i, String(i), category, [cats[(i + 1) % n]]),
+    ),
     matches: [],
     messages: [],
   }
 }
 
 for (const n of [2, 3, 4, 5, 6, 7, 8])
-  test('unique directed exchange of size ' + n, async () => {
+  test('unique directed exchange of size ' + n, async (t) => {
     const data = ring(n)
     assert.equal(discover(data, { max: n - 1 }).loops.length, 0)
     const { loops } = discover(data, { max: n })
@@ -36,20 +56,21 @@ for (const n of [2, 3, 4, 5, 6, 7, 8])
     assert.equal(ringKey(ids), ringKey([...ids.slice(1), ids[0]]))
     if (n < 3) return
     assert.notEqual(ringKey(ids), ringKey([...ids].reverse()))
-    const repo = createDemo(() => data)
-    const id = await repo.proposeLoop(ids)
+
+    const { person, save, act, view } = await swapDatabase(t)
+    const users: string[] = []
+    const itemIds: string[] = []
+    for (let i = 0; i < n; i++) {
+      users.push(await person('p' + i))
+      itemIds.push(await save(users[i], cats[i], [cats[(i + 1) % n]]))
+    }
+    const id = await act(users[0], 'loop', { itemIds })
     for (let i = 1; i < n; i++) {
-      await repo.switchUser!(String(i))
-      await repo.accept(id)
-      const view = await new Promise<Snapshot>((resolve, reject) => {
-        const stop = repo.subscribe((s) => {
-          stop()
-          resolve(s)
-        }, reject)
-      })
-      const pair = pairsFor(view)[0]
-      assert.equal(pair.theirs.id, ids[(i + 1) % n])
-      assert.equal(pair.loop?.at(-1)?.item.id, ids[(i + n - 1) % n])
+      await act(users[i], 'accept', { id })
+      const snap = await view(users[i])
+      const pair = pairsFor(snap)[0]
+      assert.equal(pair.theirs.id, itemIds[(i + 1) % n])
+      assert.equal(pair.loop?.at(-1)?.item.id, itemIds[(i + n - 1) % n])
       assert.equal(pair.match.status, i === n - 1 ? 'confirmed' : 'pending')
     }
   })

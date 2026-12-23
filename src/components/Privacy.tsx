@@ -5,7 +5,7 @@ import { useApp } from '../state'
 export function Preferences() {
   const { data, me, repo, toast } = useApp()
   const { run, busy, error } = useAction()
-  if (data.demoUsername || !repo.personal) return null
+  if (!repo.personal) return null
   return (
     <section className="panel">
       <details className="access">
@@ -72,18 +72,16 @@ export function Preferences() {
 }
 
 export function Safety({ target, message }: { target: string; message?: string }) {
-  const { repo, open, data } = useApp()
+  const { repo, open } = useApp()
   const [done, setDone] = useState(false)
   const { busy, run, error } = useAction()
-  if (!repo.personal || data.demoUsername) return null
+  if (!repo.personal) return null
   return (
     <details className="access text-sm">
       <summary>{message ? 'Message options' : 'Report or block'}</summary>
       <div className="stack pt-2">
         {done ? (
-          <p role="status">
-            {repo.switchUser ? 'Recorded in this demo only.' : 'Report sent for review.'}
-          </p>
+          <p role="status">Report sent for review.</p>
         ) : (
           <form
             onSubmit={(e) => {

@@ -8,7 +8,7 @@ export type Panel =
   | { kind: 'explore'; id: string; offerId?: string }
   | { kind: 'delete' | 'item'; item: Listing }
   | { kind: 'swap' | 'decline' | 'complete' | 'counter'; id: string }
-  | { kind: 'alerts' | 'user' | 'profile' | 'reset' }
+  | { kind: 'alerts' | 'profile' }
   | { kind: 'bundle'; target: string; previous?: string }
   | { kind: 'finder'; local: boolean }
   | { kind: 'photo'; url: string }

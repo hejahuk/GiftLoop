@@ -45,11 +45,7 @@ function catalog(data: Snapshot) {
   const owners = new Map(data.profiles.map((p) => [p.id, p]))
   return data.listings
     .filter(
-      (item) =>
-        item.ownerId !== data.uid &&
-        item.status === 'active' &&
-        owners.has(item.ownerId) &&
-        !(data.demoUsername && item.demoCopyOf),
+      (item) => item.ownerId !== data.uid && item.status === 'active' && owners.has(item.ownerId),
     )
     .map((item) => ({ item, owner: owners.get(item.ownerId)! }))
     .sort((a, b) => b.item.createdAt - a.item.createdAt)
@@ -175,20 +171,8 @@ export function Explore() {
           Add your city to find nearby listings.
         </Empty>
       ) : !all.length ? (
-        <Empty
-          icon={Compass}
-          title="No other listings yet"
-          action={
-            data.demoUsername && (
-              <button className="btn" onClick={() => open({ kind: 'user' })}>
-                Switch Demo User
-              </button>
-            )
-          }
-        >
-          {data.demoUsername
-            ? 'There are no available items from other profiles. Switch demo user and add a listing to make it appear here.'
-            : 'Only active items from other people appear here. Items reserved for swaps leave Explore.'}
+        <Empty icon={Compass} title="No other listings yet">
+          Only active items from other people appear here. Items reserved for swaps leave Explore.
         </Empty>
       ) : mode === 'Saved' && !count ? (
         <Empty

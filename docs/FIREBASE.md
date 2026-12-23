@@ -25,7 +25,7 @@ Set `VITE_FIREBASE_USE_EMULATOR=true` in `.env` and run `npm run dev`.
 
 To run the end-to-end Auth + Firestore emulator smoke check:
 ```sh
-firebase emulators:exec --project giftloop-hejahuk --only auth,firestore "node scripts/verify-emulators.mjs"
+firebase emulators:exec --project giftloop-hejahuk --only auth,firestore "npx tsx scripts/verify-emulators.ts"
 ```
 
 ## Deploy
@@ -35,7 +35,3 @@ npm run deploy
 ```
 
 This builds `dist/` and deploys `firestore` (rules + indexes) and `hosting`.
-
-## Note on Shared Presenter Demo
-
-The hosted 4-account presenter switcher (`signInDemo`) required server-side custom tokens, which need Blaze/Cloud Functions. On Spark, GiftLoop uses real Anonymous/Google/Email accounts plus the built-in local temporary demo (**Open temporary demo** when unconfigured).

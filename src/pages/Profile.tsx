@@ -1,14 +1,11 @@
 import { Preferences } from '../components/Privacy'
 import { EmailAccess } from '../components/EmailAccess'
-import { demoTrades } from '../components/DemoTrades'
-import { DemoAccounts } from '../components/DemoAccounts'
 import { EcoGarden } from '../components/EcoGarden'
 import { GoogleSignIn } from '../components/GoogleSignIn'
 import { Score } from '../components/Rating'
 import { useState } from 'react'
 import {
   ArrowRightLeft,
-  Check,
   ChevronRight,
   History,
   LogOut,
@@ -16,12 +13,9 @@ import {
   MessageCircle,
   PackageOpen,
   Pencil,
-  RotateCcw,
-  UsersRound,
 } from 'lucide-react'
 import {
   Avatar,
-  Confirm,
   ErrorNotice,
   Modal,
   PhotoPicker,
@@ -36,14 +30,11 @@ const notifications = [
 ] as const
 
 export function ProfilePage() {
-  const { me, items, repo, open, go, data, pairs } = useApp()
+  const { me, items, repo, open, go, data } = useApp()
   const { busy, run, error } = useAction()
   const account = useAction()
   const active = items.filter((item) => item.status === 'active').length
-  const { grouped } = demoTrades(pairs, data.demoUsername)
-  const reserved = items.filter(
-    (item) => item.status === 'reserved' && !grouped.has(item.swapId ?? ''),
-  ).length
+  const reserved = items.filter((item) => item.status === 'reserved').length
   const swapped = items.filter((item) => item.status === 'swapped').length
   return (
     <>
@@ -65,16 +56,9 @@ export function ProfilePage() {
                   <Score person={me} />
                 </div>
               </div>
-
-              {data.demoUsername ? (
-                <button className="btn small" onClick={() => open({ kind: 'user' })}>
-                  <UsersRound size={17} /> Switch Demo User
-                </button>
-              ) : (
-                <button className="btn outline small" onClick={() => open({ kind: 'profile' })}>
-                  <Pencil size={16} /> Edit profile
-                </button>
-              )}
+              <button className="btn outline small" onClick={() => open({ kind: 'profile' })}>
+                <Pencil size={16} /> Edit profile
+              </button>
             </div>
             <div className="border-t border-[var(--line)] pt-2">
               <button className="row-link" onClick={() => go('items', 'active')}>
@@ -83,8 +67,7 @@ export function ProfilePage() {
                 <ChevronRight size={17} />
               </button>
               <button className="row-link" onClick={() => go('items', 'reserved')}>
-                <ArrowRightLeft size={20} />{' '}
-                {data.demoUsername ? 'Arranged items' : 'Items in progress'}
+                <ArrowRightLeft size={20} /> Items in progress
                 <span className="muted ml-auto">{reserved}</span>
                 <ChevronRight size={17} />
               </button>
@@ -129,84 +112,36 @@ export function ProfilePage() {
             <ErrorNotice error={error} />
           </section>
           <section className="panel md:grow">
-            {data.demoUsername ? (
+            <h2 className="mb-2">Account</h2>
+            {data.guest ? (
               <>
-                <h2>Demo Mode</h2>
-                <p className="muted mt-1 mb-2 text-sm">
-                  Everyone who tries this demo can see its listings and chats. Signing out keeps your
-                  progress.
+                <p className="muted mb-3 text-sm">
+                  {items.length
+                    ? 'Signing in switches accounts. Your guest listings will stay with this temporary guest account.'
+                    : 'Sign in before listing to access your swaps on another device. Guest access ends on refresh.'}
+                </p>
+                <GoogleSignIn repo={repo} />
+                <EmailAccess repo={repo} />
+              </>
+            ) : (
+              <>
+                <p className="muted text-sm break-all">
+                  Signed in with {data.provider === 'email' ? 'email' : 'Google'}
+                  {data.email && ' · ' + data.email}
                 </p>
                 <button
-                  className="row-link"
+                  className="row-link red"
                   disabled={account.busy}
                   onClick={() => account.run(() => repo.signOut!())}
                 >
                   {account.busy ? <Spinner /> : <LogOut size={19} />} Sign out
                 </button>
-                <button
-                  className="row-link red"
-                  disabled={account.busy}
-                  onClick={() => open({ kind: 'reset' })}
-                >
-                  <RotateCcw size={19} /> Reset Demo
-                  <span className="ml-auto text-xs muted" aria-hidden>
-                    Presenter only
-                  </span>
-                </button>
-              </>
-            ) : repo.switchUser ? (
-              <>
-                <h2>Demo mode</h2>
-                <p className="muted mt-1 mb-2 text-sm">
-                  This temporary demo resets on refresh. Switch users to see both sides of a swap.
-                </p>
-                <button className="row-link" onClick={() => open({ kind: 'user' })}>
-                  <UsersRound size={20} /> Switch demo user{' '}
-                  <ChevronRight className="ml-auto" size={17} />
-                </button>
-                <button className="row-link red" onClick={() => open({ kind: 'reset' })}>
-                  <RotateCcw size={19} /> Reset demo
-                </button>
-              </>
-            ) : (
-              <>
-                <h2 className="mb-2">Account</h2>
-                {data.guest ? (
-                  <>
-                    <p className="muted mb-3 text-sm">
-                      {items.length
-                        ? 'Signing in switches accounts. Your guest listings will stay with this temporary guest account.'
-                        : 'Sign in before listing to access your swaps on another device. Guest access ends on refresh.'}
-                    </p>
-                    <GoogleSignIn repo={repo} />
-                    <EmailAccess repo={repo} />
-                  </>
-                ) : (
-                  <>
-                    <p className="muted text-sm break-all">
-                      Signed in with {data.provider === 'email' ? 'email' : 'Google'}
-                      {data.email && ' · ' + data.email}
-                    </p>
-                    <button
-                      className="row-link red"
-                      disabled={account.busy}
-                      onClick={() => account.run(() => repo.signOut!())}
-                    >
-                      {account.busy ? <Spinner /> : <LogOut size={19} />} Sign out
-                    </button>
-                  </>
-                )}
               </>
             )}
             <ErrorNotice error={account.error} />
           </section>
         </div>
       </div>
-      {data.guest && data.demoReady && (
-        <div className="demo-profile">
-          <DemoAccounts />
-        </div>
-      )}
     </>
   )
 }
@@ -261,57 +196,5 @@ export function ProfileEdit() {
         </div>
       </form>
     </Modal>
-  )
-}
-
-export function UserSwitch() {
-  const { me, data, repo, go } = useApp()
-  const { busy, run, error } = useAction()
-  return (
-    <Modal title="Switch demo user" busy={busy}>
-      <div className="modal-body">
-        {data.profiles.map((person) => (
-          <button
-            key={person.id}
-            className="row-link"
-            aria-current={person.id === me.id}
-            disabled={busy}
-            onClick={() =>
-              run(async () => {
-                await repo.switchUser!(person.id)
-                go('items')
-              })
-            }
-          >
-            <Avatar person={person} size={44} />
-            <span className="min-w-0 text-left">
-              <span className="block truncate font-bold">{person.name}</span>
-              <span className="muted block truncate text-sm">{person.location}</span>
-            </span>
-            {person.id === me.id && <Check size={20} className="ml-auto text-[var(--green)]" />}
-          </button>
-        ))}
-        <ErrorNotice error={error} />
-      </div>
-    </Modal>
-  )
-}
-
-export function ResetDemo() {
-  const { repo, go, toast } = useApp()
-  return (
-    <Confirm
-      title="Reset demo?"
-      label="Reset demo"
-      danger
-      onConfirm={async () => {
-        await repo.reset!()
-        go('items')
-        toast('Demo reset')
-      }}
-    >
-      This restores the sample profiles, listings and chats. All changes made in this browser’s demo
-      will be lost.
-    </Confirm>
   )
 }

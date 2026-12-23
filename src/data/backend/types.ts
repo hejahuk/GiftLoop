@@ -306,8 +306,6 @@ export type SnapshotMatch = {
 export type SnapshotResult = {
   uid: string
   seen: Record<string, number>
-  demoUsername: string | null
-  demoReady: boolean
   blockedMembers: { id: string; name: string }[]
   profiles: SnapshotProfile[]
   listings: SnapshotListing[]

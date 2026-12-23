@@ -1,6 +1,26 @@
 import { categories } from './categories'
 import type { Listing } from './types'
-import { preview } from './demoPhotos'
+
+async function preview(src: string): Promise<Uint8ClampedArray | null> {
+  const img = new Image()
+  img.crossOrigin = 'anonymous'
+  const timeout = setTimeout(() => img.removeAttribute('src'), 3000)
+  try {
+    img.src = src
+    await img.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 24
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(img, 0, 0, 24, 24)
+    return ctx.getImageData(0, 0, 24, 24).data
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timeout)
+  }
+}
 const aliases: Record<string, string> = {
   'cell phone': 'Phone',
   bottle: 'Water bottle',

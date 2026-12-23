@@ -319,8 +319,6 @@ export async function snapshot(store: Store, uid: string): Promise<SnapshotResul
     return {
       uid,
       seen: { ...me.seen },
-      demoUsername: null,
-      demoReady: false,
       blockedMembers,
       profiles,
       listings,

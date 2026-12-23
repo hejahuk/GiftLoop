@@ -4,8 +4,6 @@ import { Scanner } from '../components/Scanner'
 import { draft } from '../data/drafts'
 import { ListingOptions, Specs, Availability } from '../components/ListingOptions'
 import { termsFrom } from '../data/terms'
-import { repeatedPhoto } from '../data/demoPhotos'
-import { demoTrades, EarlierTrades } from '../components/DemoTrades'
 import { AngleEditor, ItemSpin, type Angle } from '../components/ItemSpin'
 import { GiftMascot } from '../components/GiftMascot'
 import { useEffect, useRef, useState } from 'react'
@@ -36,7 +34,6 @@ import {
   useAction,
 } from '../components/Common'
 import { Welcome } from '../plaza/Welcome'
-import { availableSample } from '../data/presenters'
 import { categories, conditions, valueBands } from '../data/categories'
 import type { Listing } from '../data/types'
 import { ExactPicker } from './Explore'
@@ -90,24 +87,22 @@ function WantedTags({ item, compact = false }: { item: Listing; compact?: boolea
 
 export function Items() {
   const { go, open, items, detail, pairs, me, data, repo } = useApp()
-  const { earlier, grouped } = demoTrades(pairs, data.demoUsername)
-  const cards = items.filter((i) => !grouped.has(i.swapId ?? ''))
   const counts = {
     active: items.filter((item) => item.status === 'active').length,
-    reserved: cards.filter((item) => item.status === 'reserved').length,
+    reserved: items.filter((item) => item.status === 'reserved').length,
     swapped: items.filter((item) => item.status === 'swapped').length,
   }
   // A bare My Items link should still show listings after the last active item is reserved.
   const firstAvailable = filters.find((id) => counts[id]) ?? 'active'
   const filter = filters.find((id) => id === detail) ?? firstAvailable
-  const labels = { ...stateLabel, reserved: data.demoUsername ? 'Arranged' : stateLabel.reserved }
+  const labels = stateLabel
   const [sort, setSort] = useState(sorts[0])
   const [menu, setMenu] = useState('')
   const awaiting = pairs.filter(needsResponse)
   const pending = awaiting.length
   const hasLoop = awaiting.some((p) => !!p.loop)
   const hasRequest = awaiting.some((p) => !p.loop && p.match.requestedBy === p.partner.id)
-  const filtered = cards
+  const filtered = items
     .filter((i) => i.status === filter)
     .sort((a, b) =>
       sort === sorts[0]
@@ -144,7 +139,7 @@ export function Items() {
       {add}
     </div>
   )
-  if (data.guest && repo.plaza && !data.demoUsername && !items.length) {
+  if (data.guest && repo.plaza && !items.length) {
     return (
       <>
         {heading}
@@ -248,11 +243,7 @@ export function Items() {
             }
             return (
               <article key={item.id} className="item-card">
-                <button
-                  className="card-main"
-                  style={item.swapId && earlier.has(item.swapId) ? { height: 'auto' } : undefined}
-                  onClick={show}
-                >
+                <button className="card-main" onClick={show}>
                   <div className="item-image">
                     <Picture src={item.photo} alt="" />
                   </div>
@@ -278,7 +269,6 @@ export function Items() {
                     )}
                   </div>
                 </button>
-                {item.swapId && <EarlierTrades trades={earlier.get(item.swapId)} />}
                 {item.status === 'active' && (
                   <div className="card-tools" data-popup>
                     <button
@@ -329,11 +319,7 @@ export function Items() {
           title="No active listings"
           action={
             <button className="btn" onClick={() => go('items', firstAvailable)}>
-              {counts.reserved
-                ? data.demoUsername
-                  ? 'View arranged items'
-                  : 'View items in progress'
-                : 'View swap history'}{' '}
+              {counts.reserved ? 'View items in progress' : 'View swap history'}{' '}
               <ArrowRight size={17} />
             </button>
           }
@@ -354,13 +340,7 @@ export function Items() {
           icon={PackageOpen}
           action={
             filter === 'active' ? (
-              data.demoUsername ? (
-                <button className="btn" onClick={() => open({ kind: 'listing' })}>
-                  <Plus size={18} /> Create listing
-                </button>
-              ) : (
-                add
-              )
+              add
             ) : (
               <button className="btn" onClick={() => go('matches')}>
                 See matches
@@ -369,9 +349,7 @@ export function Items() {
           }
         >
           {filter === 'active'
-            ? data.demoUsername && !items.length
-              ? 'Start with a sample item. You can review the photo and edit any details before posting.'
-              : 'Add a photo and choose what you’d like in return. We’ll look for a match.'
+            ? 'Add a photo and choose what you’d like in return. We’ll look for a match.'
             : filter === 'reserved'
               ? 'Once you both accept a swap, your item will appear here.'
               : 'Your completed swaps will appear here.'}
@@ -459,30 +437,22 @@ export function ListingForm({
   wantedId?: string
   returnToOffer?: string
 }) {
-  const { repo, go, toast, pairs, data, items, open } = useApp()
+  const { repo, go, toast, pairs, data, open } = useApp()
   const returnToRoom = returnToOffer ? () => open({ kind: 'counter', id: returnToOffer }) : undefined
-  const [sample] = useState(() =>
-    !item && !boxTarget && !wantedId && !returnToOffer
-      ? availableSample(data.demoUsername, items)
-      : undefined,
-  )
   const { busy, run, error, setError } = useAction()
   const [mystery, box] = useState(!!item?.mystery || !!boxTarget)
   const [scanKey, setScanKey] = useState(0)
   const [angles, setAngles] = useState<Angle[]>(item?.angles ?? [])
   const [processing, processAngles] = useState(false)
   const [file, setFile] = useState<Blob | null>(null)
-  const [wants, setWants] = useState<string[]>(
-    item?.wants ?? (boxTarget ? [boxTarget.category] : sample ? [...sample.wants] : []),
-  )
+  const [wants, setWants] = useState<string[]>(item?.wants ?? (boxTarget ? [boxTarget.category] : []))
   const [wantedItemIds, setWantedItemIds] = useState(
     item?.wantedItemIds ?? (wantedId ? [wantedId] : []),
   )
   const formRef = useRef<HTMLFormElement>(null)
   const [draftNote, setDraftNote] = useState('')
-  const allowDraft =
-    !item && !mystery && !wantedId && !returnToOffer && !data.demoUsername && !boxTarget
-  const persist = !repo.switchUser && !data.guest
+  const allowDraft = !item && !mystery && !wantedId && !returnToOffer && !boxTarget
+  const persist = !data.guest
   async function manageDraft(action: 'save' | 'restore' | 'discard') {
     const form = formRef.current!
     if (action === 'save') {
@@ -524,7 +494,7 @@ export function ListingForm({
   const submitLock = useRef(false)
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (!file && !item?.photo && !sample) return setError('Please add a photo of your item.')
+    if (!file && !item?.photo) return setError('Please add a photo of your item.')
     if (!wants.length && !wantedItemIds.length) return setError('Choose at least one wanted item.')
     if (
       wantedItemIds.some(
@@ -532,7 +502,7 @@ export function ListingForm({
       )
     )
       return setError('Remove unavailable items or choose another listing.')
-    if (!item && !mystery && !data.demoUsername && wants.length + wantedItemIds.length < 3)
+    if (!item && !mystery && wants.length + wantedItemIds.length < 3)
       return setError('Choose at least three different items or categories.')
     if (processing || submitLock.current) return
     const values = new FormData(e.currentTarget)
@@ -544,32 +514,7 @@ export function ListingForm({
         const terms = mystery ? undefined : termsFrom(values)
         if (terms?.avoid?.some((c) => wants.includes(c)))
           throw Error('Remove wanted categories from your exclusions.')
-        let upload = file
-        if (!upload && sample) {
-          const response = await fetch(sample.photo)
-          if (!response.ok)
-            throw new Error('Couldn’t load the sample photo. Choose another photo or try again.')
-          upload = await response.blob()
-        }
-        if (data.demoUsername && !mystery) {
-          const others = items.filter(
-            (i) =>
-              i.id !== item?.id &&
-              !i.mystery &&
-              i.status !== 'swapped' &&
-              i.category === field('category'),
-          )
-          const normalize = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ')
-          if (
-            others.some((i) => normalize(i.name) === normalize(field('name'))) ||
-            (upload && (await repeatedPhoto(upload, others)))
-          ) {
-            throw new Error(
-              'This demo item is already active or arranged. Choose a different item or edit the existing listing.',
-            )
-          }
-        }
-        const photo = upload ? await repo.upload(upload, mystery ? 'mystery' : 'items') : item!.photo
+        const photo = file ? await repo.upload(file, mystery ? 'mystery' : 'items') : item!.photo
         const uploaded: string[] = []
         for (const angle of mystery ? [] : angles)
           uploaded.push(typeof angle === 'string' ? angle : await repo.upload(angle, 'items'))
@@ -640,12 +585,6 @@ export function ListingForm({
             to your listing.
           </p>
         )}
-        {data.demoUsername && (
-          <p className="notice">
-            {sample && 'This sample is ready to edit. '}Only use photos and details you can share with
-            everyone in the demo.
-          </p>
-        )}
         {!item && !wantedId && !returnToOffer && (
           <div className="discovery-tabs trade-modes">
             <button type="button" aria-pressed={!mystery} onClick={() => box(false)}>
@@ -690,7 +629,7 @@ export function ListingForm({
             setFile(f)
             setScanKey((k) => k + 1)
           }}
-          original={item?.photo ?? sample?.photo}
+          original={item?.photo}
         />
         {file && !mystery && (
           <Scanner
@@ -707,7 +646,7 @@ export function ListingForm({
             required
             maxLength={100}
             placeholder="e.g. Insulated water bottle"
-            defaultValue={item?.name ?? sample?.title}
+            defaultValue={item?.name}
           />
         </label>
         <div className="form-grid">
@@ -716,7 +655,7 @@ export function ListingForm({
             <Select
               name="category"
               required
-              defaultValue={item?.category ?? boxTarget?.wants[0] ?? sample?.category ?? ''}
+              defaultValue={item?.category ?? boxTarget?.wants[0] ?? ''}
             >
               <option disabled value="">
                 Select
@@ -728,7 +667,7 @@ export function ListingForm({
           </label>
           <label className="field">
             Condition
-            <Select name="condition" required defaultValue={item?.condition ?? sample?.condition ?? ''}>
+            <Select name="condition" required defaultValue={item?.condition ?? ''}>
               <option disabled value="">
                 Select
               </option>
@@ -744,7 +683,7 @@ export function ListingForm({
             name="description"
             maxLength={3000}
             rows={3}
-            defaultValue={item?.description ?? sample?.description}
+            defaultValue={item?.description}
             placeholder="Size, color, wear and anything else worth knowing"
           />
         </label>

@@ -3,7 +3,6 @@ import { ChevronLeft, DoorOpen, KeyRound, Lock, Radio, UsersRound } from 'lucide
 import { useApp, readableError } from '../state'
 import { useAction, ErrorNotice } from '../components/Common'
 import { SharePhoto } from './Offer'
-import { Presentation } from './Presentation'
 import { themes, type Theme } from './model'
 import type { Plaza, Summary } from './room'
 import { PlayTown } from './Banner'
@@ -11,9 +10,8 @@ import { Session } from './Session'
 import './live.css'
 
 export default function Live() {
-  const { detail, go, repo, data } = useApp()
-  if (detail === 'show') return <Presentation />
-  const api = !data.demoUsername && repo.plaza
+  const { detail, repo } = useApp()
+  const api = repo.plaza
   const code = detail.toUpperCase()
   if (api && /^[A-F0-9]{8}$/.test(code)) return <Session key={code} api={api} code={code} />
   return (
@@ -24,21 +22,8 @@ export default function Live() {
       </div>
       {!api ? (
         <section className="live-panel">
-          <h2>{data.demoUsername ? 'Live rooms use your own identity' : 'You’re in the local demo'}</h2>
-          <p>
-            {data.demoUsername
-              ? 'Open an invitation in a guest window or sign out of the shared demo profile to participate.'
-              : 'Open the hosted app to play across devices. This local walkthrough works with sample gifts.'}
-          </p>
-          {data.demoUsername ? (
-            <button className="btn" onClick={() => go('profile')}>
-              Go to Profile
-            </button>
-          ) : (
-            <button className="btn" onClick={() => go('live', 'show')}>
-              Open 3D walkthrough
-            </button>
-          )}
+          <h2>Live rooms unavailable</h2>
+          <p>Check your Firebase configuration and try again.</p>
         </section>
       ) : (
         <Lobby api={api} />
