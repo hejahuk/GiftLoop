@@ -1,18 +1,28 @@
 import type { Stand, Step } from './model'
 export type Point = { x: number; z: number }
 export type Pose = Point & { heading: number }
+export const bounds = { x: 36, z: 32 }
+export const boulevard = { x: 33.5, z: 29.5 }
 export const plots: Point[] = [
-  [-3.8, -0.8],
+  [-3.55, -0.8],
+  [-2, -6.42],
   [2.6, -2.8],
-  [-1.7, -5.8],
   [-8.9, -3.3],
   [8.6, -5.6],
   [9.8, 1.8],
   [-9.3, 3.4],
   [1.6, 5.5],
 ].map(([x, z]) => ({ x, z }))
-export const bridges = [-4.6, 1.65, 6.6]
+export const bridges = [-boulevard.z, -19, -12, -4.6, 1.65, 6.6, 10, 21, boulevard.z]
 export const fountain = { x: 0, z: 0 }
+export const lamps = [
+  [-5.94, -3.96],
+  [3.74, -5.85],
+  [-10.95, 6.54],
+  [7.39, 5.1],
+  [-4.95, 3.22],
+  [3.73, 3.03],
+]
 export const trees = [
   [-6.9, -5.1],
   [-6.2, 1.7],
@@ -22,6 +32,36 @@ export const trees = [
   [-5.95, 6.38],
   [8.6, 7.1],
 ]
+export const houses = [
+  [-8.6, -9.5],
+  [-4.3, -9.5],
+  [0, -9.5],
+  [9.1, -9.5],
+  [9, 12.1],
+]
+export const districts = [
+  [-22, 0],
+  [22, 0],
+  [-4, -20],
+  [-4, 20],
+  [-22, -20],
+  [22, -20],
+  [-22, 20],
+  [22, 20],
+]
+// The two canal neighborhoods have narrower blocks. Start near the fountain.
+for (const [i, [cx, cz]] of districts.entries()) {
+  const quay = cx === -4
+  for (let row = 0; row < 3; row++) {
+    const z = cz + 6 * row - 7
+    for (let col = 0; col < (quay ? 4 : 5); col++) {
+      const x = cx + 4 * col - (quay ? 6 : 8)
+      if (quay ? row === 1 && (col === 1 || col === 2) : col === (i + 2 * row) % 5) houses.push([x, z])
+      else plots.push({ x, z })
+    }
+    for (const side of [-1, 1]) trees.push([cx + side * (row === 1 ? 3 : 5), z + 3.65])
+  }
+}
 export function standPoint(p: Stand) {
   return plots[p.plot ?? 0]
 }
@@ -30,41 +70,97 @@ export function front(p: Stand): Point {
   return { x, z: z + 1.66 }
 }
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
-export function clear(x: number, z: number) {
-  if (Math.abs(x) > 11.66 || z < -7.04 || z > 8.43) return false
-  if (Math.abs(x - 5.5) < 1.59 && !bridges.some((k) => Math.abs(z - k) < 0.93)) return false
-  if (Math.hypot(x, z) < 1.71) return false
-  if (trees.some(([u, v]) => Math.hypot(x - u, z - v) < 0.63)) return false
-  return !plots.some((p) => Math.abs(x - p.x) < 1.46 && Math.abs(z - p.z) < 0.93)
+// Bucket footprints once so every movement update checks just its own block.
+const columns = bounds.x / 2 + 1
+const blocks: number[][][] = Array.from({ length: columns * (bounds.z / 2 + 1) }, () => [])
+function block(x: number, z: number) {
+  return blocks[Math.floor((x + bounds.x) / 4) + columns * Math.floor((z + bounds.z) / 4)]
 }
-// Breadth-first search on a small footpath grid, including diagonal corner checks.
-// The closest reachable tile is used if a tap hits a rooftop or the canal.
+function obstacle(x: number, z: number, w: number, d: number) {
+  for (let u = Math.floor((x - w) / 4); u <= Math.floor((x + w) / 4); u++)
+    for (let v = Math.floor((z - d) / 4); v <= Math.floor((z + d) / 4); v++)
+      block(u * 4, v * 4).push([x, z, w, d])
+}
+for (const { x, z } of plots) obstacle(x, z, 1.46, 0.93)
+for (const [x, z] of houses) obstacle(x, z, 1.99, 1.95)
+for (const [x, z] of trees) obstacle(x, z, 0.55, 0.55)
+for (const [x, z] of lamps) obstacle(x, z, 0.32, 0.32)
+export function clear(x: number, z: number) {
+  if (!(Math.abs(x) <= bounds.x && Math.abs(z) <= bounds.z)) return false
+  if (Math.abs(x - 5.5) < 1.59 && !bridges.some((k) => Math.abs(z - k) < 0.93)) return false
+  if (x * x + z * z < 1.71 ** 2) return false
+  for (const [u, v, w, d] of block(x, z)) if (Math.abs(x - u) < w && Math.abs(z - v) < d) return false
+  return true
+}
+const width = bounds.x * 4 + 1,
+  count = width * (bounds.z * 4 + 1)
+function cell(i: number) {
+  return { x: (i % width) / 2 - bounds.x, z: Math.floor(i / width) / 2 - bounds.z }
+}
+function closest(p: Point) {
+  const clamp = (v: number, r: number) => Math.round(2 * (Math.min(r, Math.max(-r, v)) + r))
+  return clamp(p.x, bounds.x) + width * clamp(p.z, bounds.z)
+}
+let open: Uint8Array | undefined
+const parent = new Int32Array(count),
+  queue = new Uint16Array(count)
+const offsets = [1, -1, width, -width, width + 1, width - 1, -width + 1, -width - 1]
+// Search the half-unit grid, retaining the tree for repeated taps from the same cell.
 export function pathTo(start: Point, goal: Point) {
-  const cells: Point[] = [start],
-    parent = [-1],
-    seen = new Set(['0/0'])
-  let nearest = 0
-  for (let n = 0; n < cells.length; n++) {
-    const p = cells[n]
-    if (distance(p, goal) < distance(cells[nearest], goal)) nearest = n
-    if (distance(p, goal) < 0.26) break
-    for (let u = -1; u <= 1; u++)
-      for (let v = -1; v <= 1; v++) {
-        if (!u && !v) continue
-        const x = p.x + u * 0.34,
-          z = p.z + v * 0.34
-        const key = Math.round((x - start.x) / 0.34) + '/' + Math.round((z - start.z) / 0.34)
-        if (seen.has(key) || !clear(x, z) || !clear(x, p.z) || !clear(p.x, z)) continue
-        seen.add(key)
-        cells.push({ x, z })
-        parent.push(n)
+  if (!clear(start.x, start.z) || !Number.isFinite(goal.x) || !Number.isFinite(goal.z)) return []
+  if (!open) {
+    open = new Uint8Array(count)
+    for (let i = 0; i < count; i++) {
+      const { x, z } = cell(i)
+      open[i] = Number(clear(x, z))
+    }
+    parent.fill(-1)
+  }
+  let first = closest(start),
+    nearest = closest(goal)
+  if (!open[first]) {
+    const valid = offsets
+      .map((d) => first + d)
+      .filter((n) => open![n] && distance(start, cell(n)) < 0.85)
+    if (!valid.length) return []
+    first = valid.sort((a, b) => distance(start, cell(a)) - distance(start, cell(b)))[0]
+  }
+  if (parent[first] !== first) {
+    parent.fill(-1)
+    parent[first] = first
+    queue[0] = first
+    let tail = 1
+    for (let i = 0; i < tail; i++) {
+      const here = queue[i]
+      for (const d of offsets) {
+        const next = here + d
+        if (!open[next] || parent[next] !== -1) continue
+        const dx = (next % width) - (here % width)
+        if (Math.abs(dx) > 1 || !open[here + dx] || !open[next - dx]) continue
+        parent[next] = here
+        queue[tail++] = next
       }
+    }
+  }
+  if (parent[nearest] === -1) {
+    let best = Infinity
+    for (let i = 0; i < count; i++) {
+      if (parent[i] === -1) continue
+      const p = cell(i),
+        d = (p.x - goal.x) ** 2 + (p.z - goal.z) ** 2
+      if (d < best) {
+        nearest = i
+        best = d
+      }
+    }
   }
   const result: Point[] = []
-  while (nearest > 0) {
-    result.push(cells[nearest])
+  if (clear(goal.x, goal.z) && distance(cell(nearest), goal) < 0.4) result.push(goal)
+  while (nearest !== first) {
+    result.push(cell(nearest))
     nearest = parent[nearest]
   }
+  if (distance(start, cell(first)) > 0.001) result.push(cell(first))
   return result.reverse()
 }
 
@@ -105,7 +201,7 @@ export class Walker {
       z = next.z - this.pose.z
     } else return false
     const length = Math.hypot(x, z)
-    const step = Math.min(4.3 * dt, this.path.length ? length : 1)
+    const step = Math.min(5.5 * dt, this.path.length ? length : 1)
     if (length < 0.001) {
       this.path.shift()
       return false
@@ -115,7 +211,7 @@ export class Walker {
       b = v + (z / length) * step
     if (clear(a, v)) this.pose.x = a
     if (clear(this.pose.x, b)) this.pose.z = b
-    if (this.path.length && distance(this.path[0], this.pose) < 0.025) this.path.shift()
+    if (this.path.length && distance(this.path[0], this.pose) < 0.001) this.path.shift()
     this.pose.heading = Math.atan2(x, z)
     return u !== this.pose.x || v !== this.pose.z
   }

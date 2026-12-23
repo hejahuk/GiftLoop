@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { swapDatabase } from './shared-db'
 import type { Room, Summary } from '../src/plaza/room'
 async function event(t: TestContext) {
-  const store = await swapDatabase(t, 22)
+  const store = await swapDatabase(t, 23)
   const { db, as, person } = store
   const a = await person('Mia', 'guest'),
     b = await person('Sam', 'guest'),
@@ -16,7 +16,7 @@ async function event(t: TestContext) {
     const data = (
       await db.query<{ s: Room }>('select public.giftloop_room($1,$2::jsonb) s', [
         op,
-        JSON.stringify({ code, plan, ...args }),
+        JSON.stringify({ code, plan, village: 2, ...args }),
       ])
     ).rows[0].s
     if (data.code) {
@@ -39,7 +39,7 @@ test('private rooms, moderation, guest access, reconnect, consent, immutable clo
   assert.equal(first.host, first.me)
   assert.deepEqual(await list(b), [])
   assert.equal((await list(a))[0].joined, true)
-  await assert.rejects(act(b, 'get'), /Join/)
+  await assert.rejects(act(b, 'get', { village: 0 }), /Join/)
   await assert.rejects(join(await person('emma', 'demo'), 'Emma'), /guest tab/)
   const sam = await join(b, 'Sam')
   assert.equal((await act(b, 'get')).me, sam.me)
@@ -126,7 +126,7 @@ test('walking and preview access use the authenticated seat and stop on removal'
     return db.query('select public.giftloop_walk($1,$2,0,1)', [first.stream, x])
   }
   await step(b, 3)
-  await assert.rejects(step(a, 13), /check constraint/)
+  await assert.rejects(step(a, 65), /check constraint/)
   const snapshot = await act(a, 'get')
   assert.equal(snapshot.people[1].step?.x, 3)
   await assert.rejects(step(c, 0), /unavailable/)
@@ -219,4 +219,87 @@ test('screen positions are host controlled and never accept unknown seats', asyn
   await act(a, 'align', { points })
   assert.deepEqual((await act(b, 'get')).alignment, points)
   assert.deepEqual((await act(a, 'reset')).alignment, {})
+})
+
+test('100 authenticated seats, private movement batches and a full round of ranked swaps', async (t) => {
+  const { a, b, act, as, create, join, person, db } = await event(t)
+  await assert.rejects(create(true, 101), /check constraint/)
+  const host = await create(true, 100)
+  assert.deepEqual(await act(b, 'list', { village: 1 }), { rooms: [] })
+  await assert.rejects(act(b, 'join', { village: 1, name: 'Old' }), /Update GiftLoop/)
+  assert.deepEqual(await act(b, 'get'), { joinRequired: true })
+  const users = [a],
+    seats = [host.me]
+  for (let i = 1; i < 100; i++) {
+    const name = 'Player ' + i
+    users.push(await person(name, 'guest'))
+    seats.push((await join(users[i], name)).me)
+  }
+  await assert.rejects(join(b, 'Sam'), /full/)
+  const full = await act(a, 'get')
+  assert.deepEqual(
+    full.people.map((p) => p.plot),
+    users.map((_, i) => i),
+  )
+  assert.equal(new Set(seats).size, 100)
+  await as(users[99])
+  await assert.rejects(
+    db.query('select public.giftloop_walk($1,-37,0,1)', [host.stream]),
+    /check constraint/,
+  )
+  await db.query('select public.giftloop_walk($1,-33,29,1)', [host.stream])
+  const walkers = async (user: string, since = 0) => {
+    await as(user)
+    return (
+      await db.query<{ seat: string; x: number; stamp: number }>(
+        'select * from public.giftloop_walkers($1,$2)',
+        [host.stream, since],
+      )
+    ).rows
+  }
+  const steps = await walkers(a)
+  assert.equal(steps[0].seat, seats[99])
+  assert.equal(steps[0].x, -33)
+  assert.deepEqual(await walkers(a, steps[0].stamp), [])
+  assert.deepEqual(await walkers(users[99]), [])
+  await assert.rejects(walkers(b), /unavailable/)
+  await act(a, 'kick', { seat: seats[99] })
+  await assert.rejects(walkers(users[99]), /unavailable/)
+  const incoming = await join(b, 'Sam')
+  assert.equal(incoming.people[99].plot, 99)
+  assert.deepEqual(await walkers(b), [])
+  users[99] = b
+  seats[99] = incoming.me
+
+  for (const [i, user] of users.entries()) await act(user, 'offer', { gift: 'Gift ' + i })
+  const expected: Record<string, string> = {}
+  for (const [i, user] of users.entries()) {
+    const wants = [1, 2, 3].map((j) => seats[i - (i % 4) + ((i + j) % 4)])
+    await act(user, 'pick', { wants })
+    expected[seats[i]] = wants[0]
+  }
+  assert.deepEqual((await act(a, 'get')).from, expected)
+  for (const user of users) await act(user, 'ready', { ready: true })
+  const round = await act(a, 'start')
+  assert.equal(round.history[0].results.length, 100)
+  assert.deepEqual(round.from, expected)
+})
+
+test('a single exchange still stops at eight owners even in a larger town', async (t) => {
+  const { a, act, create, join, person } = await event(t)
+  const users = [a],
+    seats = [(await create(false, 100)).me]
+  for (let i = 1; i < 9; i++) {
+    users.push(await person('Player ' + i))
+    seats.push((await join(users[i], 'Player ' + i)).me)
+  }
+  for (const [i, user] of users.entries()) await act(user, 'offer', { gift: 'Gift ' + i })
+  for (const [i, user] of users.entries()) await act(user, 'pick', { wants: [seats[(i + 1) % 9]] })
+  assert.deepEqual((await act(a, 'get')).from, {})
+  const eight = await act(users[7], 'pick', { wants: [seats[0]] })
+  assert.equal(Object.keys(eight.from).length, 8)
+  assert.equal(eight.from[seats[7]], seats[0])
+  assert.equal(eight.from[seats[8]], undefined)
+  const seven = await act(users[6], 'pick', { wants: [seats[0]] })
+  assert.equal(Object.keys(seven.from).length, 7)
 })

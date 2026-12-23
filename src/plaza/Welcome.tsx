@@ -55,7 +55,7 @@ export function Welcome() {
           </div>
         ) : (
           <p className="muted">
-            No active listings yet. Add a gift or start a private village with friends.
+            No active listings yet. Add a gift or start a private town with friends.
           </p>
         )}
       </section>

@@ -369,3 +369,99 @@ for (const step of ['signup', 'signin', 'recover'] as const)
     await expect(page.getByText(/Signed in with email/)).toBeVisible()
     await expectStorage(page, true)
   })
+
+test('Play opens a private town on demand, tracks 100 stalls and releases the game on exit', async ({
+  page,
+}) => {
+  test.setTimeout(60000)
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await openProfile(page, 'success')
+  const people = Array.from({ length: 100 }, (_, plot) => ({
+    id: 'seat' + plot,
+    plot,
+    name: plot ? 'Player ' + plot : 'Guest',
+    gift: plot === 99 ? 'Silver bracelet' : '',
+    description: plot === 99 ? 'Adjustable clasp' : '',
+    wants: [],
+    online: true,
+  }))
+  let created = 0,
+    polls = 0
+  const room = {
+    code: 'ABCDEF01',
+    stream: 'town',
+    me: 'seat0',
+    host: 'seat0',
+    listed: false,
+    capacity: 100,
+    title: 'Riverside town',
+    theme: 'plaza',
+    revision: 1,
+    plan: 1,
+    start: null,
+    expires: Date.now() + 14400000,
+    people,
+    history: [],
+    from: {},
+  }
+  await page.route('**/rpc/giftloop_room', async (route) => {
+    const { op, args } = route.request().postDataJSON()
+    expect(args.village).toBe(2)
+    if (op === 'list')
+      return route.fulfill({ json: { rooms: created ? [{ ...room, joined: true, total: 100 }] : [] } })
+    if (op === 'create') {
+      expect(args).toMatchObject({ capacity: 100, listed: false, sharePhoto: false })
+      created++
+    }
+    return route.fulfill({ json: { ...room, time: Date.now() } })
+  })
+  await page.route('**/rpc/giftloop_walkers', (route) => {
+    polls++
+    return route.fulfill({ json: [{ seat: 'seat99', x: 0, z: 3, heading: 0, stamp: Date.now() }] })
+  })
+  await page.route('**/rpc/giftloop_walk', (route) => route.fulfill({ json: true }))
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await page.getByRole('navigation').getByText('My Items', { exact: true }).click()
+  await expect(button('Play')).toBeVisible()
+  await expect(page.locator('canvas')).toHaveCount(0)
+  expect(
+    await page.evaluate(() =>
+      performance.getEntriesByType('resource').some((r) => r.name.includes('villageScene')),
+    ),
+  ).toBe(false)
+  await button('Play').click()
+  const game = page.locator('dialog.village')
+  await expect(game).toHaveAttribute('data-ready', 'true', { timeout: 18000 })
+  await expect(game.locator('.mini-pin')).toHaveCount(100)
+  await expect(game.locator('.mini-pin[data-name="Player 99"]')).toHaveAttribute('data-x', '0.00')
+  expect(polls).toBeGreaterThan(0)
+  expect(
+    await game.evaluate(
+      (d) => d.clientWidth === innerWidth && Math.abs(d.clientHeight - innerHeight) < 2,
+    ),
+  ).toBeTruthy()
+  await button('Map').click()
+  await expect(game.locator('.map-stand')).toHaveCount(100)
+  await button('Walk').click()
+  await button('People and gifts, 100 in room').click()
+  await page.getByRole('searchbox', { name: 'Find a person or gift' }).fill('silver bracelet')
+  await expect(game.locator('.stand-list button')).toHaveCount(1)
+  await game.locator('.stand-list button').click()
+  await expect(game.locator('.village-inspect')).toContainText('Adjustable clasp')
+  await page.keyboard.press('Escape')
+  await expect(game.locator('.village-inspect')).toHaveCount(0)
+  await button('Back to room').click()
+  await expect(game).toHaveCount(0)
+  await expect(page.locator('.stand-list button')).toHaveCount(100)
+  await page.reload()
+  await expect(button('Play')).toBeVisible()
+  await expect(game).toHaveCount(0)
+  await page.getByRole('navigation').getByText('My Items', { exact: true }).click()
+  await button('Play').click()
+  await expect(game).toHaveAttribute('data-ready', 'true', { timeout: 16000 })
+  await page.keyboard.press('Escape')
+  await expect(game).toHaveCount(0)
+  expect(created).toBe(1)
+  expect(errors).toEqual([])
+})

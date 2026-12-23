@@ -45,6 +45,10 @@
   display: flex;
   gap: 10px;
 }
+.join-line .btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
 .join-line input {
   letter-spacing: 0.12em;
 }
@@ -427,4 +431,36 @@ body:has(.phone-marker) .main {
   .session .lobby-side > .live-panel:first-of-type {
     grid-row: 4;
   }
+}
+
+.participant-list,
+.session .world > .stand-list.simple,
+.session .picks,
+.rounds details {
+  max-height: min(44vh, 390px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+}
+.participant-list {
+  display: grid;
+  gap: 12px;
+}
+.session .stand-list.simple {
+  grid-auto-rows: max-content;
+  align-content: start;
+}
+.session .world .stand-list > button {
+  min-height: 59px;
+  overflow-wrap: anywhere;
+}
+.session .stand-list > button > span,
+.session .stand-list em {
+  min-width: 0;
+}
+.session .stand-list em {
+  max-width: 42%;
+}
+.session .world .play-town {
+  min-width: 124px;
 }

@@ -46,6 +46,7 @@ export function useRoom(api: Plaza, code: string) {
     activeRequest.current = request
   }, [request])
   const connected = !!room
+  const crowded = (room?.people.length ?? 0) > 8
   useEffect(() => {
     active.current = true
     let disposed = false,
@@ -77,7 +78,17 @@ export function useRoom(api: Plaza, code: string) {
       }
     }
     void refresh()
-    const stop = connected ? api.listen(data.uid, refresh) : undefined
+    // Coalesce bursts of joins and picks before requesting another full town snapshot.
+    let queued = 0
+    function notify() {
+      if (!crowded) return void refresh()
+      if (!queued)
+        queued = window.setTimeout(() => {
+          queued = 0
+          void refresh()
+        }, 800)
+    }
+    const stop = connected ? api.listen(data.uid, notify) : undefined
     const interval = setInterval(refresh, connected ? 4000 : 18000)
     window.addEventListener('online', refresh)
     document.addEventListener('visibilitychange', refresh)
@@ -85,11 +96,12 @@ export function useRoom(api: Plaza, code: string) {
       active.current = false
       disposed = true
       clearInterval(interval)
+      window.clearTimeout(queued)
       stop?.()
       window.removeEventListener('online', refresh)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [api, code, connected, data.uid])
+  }, [api, code, connected, crowded, data.uid])
   const send = (action: Action, body: object = {}) =>
     run(async () => {
       await request(action, { ...body, plan: room?.plan })

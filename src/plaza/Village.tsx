@@ -8,10 +8,9 @@ import {
   RotateCcw,
   RotateCw,
   X,
-  Maximize,
-  Minimize,
+  Users,
 } from 'lucide-react'
-import { colors, type Stand, type Quality } from './model'
+import { plotColor, type Stand, type Quality } from './model'
 import type { Room, Plaza } from './room'
 import type { VillageState, makeVillage } from './villageScene'
 import { Walker, front, type Pose } from './walk'
@@ -27,9 +26,12 @@ type Props = {
   choose?: (p: Stand) => void
   visitRef: MutableRefObject<((p: Stand) => void) | undefined>
   failed: () => void
+  exit: () => void
+  invite: React.ReactNode
+  children: React.ReactNode
 }
 
-export function Village({
+export default function Village({
   api,
   room,
   quality,
@@ -39,14 +41,24 @@ export function Village({
   choose,
   visitRef,
   failed,
+  exit,
+  invite,
+  children,
 }: Props) {
-  const host = useRef<HTMLDivElement>(null)
+  const host = useRef<HTMLDialogElement>(null)
   const [ready, setReady] = useState(false)
   const [inspect, setInspect] = useState('')
-  const [large, setLarge] = useState(false)
+  const [directory, setDirectory] = useState(false)
+  const crowded = room.people.length > 8
+  useEffect(() => {
+    const dialog = host.current!
+    dialog.showModal()
+    dialog.querySelector('canvas')?.focus()
+    return () => dialog.close()
+  }, [])
   useEffect(() => {
     if (start) {
-      setLarge(false)
+      setDirectory(false)
       setInspect('')
       setHint(false)
     }
@@ -75,14 +87,18 @@ export function Village({
     inspect: () => {},
   }))
   const renderer = useRef<ReturnType<typeof makeVillage> | undefined>(undefined)
-  const signature = room.people.map((p) => p.id + !!p.gift).join() + '/' + JSON.stringify(room.from)
+
   function changeMap(value: boolean) {
+    setDirectory(false)
+    setHint(false)
+    if (value) setInspect('')
     sim.map = value
     setMap(value)
     sim.focus = -1
   }
   function open(p: Stand) {
     select(p)
+    setDirectory(false)
     setInspect(p.id)
     setHint(false)
     changeMap(false)
@@ -92,6 +108,7 @@ export function Village({
     sim.walker.go(front(p))
   }
   useEffect(() => {
+    renderer.current?.update(room)
     sim.inspect = (i) => open(room.people[i])
     sim.offset = offset
     sim.start = start
@@ -106,9 +123,17 @@ export function Village({
       pending: Pose | undefined,
       sending = false,
       timer = 0,
-      attempts = 0
+      attempts = 0,
+      next = 0
     async function post() {
       if (!pending || !alive || sending) return
+      window.clearTimeout(timer)
+      const delay = next - performance.now()
+      if (delay > 0) {
+        timer = window.setTimeout(post, delay)
+        return
+      }
+      next = performance.now() + (crowded ? 500 : 155)
       const { x, z, heading } = pending
       sending = true
       pending = undefined
@@ -125,10 +150,11 @@ export function Village({
         if (++attempts < 4) pending ??= { x, z, heading }
       } finally {
         sending = false
-        if (alive && pending) timer = window.setTimeout(post, attempts ? 1500 : 160)
+        if (attempts) next = performance.now() + 1500
+        if (alive && pending) void post()
       }
     }
-    const stop = api.steps(room.stream, (s) => sim.walker.receive(s))
+    const stop = api.steps(room.stream, (s) => sim.walker.receive(s), crowded)
     sim.report = (pose) => {
       pending = pose
       void post()
@@ -144,7 +170,7 @@ export function Village({
       window.clearTimeout(timer)
       window.removeEventListener('online', resume)
     }
-  }, [api, room.stream, sim])
+  }, [api, room.stream, sim, crowded])
   useEffect(() => {
     let disposed = false
     const canvas = host.current!.querySelector('canvas')!
@@ -177,22 +203,16 @@ export function Village({
       renderer.current?.dispose()
       renderer.current = undefined
     }
-  }, [signature, quality, room.theme, sim])
+  }, [quality, room.theme, sim])
   useEffect(() => {
     const root = host.current!
     const stop = () => sim.walker.stop()
     function key(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        setInspect('')
-        setLarge(false)
-        stop()
-        return
-      }
       if (
         e.altKey ||
         e.ctrlKey ||
         e.metaKey ||
-        document.querySelector('dialog[open]') ||
+        root.querySelector('.town-directory') ||
         (e.target as Element)?.closest('input,textarea,select,[contenteditable]')
       )
         return
@@ -236,10 +256,21 @@ export function Village({
     )
   }
   return (
-    <div ref={host} className={'theatre village' + (large ? ' expanded' : '')} data-ready={ready}>
+    <dialog
+      ref={host}
+      className={'theatre village' + (room.people.length > 12 ? ' crowded' : '')}
+      aria-label={room.title + ' town'}
+      data-ready={ready}
+      onCancel={(e) => {
+        e.preventDefault()
+        if (directory) setDirectory(false)
+        else if (selected) setInspect('')
+        else exit()
+      }}
+    >
       <canvas
         key={quality}
-        aria-label="Walk through the village. Use arrows or WASD, tap a path to walk or drag to rotate."
+        aria-label="Walk through town. Use arrows or WASD, tap a path to walk or drag to rotate."
         tabIndex={0}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId)
@@ -270,11 +301,11 @@ export function Village({
       />
       {!ready && (
         <span className="town-opening" role="status">
-          Opening village…
+          Opening town…
         </span>
       )}
       {room.people.map((p) => {
-        const color = colors[p.plot ?? 0]
+        const color = plotColor(p.plot ?? 0)
         return (
           <div key={p.id}>
             <button
@@ -300,13 +331,14 @@ export function Village({
               <span>{p.gift}</span>
             </button>
             <button
-              className="map-stand"
+              className={'map-stand' + (p.id === room.me ? ' home-plot' : '')}
+              title={p.name}
               hidden
               onClick={() => walkTo(p)}
               style={{ borderColor: color }}
               aria-label={'Walk to ' + p.name}
             >
-              {p.name}
+              {(p.plot ?? 0) + 1}
             </button>
           </div>
         )
@@ -317,25 +349,54 @@ export function Village({
           {map ? 'Walk' : 'Map'}
         </button>
         <button
-          aria-label={large ? 'Exit full view' : 'Expand village'}
-          onClick={() => setLarge(!large)}
+          aria-expanded={directory}
+          aria-label={'People and gifts, ' + room.people.length + ' in room'}
+          onClick={() => {
+            sim.walker.stop()
+            setDirectory(!directory)
+            setInspect('')
+            setHint(false)
+          }}
         >
-          {large ? <Minimize size={17} /> : <Maximize size={17} />}
+          <Users size={17} />
+          {invite && room.people.length === 1 ? 'Invite' : room.people.length}
+        </button>
+        <button aria-label="Back to room" onClick={exit}>
+          <X size={17} />
+          Room
         </button>
       </div>
-      <button className="minimap" aria-label="Village overview" onClick={() => changeMap(!map)}>
+      {directory && (
+        <section className="town-directory" aria-label="People and gifts">
+          <header>
+            <h2>People &amp; gifts</h2>
+            <button className="icon-btn" aria-label="Close people" onClick={() => setDirectory(false)}>
+              <X size={18} />
+            </button>
+          </header>
+          {invite && (
+            <details open={room.people.length === 1}>
+              <summary>Invite friends</summary>
+              {invite}
+            </details>
+          )}
+          <p>Select a person to walk to their stall.</p>
+          {children}
+        </section>
+      )}
+      <button className="minimap" aria-label="Town overview" onClick={() => changeMap(!map)}>
         {room.people.map((p) => (
           <span
             key={p.id}
             data-name={p.name}
             className={'mini-pin' + (p.id === room.me ? ' mine' : '')}
-            style={{ background: colors[p.plot ?? 0] }}
+            style={{ background: plotColor(p.plot ?? 0) }}
           />
         ))}
       </button>
       <button
         className="joystick"
-        aria-label="Move around the village"
+        aria-label="Move around town"
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId)
           sim.walker.stop()
@@ -372,26 +433,36 @@ export function Village({
         >
           <RotateCw size={17} />
         </button>
-        <button
-          aria-label="Zoom out"
-          onClick={() => {
-            sim.zoom = Math.max(0.66, sim.zoom * 0.85)
-          }}
-        >
-          <Minus size={17} />
-        </button>
-        <button
-          aria-label="Zoom in"
-          onClick={() => {
-            sim.zoom = Math.min(1.65, sim.zoom * 1.18)
-          }}
-        >
-          <Plus size={17} />
-        </button>
+        {!map && (
+          <>
+            <button
+              aria-label="Zoom out"
+              onClick={() => {
+                sim.zoom = Math.max(0.66, sim.zoom * 0.85)
+              }}
+            >
+              <Minus size={17} />
+            </button>
+            <button
+              aria-label="Zoom in"
+              onClick={() => {
+                sim.zoom = Math.min(1.65, sim.zoom * 1.18)
+              }}
+            >
+              <Plus size={17} />
+            </button>
+          </>
+        )}
       </div>
-      {hint && ready && !selected && (
+      {start && (
+        <button className="walk-hint" onClick={exit}>
+          Back to exchange
+        </button>
+      )}
+      {hint && ready && !selected && !movementError && !start && (
         <button className="walk-hint" onClick={() => setHint(false)}>
-          Tap a path or use WASD to walk · Drag to turn <X size={14} />
+          {navigator.maxTouchPoints ? 'Tap a path or use the joystick' : 'Click a path or use WASD'} ·
+          Drag to turn <X size={14} />
         </button>
       )}
       {movementError && (
@@ -408,11 +479,11 @@ export function Village({
             {selected.photo ? (
               <img src={selected.photo} alt={selected.gift} />
             ) : (
-              <Gift color={colors[selected.plot ?? 0]} />
+              <Gift color={plotColor(selected.plot ?? 0)} />
             )}
             <span>
               <small>
-                {selected.name} · {selected.online === false ? 'Away' : 'In the village'}
+                {selected.name} · {selected.online === false ? 'Away' : 'In the room'}
               </small>
               <b>{selected.gift || 'No gift yet'}</b>
             </span>
@@ -425,6 +496,6 @@ export function Village({
           )}
         </div>
       )}
-    </div>
+    </dialog>
   )
 }

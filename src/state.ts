@@ -120,7 +120,8 @@ export type AppState = {
   pairs: Pair[]
   route: Route
   detail: string
-  go: (to: Route, detail?: string) => void
+  playTown: boolean
+  go: (to: Route, detail?: string, playTown?: boolean) => void
   open: (panel: Panel | null) => void
   toast: (note: string, error?: boolean) => void
   seen: Record<string, number>

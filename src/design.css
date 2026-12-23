@@ -516,9 +516,13 @@ dialog::backdrop {
   gap: 6px;
   font-weight: 680;
   font-size: 0.91rem;
-  flex: 1 1 132px;
   min-width: 0;
 }
+.live-fields > label {
+  flex: 1 1 132px;
+  align-content: end;
+}
+.session .world input[type='search'],
 .live-panel input:not([type='checkbox']),
 .live-panel select {
   font-size: 1rem;

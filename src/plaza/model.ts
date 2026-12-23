@@ -2,8 +2,8 @@ import { allocate, discover, type Loop } from '../data/loops'
 import type { Profile, Listing } from '../data/types'
 
 export const themes = {
-  plaza: 'Riverside village',
-  winter: 'Christmas village',
+  plaza: 'Riverside town',
+  winter: 'Christmas town',
   campus: 'Campus quad',
   party: 'Gift party',
 }
@@ -46,6 +46,9 @@ export const colors = [
   '#09828c',
   '#df603c',
 ]
+export function plotColor(index: number) {
+  return colors[index % colors.length]
+}
 export type Quality = 'Low' | 'Medium' | 'High'
 
 export function routes(loops: Loop[]): MapOfGifts {

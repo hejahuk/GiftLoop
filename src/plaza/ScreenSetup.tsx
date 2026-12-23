@@ -146,7 +146,7 @@ export function ScreenSetup({
               : 'Keep the marker facing the host camera.'}
           </p>
           <button className="btn" onClick={() => setMode('')}>
-            Back to village
+            Back to room
           </button>
         </div>
       )}
