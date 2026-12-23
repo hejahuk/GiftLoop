@@ -1,6 +1,6 @@
 import type { Listing } from './types'
 
-// Public display content only. Auth identities and permissions come from Supabase.
+// Public display content only. Auth identities and permissions come from Firebase.
 export const demoProfiles = [
   {
     username: 'emma',

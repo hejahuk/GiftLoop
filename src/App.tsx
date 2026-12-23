@@ -19,7 +19,7 @@ import {
 } from 'lucide-react'
 import { BundleEditor } from './components/Bundle'
 import { demo } from './data/demo'
-import { repository } from './data/supabase'
+import { repository } from './data/firebase'
 import type { Repository, Snapshot } from './data/types'
 import {
   AppContext,

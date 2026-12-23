@@ -6,7 +6,9 @@ import { createDemo } from '../src/data/demo'
 import { pairsFor } from '../src/state'
 import type { Snapshot } from '../src/data/types'
 import { swapDatabase } from './shared-db'
+
 const cats = ['Book', 'Mouse', 'Laptop', 'Guitar', 'Phone', 'Camera', 'Bag', 'Mug']
+
 function ring(n: number): Snapshot {
   const data = createSeed()
   return {
@@ -23,6 +25,7 @@ function ring(n: number): Snapshot {
     messages: [],
   }
 }
+
 for (const n of [2, 3, 4, 5, 6, 7, 8])
   test('unique directed exchange of size ' + n, async () => {
     const data = ring(n)
@@ -50,6 +53,7 @@ for (const n of [2, 3, 4, 5, 6, 7, 8])
       assert.equal(pair.match.status, i === n - 1 ? 'confirmed' : 'pending')
     }
   })
+
 test('ranking, filters, declined route and disjoint allocation', () => {
   const s = ring(4)
   s.listings[0].wants.push('Laptop')
@@ -83,8 +87,9 @@ test('ranking, filters, declined route and disjoint allocation', () => {
   s.listings[0].terms = { quality: 'New' }
   assert.equal(findLoops(s, false).length, 0)
 })
-test('Postgres four-person ring validates ownership, revisions, conflict and final supplier', async (t) => {
-  const { person, act, view, save } = await swapDatabase(t, 19)
+
+test('Firebase four-person ring validates ownership, revisions, conflict and final supplier', async (t) => {
+  const { person, act, view, save, completeAll } = await swapDatabase(t)
   const users: string[] = [],
     ids: string[] = []
   for (let i = 0; i < 4; i++) {
@@ -108,7 +113,8 @@ test('Postgres four-person ring validates ownership, revisions, conflict and fin
   const snap = await view(a)
   assert.equal(snap.listings.filter((i) => i.status === 'reserved').length, 4)
   assert.equal(snap.matches.find((m) => m.id === conflict)?.status, 'cancelled')
-  await act(c, 'complete', { id })
+  const match = snap.matches.find((m) => m.id === id)!
+  assert.equal(await completeAll(id, users, match.itemIds, match.revision), 'completed')
   await act(d, 'rate', { id, stars: 5 })
   assert.equal((await view(d)).ratings?.[0].toId, a)
 })

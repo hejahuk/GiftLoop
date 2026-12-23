@@ -1,5 +1,7 @@
 # GiftLoop
 
+> **Backend migrated to Firebase.** See [docs/FIREBASE.md](docs/FIREBASE.md) for Firebase setup, local Emulator Suite instructions, Blaze deployment checklist, and security rules overview.
+
 GiftLoop finds cashless swaps between two people and circular exchanges with up to eight participants. List an item, rank what you want and open **Matches → Loop Finder** to see who gives and receives each item. Everyone approves before reservation and separately confirms their own physical handover.
 
 [Roadmap](ROADMAP.md) · [Progress and limitations](PROGRESS.md) · [Architecture](docs/ARCHITECTURE.md) · [Matching benchmarks](docs/PERFORMANCE.md)

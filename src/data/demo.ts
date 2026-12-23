@@ -139,7 +139,7 @@ function pendingSwap(state: Snapshot, uid: string, id: string) {
   return swap
 }
 
-// Volatile fixture, never used as a fallback for a configured Supabase project.
+// Volatile fixture, never used as a fallback for a configured Firebase project.
 const spaces = new Map<
   string,
   {

@@ -3,17 +3,15 @@ import { test } from 'node:test'
 import { swapDatabase } from './shared-db'
 
 test('changing a two-person offer is atomic and requires fresh approvals', async (t) => {
-  const { person, act, save, view } = await swapDatabase(t, 7)
+  const { person, act, save, view } = await swapDatabase(t)
   const a = await person('A')
   const b = await person('B', 'guest')
   const c = await person('C')
-  const demo = await person('emma', 'demo')
   const mine = await save(a, 'Guitar', ['Phone'])
   const theirs = await save(b, 'Phone', ['Guitar', 'Notebook'])
   const notebook = await save(c, 'Notebook', ['Guitar'])
   const alternative = await save(a, 'Mouse', ['Desk'])
   const other = await save(a, 'Phone', ['Guitar'])
-  const wrong = await save(demo, 'Phone', ['Guitar'])
   const swap = (user: string, id: string, offerId: string) => act(user, 'counter', { id, offerId })
   const get = (user: string, id: string) =>
     view(user).then((data) => data.matches.find((m) => m.id === id)!)
@@ -26,11 +24,10 @@ test('changing a two-person offer is atomic and requires fresh approvals', async
     async () => {
       const deleted = await save(a, 'Mug', ['Desk'])
       await act(a, 'delete', { id: deleted })
-      for (const invalid of [mine, theirs, notebook, wrong, crypto.randomUUID(), deleted]) {
+      for (const invalid of [mine, theirs, notebook, crypto.randomUUID(), deleted]) {
         await assert.rejects(swap(a, id, invalid))
       }
       await assert.rejects(swap(c, id, notebook))
-      await assert.rejects(swap(demo, id, wrong))
       const group = await act(a, 'loop', { itemIds: [mine, theirs, notebook] })
       await assert.rejects(swap(a, group, alternative))
       assert.deepEqual(await get(a, id), old)
@@ -63,7 +60,12 @@ test('changing a two-person offer is atomic and requires fresh approvals', async
       const active = (await view(a)).matches.find(
         (m) => m.itemIds.includes(other) && m.itemIds.includes(theirs),
       )!
-      const replacement = await swap(a, active.id, alternative)
+      const replacement = await act(a, 'counter', {
+        id: active.id,
+        offerId: alternative,
+        revision: active.revision,
+        offerRevision: 1,
+      })
       const match = await get(b, replacement)
       assert.deepEqual(new Set(match.itemIds), new Set([alternative, theirs]))
       assert.equal(match.status, 'pending')

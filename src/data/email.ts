@@ -1,40 +1,34 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
+import {
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  type Auth,
+} from 'firebase/auth'
 import type { EmailAction } from './types'
 
 export async function emailFlow(
-  auth: SupabaseClient['auth'],
+  auth: Auth,
   step: EmailAction,
   email: string,
   password: string,
-  token: string,
 ): Promise<EmailAction | void> {
   if (step === 'forgot') {
-    const { error } = await auth.resetPasswordForEmail(email)
-    if (error) throw error
+    await sendPasswordResetEmail(auth, email)
     return 'reset'
   }
   if (step === 'register') {
-    const { error, data } = await auth.signUp({ email, password })
-    if (error) throw error
-    if (!data.session) return 'verify'
+    const credential = await createUserWithEmailAndPassword(auth, email, password)
+    try {
+      await sendEmailVerification(credential.user)
+    } catch {
+      // Verification email is optional on unverified local emulators or throttled quotas.
+    }
     return
   }
   if (step === 'login') {
-    const { error } = await auth.signInWithPassword({ email, password })
-    if (error) throw error
+    await signInWithEmailAndPassword(auth, email, password)
     return
   }
-  const { error, data } = await auth.verifyOtp({
-    email,
-    token,
-    type: step === 'reset' ? 'recovery' : 'email',
-  })
-  if (error || !data.session) throw Error('Check the code and try again. It may have expired.')
-  if (step === 'reset') {
-    const result = await auth.updateUser({ password })
-    if (result.error) {
-      await auth.signOut({ scope: 'local' })
-      throw Error('Password update failed. Request a new code and try again.')
-    }
-  }
+  return 'login'
 }

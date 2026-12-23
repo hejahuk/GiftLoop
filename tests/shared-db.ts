@@ -1,85 +1,57 @@
-import { PGlite } from '@electric-sql/pglite'
-import { readFileSync } from 'node:fs'
 import type { TestContext } from 'node:test'
+import {
+  act as backendAct,
+  availability as backendAvailability,
+  meet as backendMeet,
+  personal as backendPersonal,
+  publish as backendPublish,
+  snapshot as backendSnapshot,
+  unwrap as backendUnwrap,
+  wishlist as backendWishlist,
+} from '../src/data/backend/marketplace'
+import {
+  roomAction as backendRoom,
+  roomImage as backendRoomImage,
+  walk as backendWalk,
+  walkers as backendWalkers,
+} from '../src/data/backend/plaza'
+import { MemoryStore } from '../src/data/backend/store'
 import type { Snapshot } from '../src/data/types'
 
-export async function swapDatabase(t: TestContext, migration = 6) {
-  const db = new PGlite()
-  t.after(() => db.close())
-  await db.exec(`
-    create role anon; create role authenticated; create role service_role;
-    create schema auth;
-    create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz, is_anonymous boolean);
-    create table auth.identities(user_id uuid);
-    create table auth.mfa_factors(user_id uuid);
-    create function auth.uid() returns uuid language sql as $$ select current_setting('test.uid')::uuid $$;
-    create function auth.jwt() returns jsonb language sql as $$ select current_setting('test.jwt')::jsonb $$;
-    create schema storage;
-    create table storage.buckets(id text primary key,name text,public boolean,file_size_limit int,allowed_mime_types text[]);
-    create table storage.objects(bucket_id text,name text);
-    create publication supabase_realtime;
-    create schema vault;
-    create table vault.decrypted_secrets(id uuid primary key, decrypted_secret text);
-    create schema extensions;
-    create type extensions.http_response as (status int,content text);
-  `)
-  for (const file of [
-    '001_giftloop',
-    '002_explore',
-    '003_demo_isolation',
-    '004_demo_guard',
-    '005_demo_endpoints',
-    '006_loops',
-    '007_counteroffers',
-    '008_offer_revisions',
-    '009_wishlist',
-    '010_angles',
-    '011_bundles',
-    '012_mystery',
-    '013_unwrap',
-    '014_demo_duplicates',
-    '015_demo_cards',
-    '016_catalog_indexes',
-    '017_preferences',
-    '018_listing_terms',
-    '019_rings',
-    '020_handover',
-    '021_plaza',
-    '022_village',
-    '023_town',
-  ].slice(0, migration)) {
-    const source = readFileSync('supabase/migrations/' + file + '.sql', 'utf8')
-    await db.exec(source.replace(/^create extension .*;$/gm, ''))
-  }
-
+export async function swapDatabase(_t: TestContext) {
+  let offsetMs = 0
+  const store = new MemoryStore(() => Date.now() + offsetMs)
   const guests = new Set<string>()
-  async function person(name: string, kind: 'guest' | 'google' | 'demo' = 'google') {
+
+  async function person(name: string, kind: 'guest' | 'google' = 'google') {
     const id = crypto.randomUUID()
     if (kind === 'guest') guests.add(id)
-    await db.exec('reset role')
-    await db.query('insert into auth.users(id, is_anonymous) values ($1,$2)', [id, guests.has(id)])
-    await db.query('insert into giftloop.people(id,name) values ($1,$2)', [id, name])
-    if (kind === 'demo')
-      await db.query('insert into giftloop.demo_accounts(id,username) values ($1,$2)', [id, name])
+    await store.runTransaction(async (tx) => {
+      await tx.setPerson({
+        id,
+        name,
+        location: '',
+        photo: '',
+        notifyMatches: true,
+        notifyMessages: true,
+        seen: {},
+        saved: [],
+        interests: '',
+        meetup: '',
+        availability: '',
+        blocked: [],
+        isDemo: false,
+      })
+    })
     return id
   }
 
-  async function as(user: string) {
-    await db.exec('set role authenticated')
-    await db.query("select set_config('test.uid',$1,false),set_config('test.jwt',$2,false)", [
-      user,
-      JSON.stringify({ is_anonymous: guests.has(user) }),
-    ])
-  }
-  async function act(user: string, op: string, args: object) {
-    await as(user)
-    return (
-      await db.query<{ id: string }>('select public.giftloop_act($1,$2::jsonb) id', [
-        op,
-        JSON.stringify(args),
-      ])
-    ).rows[0].id
-  }
+  const act = (user: string, op: string, args: Record<string, unknown> = {}) =>
+    backendAct(store, user, op, args)
+
+  const publish = (user: string, args: Record<string, unknown>) =>
+    backendPublish(store, user, args)
+
   const save = (user: string, category: string, wants: string[], id?: string) =>
     act(user, 'save', {
       id,
@@ -90,12 +62,98 @@ export async function swapDatabase(t: TestContext, migration = 6) {
       description: '',
       photo: user + '/items/' + crypto.randomUUID() + '.jpg',
     })
-  async function view(user: string, legacy = false) {
-    await as(user)
-    const sql = legacy
-      ? 'select public.giftloop_snapshot() s'
-      : 'select public.giftloop_snapshot_v2() s'
-    return (await db.query<{ s: Snapshot }>(sql)).rows[0].s
+
+  const view = async (user: string): Promise<Snapshot> =>
+    (await backendSnapshot(store, user)) as Snapshot
+
+  const wishlist = (user: string, itemId: string, saving: boolean) =>
+    backendWishlist(store, user, itemId, saving)
+
+  const availability = (user: string, listing: string, paused: boolean) =>
+    backendAvailability(store, user, listing, paused)
+
+  const unwrap = (user: string, matchId: string) => backendUnwrap(store, user, matchId)
+
+  const meet = (user: string, op: string, args: Record<string, unknown>) =>
+    backendMeet(store, user, op, args)
+
+  const personal = (user: string, op: string, args: Record<string, unknown>) =>
+    backendPersonal(store, user, op, args)
+
+  const room = (user: string, op: string, args: Record<string, unknown> = {}) =>
+    backendRoom(store, user, op, args)
+
+  const walk = (user: string, stream: string, x: number, z: number, heading: number) =>
+    backendWalk(store, user, stream, x, z, heading)
+
+  const walkers = (user: string, stream: string, sinceStamp = 0) =>
+    backendWalkers(store, user, stream, sinceStamp)
+
+  const roomImage = (user: string, stream: string, stand: string, token: string) =>
+    backendRoomImage(store, user, stream, stand, token)
+
+  const completeAll = async (matchId: string, users: string[], itemIds: string[], revision?: number) => {
+    let last = 'recorded'
+    for (const u of users) {
+      last = await meet(u, 'receipt', { id: matchId, items: itemIds, ...(revision ? { revision } : {}) })
+    }
+    return last
   }
-  return { db, as, person, act, save, view }
+
+  const advanceMs = (ms: number) => {
+    offsetMs += ms
+  }
+
+  const fileAllowed = async (user: string, path: string): Promise<boolean> => {
+    const parts = path.split('/')
+    const owner = parts[0]
+    const kind = parts[1]
+    if (kind === 'items' || kind === 'profiles') return true
+    if (kind === 'mystery') {
+      if (owner === user) return true
+      return store.runTransaction(async (tx) => {
+        const boxes = [...store.inspect().boxes.values()]
+        const box = boxes.find((b) => b.photo === path)
+        if (!box) return false
+        const item = await tx.getItem(box.listing)
+        if (!item?.swapId) return false
+        const pair = await tx.getPair(item.swapId)
+        return (
+          pair?.status === 'completed' &&
+          pair.userIds.includes(user) &&
+          pair.itemIds.includes(item.id) &&
+          box.openedBy === user
+        )
+      })
+    }
+    if (kind === 'chats') {
+      return store.runTransaction(async (tx) => {
+        const pair = await tx.getPair(parts[2])
+        return !!pair && pair.userIds.includes(user) && pair.userIds.includes(owner)
+      })
+    }
+    return false
+  }
+
+  return {
+    store,
+    guests,
+    person,
+    act,
+    publish,
+    save,
+    view,
+    wishlist,
+    availability,
+    unwrap,
+    meet,
+    personal,
+    fileAllowed,
+    room,
+    walk,
+    walkers,
+    roomImage,
+    completeAll,
+    advanceMs,
+  }
 }

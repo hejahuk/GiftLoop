@@ -1,0 +1,21 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "exchange_codes",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "trade", "order": "ASCENDING" },
+        { "fieldPath": "issuer", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "exchange_codes",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "trade", "order": "ASCENDING" },
+        { "fieldPath": "recipient", "order": "ASCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

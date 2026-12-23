@@ -11,7 +11,8 @@
     "benchmark": "tsx scripts/benchmark.ts",
     "test": "tsx --test tests/*.test.ts",
     "test:e2e": "playwright test",
-    "deploy": "npm run build && firebase deploy --only hosting",
+    "deploy": "npm run build && firebase deploy --only firestore,hosting",
+    "emulators": "firebase emulators:start",
     "format": "prettier --write src tests vite.config.ts playwright.config.ts tsconfig.json",
     "tauri": "tauri",
     "android:apk": "tauri android build --apk --debug --target aarch64 --ci",
@@ -19,8 +20,7 @@
     "desktop:dev": "tauri dev",
     "test:rooms": "playwright test -c playwright.rooms.config.ts",
     "test:presenter": "playwright test -c playwright.presenter.config.ts",
-    "test:oauth": "playwright test -c playwright.oauth.config.ts",
-    "setup:google": "node --env-file-if-exists=.env scripts/setup-google.mjs"
+    "test:oauth": "playwright test -c playwright.oauth.config.ts"
   },
   "keywords": [],
   "author": "",
@@ -30,10 +30,10 @@
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@mediapipe/tasks-vision": "0.10.32",
-    "@supabase/supabase-js": "^2.121.0",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-deep-link": "^2.6.3",
     "@tauri-apps/plugin-opener": "^2.7.3",
+    "firebase": "^13.5.1",
     "jsqr": "1.4.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.94.0",
@@ -43,7 +43,6 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.4",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.5",
     "@tauri-apps/cli": "^2.13.1",

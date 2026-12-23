@@ -1,5 +1,7 @@
 # GiftLoop architecture and baseline audit
 
+> **Note:** The backend has been migrated from Supabase PostgreSQL/RPCs to **Firebase** (Cloud Functions v2 in TypeScript + Cloud Firestore + Firebase Auth + Firebase Storage). See [FIREBASE.md](FIREBASE.md) for the current backend architecture, Firestore/Storage rules, and local emulator instructions. The sections below retain the baseline domain design notes for reference.
+
 ## Data and trust
 
 React 19 and TypeScript run in a Vite browser build or the Tauri 2 WebView. The Rust wrapper registers deep linking and an opener. The Android project is generated. Do not copy secrets into either build. Tailwind utilities coexist with feature CSS. The map uses rounded GeoNames entries and Leaflet tiles on demand. A small Three.js scene renders the mascot. Other item rotation uses actual angle photos.

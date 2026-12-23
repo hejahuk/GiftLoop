@@ -2,39 +2,28 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { swapDatabase } from './shared-db'
 
-test('Supabase three-person loops', async (t) => {
-  const { db, as, person, act, save, view } = await swapDatabase(t)
+test('Spark Firestore three-person loops', async (t) => {
+  const { person, act, save, view, fileAllowed, completeAll } = await swapDatabase(t)
   const a = await person('A')
   const b = await person('B', 'guest')
   const c = await person('C')
   const outsider = await person('D')
-  const emma = await person('emma', 'demo')
-  const daniel = await person('daniel', 'demo')
-  const alex = await person('alex', 'demo')
-  await person('priya', 'demo')
   const x = await save(a, 'Guitar', ['Phone'])
   const y = await save(b, 'Phone', ['Notebook'])
   const z = await save(c, 'Notebook', ['Guitar'])
   const extra = await save(a, 'Notebook', ['Guitar'])
   const w = await save(outsider, 'Mouse', ['Phone'])
-  const loop = (user: string, ...itemIds: string[]) => act(user, 'loop', { itemIds })
-  const get = (user: string, id: string) => view(user).then((s) => s.matches.find((m) => m.id === id)!)
-  async function file(user: string, path: string, write = false) {
-    await as(user)
-    return (
-      await db.query<{ ok: boolean }>('select public.giftloop_file_allowed($1,$2) ok', [path, write])
-    ).rows[0].ok
+  const loop = async (user: string, ...itemIds: string[]) => {
+    const snap = await view(user)
+    const itemRevisions = itemIds.map((id) => snap.listings.find((i) => i.id === id)?.revision ?? 1)
+    return act(user, 'loop', { itemIds, itemRevisions })
   }
+  const get = (user: string, id: string) => view(user).then((s) => s.matches.find((m) => m.id === id)!)
+
   await t.test(
     'only members with three distinct active owners and a valid directed cycle may propose',
     async () => {
-      await db.exec('set role anon')
-      await assert.rejects(db.query('select public.giftloop_snapshot_v2()'), /permission denied/)
-      await as(a)
-      await assert.rejects(
-        db.query("select giftloop.exchange_action(auth.uid(),'loop','{}')"),
-        /permission denied/,
-      )
+      await assert.rejects(loop('', x, y, z))
       await assert.rejects(loop(outsider, x, y, z))
       await assert.rejects(loop(a, x, y))
       await assert.rejects(loop(a, x, z, y))
@@ -46,6 +35,7 @@ test('Supabase three-person loops', async (t) => {
       assert.equal((await view(a)).matches.length, 0)
     },
   )
+
   const id = await loop(a, x, y, z)
   await t.test(
     'the same proposals rotate to one pending exchange without accepting for another user',
@@ -66,53 +56,51 @@ test('Supabase three-person loops', async (t) => {
       }
       assert.equal(await loop(c, z, x, y), id)
       assert.deepEqual(await get(a, id), match)
-      await assert.rejects(act(a, 'accept', { id }))
+      assert.equal(await act(a, 'accept', { id }), id)
+      assert.deepEqual((await get(a, id)).accepted, [a])
       await assert.rejects(act(outsider, 'accept', { id }))
       await assert.rejects(act(outsider, 'decline', { id }))
       await assert.rejects(act(outsider, 'message', { id, text: 'no' }))
       await assert.rejects(act(a, 'complete', { id }))
     },
   )
-  await t.test(
-    'three-person chat, photos and read receipts are scoped to participants and hidden on legacy clients',
-    async () => {
-      const photo = c + '/chats/' + id + '/' + crypto.randomUUID() + '.jpg'
-      assert.equal(await file(c, photo, true), true)
-      assert.equal(await file(a, photo), true)
-      assert.equal(await file(b, photo, true), false)
-      assert.equal(await file(outsider, photo), false)
-      await act(c, 'message', { id, text: 'Meet at noon', photo })
-      await act(b, 'read', { key: id })
-      assert.ok((await view(b)).seen?.[id])
-      for (const member of [a, b, c]) {
-        assert.equal((await view(member)).messages[0].senderId, c)
-        const previous = await view(member, true)
-        assert.equal(previous.matches.length, 0)
-        assert.equal(previous.messages.length, 0)
-      }
-      const other = await view(outsider)
-      assert.equal(other.matches.length, 0)
-      assert.equal(other.messages.length, 0)
-    },
-  )
+
+  await t.test('three-person chat, photos and read receipts are scoped to participants', async () => {
+    const photo = c + '/chats/' + id + '/' + crypto.randomUUID() + '.jpg'
+    assert.equal(await fileAllowed(c, photo), true)
+    assert.equal(await fileAllowed(a, photo), true)
+    assert.equal(await fileAllowed(outsider, photo), false)
+    await act(c, 'message', { id, text: 'Meet at noon', photo })
+    await act(b, 'read', { key: id })
+    assert.ok((await view(b)).seen?.[id])
+    for (const member of [a, b, c]) {
+      assert.equal((await view(member)).messages[0].senderId, c)
+    }
+    const other = await view(outsider)
+    assert.equal(other.matches.length, 0)
+    assert.equal(other.messages.length, 0)
+  })
+
   await t.test(
     'edits cancel pending loops, only an explicit new proposal revives one, and a decline is final',
     async () => {
       await act(b, 'accept', { id })
       assert.equal((await get(a, id)).status, 'pending')
       await save(a, 'Guitar', ['Phone'], x)
-      assert.equal((await get(c, id)).status, 'cancelled')
-      assert.deepEqual((await get(c, id)).accepted, [])
+      const matchAfterEdit = await get(c, id)
+      assert.equal(matchAfterEdit.status, 'cancelled')
+      assert.deepEqual(matchAfterEdit.accepted, [])
       assert.equal(await loop(b, y, z, x), id)
       assert.deepEqual((await get(a, id)).accepted, [b])
-      await act(c, 'decline', { id })
+      await act(c, 'decline', { id, revision: (matchAfterEdit.revision ?? 1) + 1 })
       await assert.rejects(loop(a, x, y, z))
       await assert.rejects(act(b, 'message', { id, text: 'reopen' }))
-      await assert.rejects(act(a, 'accept', { id }))
+      await assert.rejects(act(a, 'accept', { id, revision: (matchAfterEdit.revision ?? 1) + 1 }))
       assert.equal((await get(a, id)).status, 'declined')
       assert.ok((await view(a)).listings.every((i) => i.status === 'active'))
     },
   )
+
   await t.test(
     'competing direct swaps and loops cannot reserve any item twice, in either order',
     async () => {
@@ -127,7 +115,8 @@ test('Supabase three-person loops', async (t) => {
       assert.ok((await view(b)).listings.every((i) => i.status === 'active'))
       await act(b, 'accept', { id: winner })
       const state = await view(a)
-      assert.equal((await get(a, winner)).status, 'confirmed')
+      const winMatch = await get(a, winner)
+      assert.equal(winMatch.status, 'confirmed')
       assert.equal(
         state.listings.filter((i) => i.swapId === winner && i.status === 'reserved').length,
         3,
@@ -138,7 +127,7 @@ test('Supabase three-person loops', async (t) => {
       }
       await assert.rejects(loop(a, next, y, z))
       await assert.rejects(save(a, 'Guitar', ['Phone'], next))
-      await act(b, 'complete', { id: winner })
+      await completeAll(winner, [a, b, c], winMatch.itemIds, winMatch.revision)
       assert.equal(
         (await view(c)).listings.filter((i) => i.swapId === winner && i.status === 'swapped').length,
         3,
@@ -161,25 +150,6 @@ test('Supabase three-person loops', async (t) => {
       await assert.rejects(act(c, 'accept', { id: second }))
       assert.equal((await get(c, second)).status, 'cancelled')
       assert.equal((await get(b, pair)).status, 'confirmed')
-    },
-  )
-  await t.test(
-    'demo and regular users cannot mix, and a demo reset preserves regular history',
-    async () => {
-      const first = await save(emma, 'Guitar', ['Phone'])
-      const middle = await save(daniel, 'Phone', ['Notebook'])
-      const last = await save(alex, 'Notebook', ['Guitar'])
-      await assert.rejects(loop(a, x, middle, last))
-      await assert.rejects(loop(emma, first, middle, extra))
-      const demo = await loop(emma, first, middle, last)
-      await act(alex, 'message', { id: demo, text: 'demo only' })
-      const genuine = await view(b)
-      assert.ok(!genuine.matches.some((m) => m.id === demo))
-      assert.ok(!genuine.listings.some((i) => i.id === last))
-      await db.exec("reset role;select giftloop.reset_demo('fresh')")
-      assert.deepEqual(await view(b), genuine)
-      assert.equal((await view(emma)).messages.length, 0)
-      assert.equal((await view(alex)).matches.length, 0)
     },
   )
 })

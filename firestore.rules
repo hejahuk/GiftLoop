@@ -1,0 +1,924 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (GiftLoop - Firebase Spark-only backend)
+// ===============================================================
+//
+// All business collections are accessed directly via authenticated
+// client-side Firestore transactions (no Cloud Functions).
+// All unauthenticated requests are denied globally.
+// Timestamps in application docs are stored as Unix epoch ms (number).
+//
+// Collection: people/{uid} (public profile only - NO PII)
+// Fields:
+//   - id: string (required, == uid, immutable)
+//   - name: string (required, 1..100 chars)
+//   - location: string (required, 0..140 chars)
+//   - photo: string (required, 0..300000 chars)
+//   - isDemo: bool (required, must be false for client writes)
+//
+// Collection: user_private/{uid} (owner-only private profile & prefs)
+// Fields:
+//   - id: string (required, == uid)
+//   - seen: map (optional, <= 2000 entries)
+//   - saved: list (optional, <= 500 entries)
+//   - interests: string (optional, <= 500 chars)
+//   - meetup: string (optional, <= 300 chars)
+//   - availability: string (optional, <= 300 chars)
+//   - blocked: list (optional, <= 500 entries)
+//   - notifyMessages: bool (optional)
+//   - notifyMatches: bool (optional)
+//
+// Collection: blocks/{blockId} (blockId == blocker + '_' + blocked)
+// Fields:
+//   - id: string (optional, if present == blockId)
+//   - blocker: string (required, == request.auth.uid)
+//   - blocked: string (required, 1..128 chars, != request.auth.uid)
+//
+// Collection: items/{itemId} (public shell; mystery contents stay in box_contents)
+// Fields:
+//   - id: string (required, == itemId, immutable)
+//   - ownerId: string (required, == creator uid, immutable)
+//   - name: string (required, 0..160 chars)
+//   - description: string (required, 0..2000 chars)
+//   - condition: string (required, 0..40 chars)
+//   - category: string (required, 0..80 chars)
+//   - wants: list (required, <= 50 entries)
+//   - photo: string (required, 0..450000 chars)
+//   - angles: list (required, <= 10 entries)
+//   - mystery: string | null (required, if string <= 120 chars)
+//   - terms: map (required, allowed keys only)
+//   - status: string (required, enum)
+//   - swapId: string | null (required, if string <= 200 chars)
+//   - revision: int (required, >= 0)
+//   - isDemo: bool (required, false on create, immutable)
+//   - createdAt: number (required, >= 0, immutable)
+//   - updatedAt: number (required, >= 0)
+//
+// Collection: item_wants/{itemId} (owner-only private wantedItemIds)
+// Fields:
+//   - itemId: string (required, == doc itemId, immutable)
+//   - ownerId: string (required, == creator uid, immutable)
+//   - wantedItemIds: list (required, <= 200 entries)
+//
+// Collection: box_contents/{itemId} (sealed mystery item contents)
+// Fields:
+//   - listing: string (required, == itemId, immutable)
+//   - ownerId: string (required, == creator uid, immutable)
+//   - name: string (required, 1..160 chars)
+//   - description: string (required, 0..2000 chars)
+//   - photo: string (required, 0..450000 chars)
+//   - openedBy: string | null (required, null on create)
+//
+// Collection: pairs/{matchId}
+// Fields:
+//   - id: string (required, == matchId, immutable)
+//   - itemIds: list (required, 2..10 entries, immutable)
+//   - itemKey: string (required, 1..500 chars, immutable)
+//   - userIds: list (required, 2..10 entries, immutable)
+//   - status: string (required, enum)
+//   - accepted: list (required, <= 10 entries; users may only add own uid)
+//   - requestedBy: string | null (required, <= 128 chars if string)
+//   - revision: int (required, >= 0)
+//   - receipts: list (required, <= 10 entries; users may only add own uid)
+//   - arrived: list (required, <= 10 entries; users may only add own uid)
+//   - verified: list (required, <= 10 entries; users may only add own uid)
+//   - disputed: bool (required)
+//   - meeting: map | null (required, { place, time } if map)
+//   - isDemo: bool (required, false on create, immutable)
+//   - createdAt: number (required, >= 0, immutable)
+//   - updatedAt: number (required, >= 0)
+//
+// Collection: messages/{msgId} (immutable chat messages)
+// Fields:
+//   - id: string (required, == msgId)
+//   - matchId: string (required, existing pair where caller is participant)
+//   - senderId: string (required, == request.auth.uid)
+//   - participants: list (required, == pair.userIds)
+//   - text: string (required, 0..4000 chars)
+//   - photo: string (required, 0..450000 chars)
+//   - createdAt: number (required, >= 0)
+//
+// Collection: ratings/{ratingId} (immutable; ratingId == matchId + '_' + fromId)
+// Fields:
+//   - id: string (required, == ratingId)
+//   - matchId: string (required, completed pair containing caller and toId)
+//   - fromId: string (required, == request.auth.uid)
+//   - toId: string (required, != fromId, in pair.userIds)
+//   - stars: int (required, 1..5)
+//
+// Collection: reports/{reportId} (write-only moderation reports)
+// Fields:
+//   - id: string (required, == reportId)
+//   - actor: string (required, == request.auth.uid)
+//   - subject: string (required, 1..128 chars)
+//   - messageId: string | null (required, <= 128 chars if string)
+//   - reason: string (required, 3..500 chars)
+//   - filed: number (required, >= 0)
+//
+// Collection: exchange_codes/{codeId}
+// Fields:
+//   - id: string (required, == codeId)
+//   - trade: string (required, 1..200 chars, immutable)
+//   - issuer: string (required, == request.auth.uid, immutable)
+//   - recipient: string (required, 1..128 chars, != issuer, immutable)
+//   - code: string (required, 1..64 chars)
+//   - expiresAt: number (required, >= 0)
+//
+// Collection: media/{mediaId} (base64 dataUrl blobs for Spark plan)
+// Fields:
+//   - id: string (required, == mediaId)
+//   - ownerId: string (required, == request.auth.uid)
+//   - kind: string (required, 'items' | 'profiles' | 'chats' | 'mystery')
+//   - matchId: string | null (optional; required for 'chats' & verified member)
+//   - dataUrl: string (required, 1..450000 chars)
+//   - createdAt: number (required, >= 0)
+//
+// Collection: rooms/{code}
+// Fields:
+//   - code: string (required, == code, immutable)
+//   - title: string (required, 0..120 chars)
+//   - creator: string | null (required, == request.auth.uid on create, immutable)
+//   - host: string (required, 1..128 chars)
+//   - listed: bool (required)
+//   - capacity: int (required, 2..100)
+//   - theme: string (required, 'plaza' | 'winter' | 'campus' | 'party')
+//   - created: number (required, >= 0, immutable)
+//   - expires: number (required, >= 0)
+//   - revision: int (required, >= 0)
+//   - plan: int (required, >= 0)
+//   - routes: map (required, <= 200 entries)
+//   - starts: number | null (required)
+//   - history: list (required, <= 100 entries)
+//   - alignment: map (required, <= 200 entries)
+//   - stream: string (required, 1..128 chars)
+//   - seats: map (required, <= 100 entries)
+//   - memberUids: list (required, <= 100 entries)
+//
+// Collection: room_images/{token}
+// Fields:
+//   - token: string (required, == token)
+//   - roomCode: string (required, 1..64 chars, immutable)
+//   - ownerId: string (required, == request.auth.uid, immutable)
+//   - dataUrl: string (required, 1..120000 chars)
+//
+// Collection: room_steps/{stream}
+// Fields:
+//   - members: map (required, <= 100 entries, zero PII)
+//
+// Subcollection: room_steps/{stream}/seats/{seatId}
+// Fields:
+//   - seat: string (required, == seatId)
+//   - stream: string (required, == stream)
+//   - roomCode: string (required, 1..64 chars)
+//   - actor: string (required, == request.auth.uid)
+//   - x: number (required)
+//   - z: number (required)
+//   - heading: number (required)
+//   - stamp: number (required, >= 0)
+//
+// Collection: plaza_quota/{uid}
+// Fields:
+//   - actor: string (required, == uid)
+//   - since: number (required, >= 0)
+//   - hits: int (required, >= 0)
+//
+// Signals:
+//   - signals_catalog/public: { revision?, stamp?, at?, updatedAt?, ts? }
+//   - signals_users/{uid}: { revision?, stamp?, at?, updatedAt?, ts? }
+//   - signals_plaza/{uid}: { revision?, stamp?, at?, updatedAt?, ts? }
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidList(val, maxSize) {
+      return val is list && val.size() <= maxSize;
+    }
+
+    function isValidMap(val, maxSize) {
+      return val is map && val.size() <= maxSize;
+    }
+
+    function isEpochMs(val) {
+      return val is number && val >= 0;
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    // Cross-document lookup helpers (always guard get() with exists())
+    function pairPath(pairId) {
+      return /databases/$(database)/documents/pairs/$(pairId);
+    }
+
+    function pairExists(pairId) {
+      return pairId is string && pairId.size() >= 1 && pairId.size() <= 200 && exists(pairPath(pairId));
+    }
+
+    function pairData(pairId) {
+      return get(pairPath(pairId)).data;
+    }
+
+    function isPairMember(pairId) {
+      return isAuthenticated()
+        && pairExists(pairId)
+        && request.auth.uid in pairData(pairId).userIds;
+    }
+
+    function itemPath(itemId) {
+      return /databases/$(database)/documents/items/$(itemId);
+    }
+
+    function itemExists(itemId) {
+      return itemId is string && itemId.size() >= 1 && itemId.size() <= 200 && exists(itemPath(itemId));
+    }
+
+    function itemData(itemId) {
+      return get(itemPath(itemId)).data;
+    }
+
+    function isCompletedSwapParticipant(itemId) {
+      return isAuthenticated()
+        && itemExists(itemId)
+        && itemData(itemId).swapId is string
+        && pairExists(itemData(itemId).swapId)
+        && pairData(itemData(itemId).swapId).status == 'completed'
+        && request.auth.uid in pairData(itemData(itemId).swapId).userIds;
+    }
+
+    function isSwappedItemCompletedParticipant(itemId) {
+      return isAuthenticated()
+        && itemExists(itemId)
+        && itemData(itemId).status == 'swapped'
+        && itemData(itemId).swapId is string
+        && pairExists(itemData(itemId).swapId)
+        && pairData(itemData(itemId).swapId).status == 'completed'
+        && request.auth.uid in pairData(itemData(itemId).swapId).userIds;
+    }
+
+    function roomPath(code) {
+      return /databases/$(database)/documents/rooms/$(code);
+    }
+
+    function roomExists(code) {
+      return code is string && code.size() >= 1 && code.size() <= 64 && exists(roomPath(code));
+    }
+
+    function isRoomMember(code) {
+      return isAuthenticated()
+        && roomExists(code)
+        && request.auth.uid in get(roomPath(code)).data.memberUids;
+    }
+
+    function stepPath(stream) {
+      return /databases/$(database)/documents/room_steps/$(stream);
+    }
+
+    function isStepStreamMember(stream) {
+      return isAuthenticated()
+        && stream is string && stream.size() >= 1 && stream.size() <= 128
+        && exists(stepPath(stream))
+        && get(stepPath(stream)).data.members is map
+        && request.auth.uid in get(stepPath(stream)).data.members
+        && get(stepPath(stream)).data.members[request.auth.uid] == true;
+    }
+
+    // ===============================================================
+    // Domain Validators (called on both create and update)
+    // ===============================================================
+
+    function isValidPublicPerson(data, uid) {
+      return hasOnlyAllowedFields(data, ['id', 'name', 'location', 'photo', 'isDemo'])
+        && hasRequiredFields(data, ['id', 'name', 'location', 'photo', 'isDemo'])
+        && data.id == uid
+        && data.isDemo == false
+        && isValidString(data.name, 1, 100)
+        && isValidString(data.location, 0, 140)
+        && isValidString(data.photo, 0, 300000);
+    }
+
+    function isValidUserPrivate(data, uid) {
+      return hasOnlyAllowedFields(data, [
+          'id', 'seen', 'saved', 'interests', 'meetup',
+          'availability', 'blocked', 'notifyMessages', 'notifyMatches'
+        ])
+        && data.id == uid
+        && (!('seen' in data) || isValidMap(data.seen, 2000))
+        && (!('saved' in data) || isValidList(data.saved, 500))
+        && (!('interests' in data) || isValidString(data.interests, 0, 500))
+        && (!('meetup' in data) || isValidString(data.meetup, 0, 300))
+        && (!('availability' in data) || isValidString(data.availability, 0, 300))
+        && (!('blocked' in data) || isValidList(data.blocked, 500))
+        && (!('notifyMessages' in data) || data.notifyMessages is bool)
+        && (!('notifyMatches' in data) || data.notifyMatches is bool);
+    }
+
+    function isValidBlock(data, blockId) {
+      return hasOnlyAllowedFields(data, ['id', 'blocker', 'blocked'])
+        && data.blocker == request.auth.uid
+        && isValidString(data.blocked, 1, 128)
+        && data.blocked != request.auth.uid
+        && blockId == request.auth.uid + '_' + data.blocked
+        && (!('id' in data) || data.id == blockId);
+    }
+
+    function isValidTerms(terms) {
+      return terms is map
+        && terms.keys().hasOnly([
+          'brand', 'colour', 'size', 'value', 'area', 'when',
+          'expires', 'minimum', 'maximum', 'quality', 'avoid', 'local'
+        ])
+        && (!('brand' in terms) || isValidString(terms.brand, 0, 80))
+        && (!('colour' in terms) || isValidString(terms.colour, 0, 80))
+        && (!('size' in terms) || isValidString(terms.size, 0, 80))
+        && (!('area' in terms) || isValidString(terms.area, 0, 80))
+        && (!('quality' in terms) || isValidString(terms.quality, 0, 80))
+        && (!('when' in terms) || isValidString(terms.when, 0, 80))
+        && (!('value' in terms) || terms.value is number)
+        && (!('minimum' in terms) || terms.minimum is number)
+        && (!('maximum' in terms) || terms.maximum is number)
+        && (!('expires' in terms) || terms.expires is number)
+        && (!('avoid' in terms) || isValidList(terms.avoid, 100))
+        && (!('local' in terms) || terms.local is bool);
+    }
+
+    function isValidItem(data, itemId) {
+      return hasOnlyAllowedFields(data, [
+          'id', 'ownerId', 'name', 'description', 'condition', 'category',
+          'wants', 'photo', 'angles', 'mystery', 'terms', 'status',
+          'swapId', 'revision', 'isDemo', 'createdAt', 'updatedAt'
+        ])
+        && hasRequiredFields(data, [
+          'id', 'ownerId', 'name', 'description', 'condition', 'category',
+          'wants', 'photo', 'angles', 'mystery', 'terms', 'status',
+          'swapId', 'revision', 'isDemo', 'createdAt', 'updatedAt'
+        ])
+        && data.id == itemId
+        && isValidString(data.ownerId, 1, 128)
+        && isValidString(data.name, 0, 160)
+        && isValidString(data.description, 0, 2000)
+        && isValidString(data.condition, 0, 40)
+        && isValidString(data.category, 0, 80)
+        && isValidList(data.wants, 50)
+        && isValidString(data.photo, 0, 450000)
+        && isValidList(data.angles, 10)
+        && (data.mystery == null || isValidString(data.mystery, 0, 120))
+        && isValidTerms(data.terms)
+        && data.status in ['active', 'reserved', 'swapped', 'deleted', 'paused']
+        && (data.swapId == null || isValidString(data.swapId, 1, 200))
+        && data.revision is int && data.revision >= 0
+        && data.isDemo is bool
+        && isEpochMs(data.createdAt)
+        && isEpochMs(data.updatedAt);
+    }
+
+    function isValidItemSwapTransition(oldData, newData) {
+      return newData.diff(oldData).affectedKeys().hasOnly(['status', 'swapId', 'revision', 'updatedAt'])
+        && (
+          // Reserving or marking swapped for an active swap pair participant
+          (newData.swapId is string && isPairMember(newData.swapId))
+          // Cancelling a reservation by a participant of the previous swap pair
+          || (oldData.swapId is string
+              && isPairMember(oldData.swapId)
+              && newData.status == 'active'
+              && newData.swapId == null)
+        );
+    }
+
+    function isValidItemWants(data, itemId) {
+      return hasOnlyAllowedFields(data, ['itemId', 'ownerId', 'wantedItemIds'])
+        && hasRequiredFields(data, ['itemId', 'ownerId', 'wantedItemIds'])
+        && data.itemId == itemId
+        && data.ownerId == request.auth.uid
+        && isValidList(data.wantedItemIds, 200);
+    }
+
+    function isValidBoxContent(data, itemId) {
+      return hasOnlyAllowedFields(data, ['listing', 'ownerId', 'name', 'description', 'photo', 'openedBy'])
+        && hasRequiredFields(data, ['listing', 'ownerId', 'name', 'description', 'photo', 'openedBy'])
+        && data.listing == itemId
+        && isValidString(data.ownerId, 1, 128)
+        && isValidString(data.name, 1, 160)
+        && isValidString(data.description, 0, 2000)
+        && isValidString(data.photo, 0, 450000)
+        && (data.openedBy == null || isValidString(data.openedBy, 1, 128));
+    }
+
+    function isValidMeeting(meeting) {
+      return meeting == null
+        || (meeting is map
+            && meeting.keys().hasOnly(['place', 'time'])
+            && meeting.keys().hasAll(['place', 'time'])
+            && isValidString(meeting.place, 0, 200)
+            && isEpochMs(meeting.time));
+    }
+
+    function isValidPair(data, matchId) {
+      return hasOnlyAllowedFields(data, [
+          'id', 'itemIds', 'itemKey', 'userIds', 'status', 'accepted',
+          'requestedBy', 'revision', 'receipts', 'arrived', 'verified',
+          'disputed', 'meeting', 'isDemo', 'createdAt', 'updatedAt'
+        ])
+        && hasRequiredFields(data, [
+          'id', 'itemIds', 'itemKey', 'userIds', 'status', 'accepted',
+          'requestedBy', 'revision', 'receipts', 'arrived', 'verified',
+          'disputed', 'meeting', 'isDemo', 'createdAt', 'updatedAt'
+        ])
+        && data.id == matchId
+        && isValidList(data.itemIds, 10) && data.itemIds.size() >= 2
+        && isValidString(data.itemKey, 1, 500)
+        && isValidList(data.userIds, 10) && data.userIds.size() >= 2
+        && data.status in ['pending', 'confirmed', 'completed', 'declined', 'cancelled']
+        && isValidList(data.accepted, 10)
+        && (data.requestedBy == null || isValidString(data.requestedBy, 1, 128))
+        && data.revision is int && data.revision >= 0
+        && isValidList(data.receipts, 10)
+        && isValidList(data.arrived, 10)
+        && isValidList(data.verified, 10)
+        && data.disputed is bool
+        && isValidMeeting(data.meeting)
+        && data.isDemo is bool
+        && isEpochMs(data.createdAt)
+        && isEpochMs(data.updatedAt);
+    }
+
+    function onlySelfAdded(newList, oldList) {
+      return newList.toSet().difference(oldList.toSet()).hasOnly([request.auth.uid]);
+    }
+
+    function isValidMessage(data, msgId) {
+      return hasOnlyAllowedFields(data, ['id', 'matchId', 'senderId', 'participants', 'text', 'photo', 'createdAt'])
+        && hasRequiredFields(data, ['id', 'matchId', 'senderId', 'participants', 'text', 'photo', 'createdAt'])
+        && data.id == msgId
+        && isValidString(data.matchId, 1, 200)
+        && data.senderId == request.auth.uid
+        && isValidList(data.participants, 10)
+        && request.auth.uid in data.participants
+        && isValidString(data.text, 0, 4000)
+        && isValidString(data.photo, 0, 450000)
+        && isEpochMs(data.createdAt)
+        && pairExists(data.matchId)
+        && request.auth.uid in pairData(data.matchId).userIds
+        && data.participants == pairData(data.matchId).userIds;
+    }
+
+    function isValidRating(data, ratingId) {
+      return hasOnlyAllowedFields(data, ['id', 'matchId', 'fromId', 'toId', 'stars'])
+        && hasRequiredFields(data, ['id', 'matchId', 'fromId', 'toId', 'stars'])
+        && data.id == ratingId
+        && ratingId == data.matchId + '_' + request.auth.uid
+        && isValidString(data.matchId, 1, 200)
+        && data.fromId == request.auth.uid
+        && isValidString(data.toId, 1, 128)
+        && data.toId != request.auth.uid
+        && data.stars is int && data.stars >= 1 && data.stars <= 5
+        && pairExists(data.matchId)
+        && pairData(data.matchId).status == 'completed'
+        && request.auth.uid in pairData(data.matchId).userIds
+        && data.toId in pairData(data.matchId).userIds;
+    }
+
+    function isValidReport(data, reportId) {
+      return hasOnlyAllowedFields(data, ['id', 'actor', 'subject', 'messageId', 'reason', 'filed'])
+        && hasRequiredFields(data, ['id', 'actor', 'subject', 'messageId', 'reason', 'filed'])
+        && data.id == reportId
+        && data.actor == request.auth.uid
+        && isValidString(data.subject, 1, 128)
+        && (data.messageId == null || isValidString(data.messageId, 1, 128))
+        && isValidString(data.reason, 3, 500)
+        && isEpochMs(data.filed);
+    }
+
+    function isValidExchangeCode(data, codeId) {
+      return hasOnlyAllowedFields(data, ['id', 'trade', 'issuer', 'recipient', 'code', 'expiresAt'])
+        && hasRequiredFields(data, ['id', 'trade', 'issuer', 'recipient', 'code', 'expiresAt'])
+        && data.id == codeId
+        && isValidString(data.trade, 1, 200)
+        && data.issuer == request.auth.uid
+        && isValidString(data.recipient, 1, 128)
+        && data.recipient != request.auth.uid
+        && isValidString(data.code, 1, 64)
+        && isEpochMs(data.expiresAt);
+    }
+
+    function isValidMedia(data, mediaId) {
+      return hasOnlyAllowedFields(data, ['id', 'ownerId', 'kind', 'matchId', 'dataUrl', 'createdAt'])
+        && hasRequiredFields(data, ['id', 'ownerId', 'kind', 'dataUrl', 'createdAt'])
+        && data.id == mediaId
+        && data.ownerId == request.auth.uid
+        && data.kind in ['items', 'profiles', 'chats', 'mystery']
+        && (!('matchId' in data) || data.matchId == null || isValidString(data.matchId, 1, 200))
+        && (data.kind != 'chats' || (data.matchId is string && isPairMember(data.matchId)))
+        && isValidString(data.dataUrl, 1, 450000)
+        && isEpochMs(data.createdAt);
+    }
+
+    function isValidRoom(data, code) {
+      return hasOnlyAllowedFields(data, [
+          'code', 'title', 'creator', 'host', 'listed', 'capacity', 'theme',
+          'created', 'expires', 'revision', 'plan', 'routes', 'starts',
+          'history', 'alignment', 'stream', 'seats', 'memberUids'
+        ])
+        && hasRequiredFields(data, [
+          'code', 'title', 'creator', 'host', 'listed', 'capacity', 'theme',
+          'created', 'expires', 'revision', 'plan', 'routes', 'starts',
+          'history', 'alignment', 'stream', 'seats', 'memberUids'
+        ])
+        && data.code == code
+        && isValidString(data.title, 0, 120)
+        && (data.creator == null || isValidString(data.creator, 1, 128))
+        && isValidString(data.host, 1, 128)
+        && data.listed is bool
+        && data.capacity is int && data.capacity >= 2 && data.capacity <= 100
+        && data.theme in ['plaza', 'winter', 'campus', 'party']
+        && isEpochMs(data.created)
+        && isEpochMs(data.expires)
+        && data.revision is int && data.revision >= 0
+        && data.plan is int && data.plan >= 0
+        && isValidMap(data.routes, 200)
+        && (data.starts == null || isEpochMs(data.starts))
+        && isValidList(data.history, 100)
+        && isValidMap(data.alignment, 200)
+        && isValidString(data.stream, 1, 128)
+        && isValidMap(data.seats, 100)
+        && isValidList(data.memberUids, 100);
+    }
+
+    function isValidRoomImage(data, token) {
+      return hasOnlyAllowedFields(data, ['token', 'roomCode', 'ownerId', 'dataUrl'])
+        && hasRequiredFields(data, ['token', 'roomCode', 'ownerId', 'dataUrl'])
+        && data.token == token
+        && isValidString(data.roomCode, 1, 64)
+        && data.ownerId == request.auth.uid
+        && isValidString(data.dataUrl, 1, 120000);
+    }
+
+    function isValidStepStream(data) {
+      return hasOnlyAllowedFields(data, ['members'])
+        && hasRequiredFields(data, ['members'])
+        && isValidMap(data.members, 100);
+    }
+
+    function isValidStep(data, stream, seatId) {
+      return hasOnlyAllowedFields(data, ['seat', 'stream', 'roomCode', 'actor', 'x', 'z', 'heading', 'stamp'])
+        && hasRequiredFields(data, ['seat', 'stream', 'roomCode', 'actor', 'x', 'z', 'heading', 'stamp'])
+        && data.seat == seatId
+        && data.stream == stream
+        && isValidString(data.roomCode, 1, 64)
+        && data.actor == request.auth.uid
+        && data.x is number
+        && data.z is number
+        && data.heading is number
+        && isEpochMs(data.stamp);
+    }
+
+    function isValidPlazaQuota(data, uid) {
+      return hasOnlyAllowedFields(data, ['actor', 'since', 'hits'])
+        && hasRequiredFields(data, ['actor', 'since', 'hits'])
+        && data.actor == uid
+        && isEpochMs(data.since)
+        && data.hits is int && data.hits >= 0;
+    }
+
+    function isValidSignal(data) {
+      return hasOnlyAllowedFields(data, ['revision', 'stamp', 'at', 'updatedAt', 'ts'])
+        && (!('revision' in data) || isValidString(data.revision, 0, 128) || data.revision is int)
+        && (!('stamp' in data) || isValidString(data.stamp, 0, 128) || data.stamp is number || data.stamp is timestamp)
+        && (!('at' in data) || isEpochMs(data.at) || data.at is timestamp)
+        && (!('updatedAt' in data) || isEpochMs(data.updatedAt) || data.updatedAt is timestamp)
+        && (!('ts' in data) || isEpochMs(data.ts) || data.ts is timestamp);
+    }
+
+    // ===============================================================
+    // 1. Public Profiles (zero PII)
+    // ===============================================================
+    match /people/{uid} {
+      allow read: if isAuthenticated();
+      allow create, update: if isOwner(uid) && isValidPublicPerson(request.resource.data, uid);
+      allow delete: if isOwner(uid);
+    }
+
+    // ===============================================================
+    // 2. Private User Settings & Preferences
+    // ===============================================================
+    match /user_private/{uid} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid) && isValidUserPrivate(request.resource.data, uid);
+      allow delete: if isOwner(uid);
+    }
+
+    // ===============================================================
+    // 3. Blocks
+    // ===============================================================
+    match /blocks/{blockId} {
+      allow get: if isAuthenticated()
+        && (resource == null
+            || resource.data.blocker == request.auth.uid
+            || resource.data.blocked == request.auth.uid);
+      allow list: if isAuthenticated()
+        && (resource.data.blocker == request.auth.uid
+            || resource.data.blocked == request.auth.uid);
+      allow create: if isAuthenticated() && isValidBlock(request.resource.data, blockId);
+      allow update: if false;
+      allow delete: if isAuthenticated() && resource.data.blocker == request.auth.uid;
+    }
+
+    // ===============================================================
+    // 4. Items (public shell only for mystery listings)
+    // ===============================================================
+    match /items/{itemId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated()
+        && isValidItem(request.resource.data, itemId)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.isDemo == false;
+      allow update: if isAuthenticated()
+        && isValidItem(request.resource.data, itemId)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.isDemo == resource.data.isDemo
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (
+          // (a) Owner update
+          resource.data.ownerId == request.auth.uid
+          // (b) Swap-participant status/reservation transition
+          || isValidItemSwapTransition(resource.data, request.resource.data)
+        );
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // ===============================================================
+    // 5. Private Item Want-Lists
+    // ===============================================================
+    match /item_wants/{itemId} {
+      allow get: if isAuthenticated()
+        && (resource == null || resource.data.ownerId == request.auth.uid);
+      allow list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated() && isValidItemWants(request.resource.data, itemId);
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && isValidItemWants(request.resource.data, itemId)
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.itemId == resource.data.itemId;
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // ===============================================================
+    // 6. Mystery Box Contents (sealed until completed swap unwrap)
+    // ===============================================================
+    match /box_contents/{itemId} {
+      allow get: if isAuthenticated()
+        && (resource == null
+            || resource.data.ownerId == request.auth.uid
+            || (resource.data.openedBy == request.auth.uid
+                && isCompletedSwapParticipant(itemId)));
+      allow list: if false;
+      allow create: if isAuthenticated()
+        && isValidBoxContent(request.resource.data, itemId)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.openedBy == null;
+      allow update: if isAuthenticated()
+        && isValidBoxContent(request.resource.data, itemId)
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.listing == resource.data.listing
+        && (
+          // (a) Owner update
+          resource.data.ownerId == request.auth.uid
+          // (b) Completed-swap recipient unwrap ONLY changing openedBy
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['openedBy'])
+              && request.resource.data.openedBy == request.auth.uid
+              && (resource.data.openedBy == null || resource.data.openedBy == request.auth.uid)
+              && isSwappedItemCompletedParticipant(itemId))
+        );
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // ===============================================================
+    // 7. Swap Pairs / Loops
+    // ===============================================================
+    match /pairs/{matchId} {
+      allow get: if isAuthenticated()
+        && (resource == null || request.auth.uid in resource.data.userIds);
+      allow list: if isAuthenticated() && request.auth.uid in resource.data.userIds;
+      allow create: if isAuthenticated()
+        && isValidPair(request.resource.data, matchId)
+        && request.auth.uid in request.resource.data.userIds
+        && request.resource.data.status in ['pending', 'confirmed']
+        && request.resource.data.isDemo == false
+        && request.resource.data.accepted.toSet().hasOnly([request.auth.uid])
+        && request.resource.data.receipts.size() == 0
+        && request.resource.data.arrived.size() == 0
+        && request.resource.data.verified.size() == 0
+        && (request.resource.data.status != 'confirmed'
+            || request.resource.data.accepted.hasAll(request.resource.data.userIds));
+      allow update: if isAuthenticated()
+        && request.auth.uid in resource.data.userIds
+        && isValidPair(request.resource.data, matchId)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.userIds == resource.data.userIds
+        && request.resource.data.itemIds == resource.data.itemIds
+        && request.resource.data.itemKey == resource.data.itemKey
+        && request.resource.data.isDemo == resource.data.isDemo
+        && request.resource.data.createdAt == resource.data.createdAt
+        && onlySelfAdded(request.resource.data.accepted, resource.data.accepted)
+        && onlySelfAdded(request.resource.data.receipts, resource.data.receipts)
+        && onlySelfAdded(request.resource.data.arrived, resource.data.arrived)
+        && onlySelfAdded(request.resource.data.verified, resource.data.verified)
+        && (request.resource.data.status != 'confirmed'
+            || resource.data.status == 'confirmed'
+            || request.resource.data.accepted.hasAll(resource.data.userIds))
+        && (request.resource.data.status != 'completed'
+            || (request.resource.data.receipts.hasAll(resource.data.userIds)
+                && resource.data.disputed == false
+                && resource.data.status == 'confirmed'));
+      allow delete: if false;
+    }
+
+    // ===============================================================
+    // 8. Chat Messages (immutable)
+    // ===============================================================
+    match /messages/{msgId} {
+      allow read: if isAuthenticated() && request.auth.uid in resource.data.participants;
+      allow create: if isAuthenticated() && isValidMessage(request.resource.data, msgId);
+      allow update, delete: if false;
+    }
+
+    // ===============================================================
+    // 9. Ratings (immutable, post-completion only)
+    // ===============================================================
+    match /ratings/{ratingId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidRating(request.resource.data, ratingId);
+      allow update, delete: if false;
+    }
+
+    // ===============================================================
+    // 10. Abuse Reports (write-only)
+    // ===============================================================
+    match /reports/{reportId} {
+      allow create: if isAuthenticated() && isValidReport(request.resource.data, reportId);
+      allow read, update, delete: if false;
+    }
+
+    // ===============================================================
+    // 11. Exchange Verification Codes
+    // ===============================================================
+    match /exchange_codes/{codeId} {
+      allow get: if isAuthenticated()
+        && (resource == null
+            || resource.data.issuer == request.auth.uid
+            || resource.data.recipient == request.auth.uid);
+      allow list: if isAuthenticated()
+        && (resource.data.issuer == request.auth.uid
+            || resource.data.recipient == request.auth.uid);
+      allow create: if isAuthenticated() && isValidExchangeCode(request.resource.data, codeId);
+      allow update: if isAuthenticated()
+        && resource.data.issuer == request.auth.uid
+        && isValidExchangeCode(request.resource.data, codeId)
+        && request.resource.data.issuer == resource.data.issuer
+        && request.resource.data.trade == resource.data.trade
+        && request.resource.data.recipient == resource.data.recipient;
+      allow delete: if isAuthenticated()
+        && (resource.data.issuer == request.auth.uid
+            || resource.data.recipient == request.auth.uid);
+    }
+
+    // ===============================================================
+    // 12. Media Blobs (Spark plan dataUrl storage)
+    // ===============================================================
+    match /media/{mediaId} {
+      allow get: if isAuthenticated()
+        && (resource == null
+            || resource.data.ownerId == request.auth.uid
+            || resource.data.kind in ['items', 'profiles']
+            || (resource.data.kind == 'chats'
+                && resource.data.matchId is string
+                && isPairMember(resource.data.matchId)));
+      allow list: if false;
+      allow create: if isAuthenticated() && isValidMedia(request.resource.data, mediaId);
+      allow update: if false;
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // ===============================================================
+    // 13. Plaza Rooms
+    // ===============================================================
+    match /rooms/{code} {
+      allow get: if isAuthenticated();
+      allow list: if isAuthenticated()
+        && (resource.data.listed == true || request.auth.uid in resource.data.memberUids);
+      allow create: if isAuthenticated()
+        && isValidRoom(request.resource.data, code)
+        && request.resource.data.creator == request.auth.uid
+        && request.auth.uid in request.resource.data.memberUids;
+      allow update: if isAuthenticated()
+        && isValidRoom(request.resource.data, code)
+        && request.resource.data.code == resource.data.code
+        && request.resource.data.creator == resource.data.creator
+        && request.resource.data.created == resource.data.created
+        && (request.auth.uid in resource.data.memberUids
+            || request.auth.uid in request.resource.data.memberUids);
+      allow delete: if isAuthenticated() && request.auth.uid in resource.data.memberUids;
+    }
+
+    // ===============================================================
+    // 14. Plaza Room Images
+    // ===============================================================
+    match /room_images/{token} {
+      allow get: if isAuthenticated()
+        && (resource == null
+            || resource.data.ownerId == request.auth.uid
+            || isRoomMember(resource.data.roomCode));
+      allow list: if false;
+      allow create: if isAuthenticated() && isValidRoomImage(request.resource.data, token);
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && isValidRoomImage(request.resource.data, token)
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.roomCode == resource.data.roomCode;
+      allow delete: if isAuthenticated()
+        && (resource.data.ownerId == request.auth.uid
+            || isRoomMember(resource.data.roomCode));
+    }
+
+    // ===============================================================
+    // 15. Plaza Room Step Streams (zero PII)
+    // ===============================================================
+    match /room_steps/{stream} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated() && isValidStepStream(request.resource.data);
+      allow delete: if isAuthenticated();
+
+      match /seats/{seatId} {
+        allow read: if isStepStreamMember(stream);
+        allow create: if isStepStreamMember(stream)
+          && isValidStep(request.resource.data, stream, seatId);
+        allow update: if isStepStreamMember(stream)
+          && resource.data.actor == request.auth.uid
+          && isValidStep(request.resource.data, stream, seatId);
+        allow delete: if isAuthenticated()
+          && (resource.data.actor == request.auth.uid || isStepStreamMember(stream));
+      }
+    }
+
+    // ===============================================================
+    // 16. Plaza Quota
+    // ===============================================================
+    match /plaza_quota/{uid} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid) && isValidPlazaQuota(request.resource.data, uid);
+      allow delete: if isOwner(uid);
+    }
+
+    // ===============================================================
+    // 17-18. Lightweight Invalidation Signals
+    // ===============================================================
+    match /signals_catalog/public {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated() && isValidSignal(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /signals_users/{uid} {
+      allow read: if isOwner(uid);
+      allow create, update: if isAuthenticated() && isValidSignal(request.resource.data);
+      allow delete: if isOwner(uid);
+    }
+
+    match /signals_plaza/{uid} {
+      allow read: if isOwner(uid);
+      allow create, update: if isAuthenticated() && isValidSignal(request.resource.data);
+      allow delete: if isOwner(uid);
+    }
+
+    // ===============================================================
+    // 19. Default Deny
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

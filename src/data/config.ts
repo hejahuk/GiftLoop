@@ -1,6 +1,11 @@
+const REQUIRED_FIREBASE_KEYS = [
+  'VITE_FIREBASE_API_KEY',
+  'VITE_FIREBASE_AUTH_DOMAIN',
+  'VITE_FIREBASE_PROJECT_ID',
+  'VITE_FIREBASE_APP_ID',
+] as const
+
 export function checkPublicConfig(env: Record<string, string | undefined>) {
-  const url = env.VITE_SUPABASE_URL
-  const key = env.VITE_SUPABASE_PUBLISHABLE_KEY
   if (
     Object.keys(env).some(
       (k) =>
@@ -8,25 +13,32 @@ export function checkPublicConfig(env: Record<string, string | undefined>) {
         env[k] &&
         /(SECRET|PASSWORD|SERVICE_ROLE|ACCESS_TOKEN|PRIVATE_KEY)/i.test(k),
     )
-  )
+  ) {
     throw Error('Remove private values from VITE_ settings before building.')
-  if (!url && !key) return
-  if (!url || !key || !/^sb_publishable_[a-zA-Z0-9_-]+$/.test(key))
-    throw Error('Configure the Supabase URL and a public sb_publishable_ key together.')
-  let endpoint: URL
-  try {
-    endpoint = new URL(url)
-  } catch {
-    throw Error('Invalid Supabase origin.')
   }
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname)
-  if (
-    (endpoint.protocol !== 'https:' && !(local && endpoint.protocol === 'http:')) ||
-    endpoint.username ||
-    endpoint.password ||
-    endpoint.search ||
-    endpoint.hash ||
-    endpoint.pathname !== '/'
-  )
-    throw Error('Use an HTTPS Supabase origin or a local development server.')
+
+  const values = REQUIRED_FIREBASE_KEYS.map((k) => env[k]?.trim() ?? '')
+  const present = values.filter(Boolean).length
+  if (present === 0) return
+
+  if (present !== REQUIRED_FIREBASE_KEYS.length) {
+    throw Error(
+      'Configure all Firebase public settings together (VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_APP_ID).',
+    )
+  }
+
+  const projectId = env.VITE_FIREBASE_PROJECT_ID!.trim()
+  if (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(projectId)) {
+    throw Error('Invalid Firebase project ID.')
+  }
+
+  const authDomain = env.VITE_FIREBASE_AUTH_DOMAIN!.trim()
+  if (/[/?#@]/.test(authDomain) || !authDomain.includes('.')) {
+    throw Error('Invalid Firebase auth domain.')
+  }
+
+  const storageBucket = env.VITE_FIREBASE_STORAGE_BUCKET?.trim()
+  if (storageBucket && (/[/?#@]/.test(storageBucket) || !storageBucket.includes('.'))) {
+    throw Error('Invalid Firebase storage bucket.')
+  }
 }

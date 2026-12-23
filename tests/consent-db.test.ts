@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { swapDatabase } from './shared-db'
 
-test('Supabase binds each invitation and approval to the terms reviewed', async (t) => {
-  const { person, act, save, view } = await swapDatabase(t, 8)
+test('Firebase binds each invitation and approval to the terms reviewed', async (t) => {
+  const { person, act, save, view } = await swapDatabase(t)
   const a = await person('A')
   const b = await person('B')
   const c = await person('C')
@@ -15,7 +15,6 @@ test('Supabase binds each invitation and approval to the terms reviewed', async 
     const itemIds = [x, y, z]
     const id = await act(a, 'loop', { itemIds })
     await act(b, 'accept', { id })
-    // A new photo changes the actual offer even if all names and categories are unchanged.
     await save(b, 'Phone', ['Notebook'], y)
     await assert.rejects(act(a, 'loop', { itemIds }), /listing changed/)
     await assert.rejects(act(a, 'loop', { itemIds, itemRevisions: [1, 1, 1] }), /listing changed/)

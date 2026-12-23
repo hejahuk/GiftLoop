@@ -3,18 +3,19 @@ import type { Repository, EmailAction } from '../data/types'
 import { ErrorNotice, Spinner, useAction } from './Common'
 import { Mail } from 'lucide-react'
 
-const labels = {
+const labels: Record<EmailAction, string> = {
   login: 'Sign in',
   register: 'Create account',
-  forgot: 'Send reset code',
-  verify: 'Verify email',
-  reset: 'Set new password',
+  forgot: 'Send reset link',
+  verify: 'Back to sign in',
+  reset: 'Back to sign in',
 }
+
 export function EmailAccess({ repo }: { repo: Repository }) {
   const [step, setStep] = useState<EmailAction>('login')
   const [email, setEmail] = useState('')
   const { run, busy, error, setError } = useAction()
-  const code = step === 'verify' || step === 'reset'
+  const noticeOnly = step === 'reset' || step === 'verify'
   const action = repo.emailAccess
   if (!action) return null
   return (
@@ -26,13 +27,17 @@ export function EmailAccess({ repo }: { repo: Repository }) {
         className="stack mt-4"
         onSubmit={(event) => {
           event.preventDefault()
+          if (noticeOnly) {
+            setStep('login')
+            return
+          }
           const form = new FormData(event.currentTarget)
           void run(async () => {
             const next = await action(
               step,
               email.trim(),
               String(form.get('password') ?? ''),
-              String(form.get('code') ?? '').trim(),
+              '',
             )
             if (next) setStep(next)
           })
@@ -46,30 +51,17 @@ export function EmailAccess({ repo }: { repo: Repository }) {
             onChange={(e) => setEmail(e.target.value)}
             autoComplete="email"
             required
-            readOnly={code}
+            readOnly={noticeOnly}
           />
         </label>
-        {code && (
-          <>
-            <p role="status" className="text-sm muted">
-              Enter the code from your email. Check your spam folder if it hasn’t arrived.
-            </p>
-            <label className="field">
-              Email code
-              <input
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                name="code"
-                minLength={6}
-                maxLength={10}
-                required
-              />
-            </label>
-          </>
+        {step === 'reset' && (
+          <p role="status" className="text-sm muted">
+            If an account exists for that email, we sent a password reset link. Check your spam folder if it hasn’t arrived.
+          </p>
         )}
-        {step !== 'verify' && step !== 'forgot' && (
+        {!noticeOnly && step !== 'forgot' && (
           <label className="field" key={step}>
-            {step === 'reset' ? 'New password' : 'Password'}
+            Password
             <input
               name="password"
               type="password"
@@ -86,7 +78,7 @@ export function EmailAccess({ repo }: { repo: Repository }) {
           {labels[step]}
         </button>
         <div className="flex flex-wrap gap-4 text-sm font-bold">
-          {(step === 'login' ? (['register', 'forgot', 'verify'] as const) : (['login'] as const)).map(
+          {(step === 'login' ? (['register', 'forgot'] as const) : (['login'] as const)).map(
             (k) => (
               <button
                 key={k}
