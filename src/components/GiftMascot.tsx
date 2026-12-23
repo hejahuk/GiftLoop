@@ -71,9 +71,6 @@ export function GiftMascot({ welcome = false }: { welcome?: boolean }) {
           type="button"
           aria-label="Play gift animation"
           ref={host}
-          onPointerEnter={(event) => {
-            if (event.pointerType === 'mouse') animate.current?.()
-          }}
           onClick={() => animate.current?.()}
         />
       )}

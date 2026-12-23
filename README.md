@@ -6,19 +6,25 @@ GiftLoop finds cashless swaps between two people and circular exchanges with up 
 
 ## Upgrade checkpoint
 
-GiftLoop supports personal accounts, item listings, image recognition, circular matches and physical handovers. [Live rooms](https://giftloop-swap.tiledrook8.chatgpt.site/#live) support private or public events with up to eight people. The village shows the real people in your room. You choose whether to share your profile picture.
+GiftLoop supports personal accounts, item listings, image recognition, circular matches and physical handovers. [Live rooms](https://giftloop-swap.tiledrook8.chatgpt.site/#live) support private and public towns with 2 to 100 people, including the host. Each individual exchange involves 2 to 8 owners. Several groups can swap in one round. Avatars represent the people in your room. You choose whether to share your profile picture.
+
+### Play in GiftLoop Town
+
+Choose **Play** on [My Items](https://giftloop-swap.tiledrook8.chatgpt.site/#items), Explore or Live. GiftLoop resumes your newest available room or creates a private 100-seat town. Share the invitation from the people menu. A new private town starts with you, wildlife and empty market stalls. Only people who join that room can see your avatar.
+
+The game opens full screen. Walk the outer boulevard through nine neighborhoods, cross the canal and find the ducks, rabbits and birds. Tap **Map** for the numbered stalls or use the people menu to find a person or gift and walk to their stall. **Room** closes the game and keeps your seat. **Leave room** removes your seat and offer.
 
 ### Run a live swap
 
-1. Sign in before listing to keep your items across devices. Guests can join with a room-only gift. Open [Live](https://giftloop-swap.tiledrook8.chatgpt.site/#live) and enter a public room or create one. Choose a name, theme and size. A private village starts with just the host. Other avatars appear as people join the same room. The host counts toward capacity and can use **Projector** without contributing a gift.
+1. Sign in before listing to keep your items across devices. Guests can join with a room-only gift. Open [Live](https://giftloop-swap.tiledrook8.chatgpt.site/#live) and enter a public room or create one. Choose a name, theme and size. The host counts toward capacity and can use **Projector** without contributing a gift.
 2. Share the QR code, invitation link or eight-character code. Use a nickname. Anyone with the invitation can enter a private room. Public rooms also appear in the lobby.
-3. Walk with WASD or arrow keys, drag the joystick on a phone, or tap a path. Drag the scene to turn. Tap a stand or choose someone from the roster to walk over and see their gift. **Map** shows all the stands. **Simple** keeps offers and choices available without graphics.
+3. Use the list to inspect gifts and make picks. To enter town, select **Play**. Walk with WASD or arrow keys, drag the joystick on a phone, or tap a path. Drag the scene to turn. Tap a stand to see the gift.
 4. Select an available listing or add a room-only gift with a photo, condition, category, brand and description. Only people in the room can view a room-only preview. A shared marketplace listing remains visible in the marketplace. Choose up to three other gifts in preference order. A three-person loop works when A picks B's gift, B picks C's and C picks A's.
 5. Confirm on each participating screen. For optional alignment, open **Align phone screens** and display the individual markers. The host uses **Scan screens** to frame at least two markers together and **Use positions** to save the layout. Keep the screens in place, or scan again after moving. Only relative positions and angles leave the host browser. Unscanned phones use the timed horizontal animation. Camera access is optional.
 6. The host starts the exchange. Leave the tab visible. Sound and supported vibration are optional. Results describe an on-screen exchange. For an all-listing loop, each owner can separately agree to reserve their item. Unanimous agreement creates or confirms a marketplace exchange with a chat. Arrange the meetup and confirm actual receipts there.
 7. Use **New round** to clear offers and keep the last ten results. **Close room** removes the room for everyone. Access expires after four hours. Closing the room leaves separately reserved swaps intact.
 
-Use migrations through 022 with anonymous authentication and Realtime. Set GIFTLOOP_ROOM_URL to a configured app URL and run npm run test:rooms for an opt-in three-session check. It creates a temporary private room, tests movement, a photo, details, guest recovery and a timed exchange, then closes the room. The separate [walkthrough](https://giftloop-swap.tiledrook8.chatgpt.site/#live/show) uses samples only.
+Use migrations through 023 with anonymous authentication and Realtime. Set GIFTLOOP_ROOM_URL to a configured app URL and run npm run test:rooms for an opt-in three-session check. It creates a temporary private room, tests movement, a photo, details, guest recovery and a timed exchange, then closes the room. The separate [walkthrough](https://giftloop-swap.tiledrook8.chatgpt.site/#live/show) uses samples only.
 
 - **Add item** accepts camera or gallery photos. You can crop the cover, reorder extra photos and save a draft. A signed-in draft is local to this browser. A guest or temporary demo draft is held in memory. Use **Discard draft** on shared computers.
 - **Suggest from photo** runs a local object detector. Review any suggestions and supply the brand, condition and value yourself. First use downloads the model and runtime from the app host. The build copies MediaPipe's WASM files from the locked npm dependency.
@@ -26,7 +32,7 @@ Use migrations through 022 with anonymous authentication and Realtime. Set GIFTL
 - **Profile** includes email access on configured projects, private preference settings and unblock controls. Reports go to the private reports table for operator review.
 - **Confirm handover** records only the current participant's confirmation. Public meetup scheduling, calendar export and optional short-lived codes are available after reservation. Enter the supplier's code manually or use a phone QR reader. Codes expire after five minutes. Cancellation releases reservations before the first receipt. Disputes freeze completion pending operator review.
 
-**Before a hosted rollout** back up the database and test migrations 016 through 022 in order on a staging copy of version 015. Use the updated client alongside these migrations. Old clients cannot complete exchanges after the new handover guard is installed. Merging SQL changes into main can start the automatic migration workflow. No hosted database is required for local tests.
+**Before a hosted rollout** back up the database and test migrations 016 through 023 in order on a staging copy of version 015. Use the updated client alongside these migrations. Old clients cannot complete exchanges after the new handover guard is installed. Merging SQL changes into main can start the automatic migration workflow. No hosted database is required for local tests.
 
 ## Quick start
 

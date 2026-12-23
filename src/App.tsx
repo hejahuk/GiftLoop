@@ -57,7 +57,11 @@ const pages = {
 }
 function getRoute() {
   const [key, detail = ''] = window.location.hash.slice(1).split('/')
-  return { route: Object.hasOwn(pages, key) ? (key as Route) : ('items' as Route), detail }
+  return {
+    route: Object.hasOwn(pages, key) ? (key as Route) : ('items' as Route),
+    detail,
+    playTown: false,
+  }
 }
 export default function App() {
   const [repo, setRepo] = useState(repository)
@@ -135,7 +139,7 @@ function ConnectionNotice({ error }: { error: string }) {
   ) : null
 }
 function Workspace({ repo, data }: { repo: Repository; data: Snapshot }) {
-  const [{ route, detail }, setRoute] = useState(getRoute)
+  const [{ route, detail, playTown }, setRoute] = useState(getRoute)
   const activeHash = useRef(window.location.hash)
   const [panel, open] = useState<Panel | null>(null)
   const [note, setNote] = useState<{ text: string; error: boolean; offer?: Pair }>()
@@ -148,12 +152,12 @@ function Workspace({ repo, data }: { repo: Repository; data: Snapshot }) {
     setSeen((old) => ({ ...old, ...Object.fromEntries(keys.map((k) => [k, Date.now()])) }))
     repo.markRead?.(keys).catch((e) => toast(readableError(e), true))
   }
-  function go(to: Route, id = '') {
+  function go(to: Route, id = '', playTown = false) {
     open(null)
     // Apply internal navigation once. A delayed hashchange must not close a newly opened dialog.
     window.location.hash = to + (id ? '/' + id : '')
     activeHash.current = window.location.hash
-    setRoute({ route: to, detail: id })
+    setRoute({ route: to, detail: id, playTown })
     window.scrollTo(0, 0)
   }
   function toast(text: string, error = false, offer?: Pair) {
@@ -236,6 +240,7 @@ function Workspace({ repo, data }: { repo: Repository; data: Snapshot }) {
         go,
         route,
         detail,
+        playTown,
         open,
         toast,
         seen: { ...data.seen, ...seen },

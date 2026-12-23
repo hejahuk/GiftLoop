@@ -199,3 +199,25 @@ Tests performed: Compared both inputs to the production client, checked the work
 Test results: The build, signature and package checks passed. The configured APK contains the native auth chunk that was absent from the offline package. The Chrome tests above used this project's live database.<br>
 Known limitations: The ARM64 debug APK has not been run on a physical phone. Use a supported mobile browser to host camera alignment. The APK has no direct camera or vibration permission. Marketplace reservations and physical receipts were exercised against isolated PostgreSQL only.<br>
 Next feature: Verify a browser-to-Android room and camera alignment with physical devices.
+
+## A town for 100 participants
+
+Feature: Seat capacity, movement and simultaneous exchange groups<br>
+Status: COMPLETED<br>
+Files changed: supabase/migrations/023_town.sql, src/plaza/client.ts, connection.ts, room.ts, tests/shared-db.ts and rooms.test.ts<br>
+Functionality implemented: Rooms support 2 to 100 members with distinct plots. The original assignment algorithm handles up to eight offers, and a bounded cycle search handles larger groups. A membership check protects batched movement reads. Older clients can keep using smaller rooms.<br>
+Tests performed: Isolated PostgreSQL migration, old and new client checks, seat limits and reuse, movement limits and access, ranked picks, confirmations, reservation consent and round start.<br>
+Test results: Nine room tests passed. The 100-seat test rejected guest 101, replaced a removed guest, and matched all participants in 25 independent groups of four. Rings of seven and eight passed and a nine-person ring was excluded.<br>
+Known limitations: The large-room matcher prioritizes longer cycles and ranked choices and can miss a better combination. The database tests use separate identities on a local PostgreSQL instance. They do not measure 100 concurrent devices.<br>
+Next feature: Full-screen play and the larger map.
+
+## Full-screen GiftLoop Town
+
+Feature: Play on demand with connected streets and wildlife<br>
+Status: COMPLETED<br>
+Files changed: public/town.svg, public/oauth-callback.html, src/App.tsx, state.ts, design.css, Explore, GiftMascot, src/plaza, browser and walking tests, README and architecture notes<br>
+Functionality implemented: Flat town illustration and Play controls in the marketplace, room roster and full-screen game. The town has a continuous perimeter road, nine districts, 100 market stalls, a canal and nine bridges. Birds, rabbits and ducks move around the streets and water. Shared meshes, distance-based detail and live roster updates reduce rendering work. The directory supports stall inspection and search. Room navigation preserves offers.<br>
+Tests performed: TypeScript and configured Vite build, Node and PostgreSQL tests, Playwright on mobile and desktop, 320, 390 and 1366 pixel screenshots, and a synthetic 100-person renderer test.<br>
+Test results: All 10,000 ordered stall routes passed along with the perimeter loop, wildlife motion and terrain checks. All 99 unit and database tests passed. The 11 SDK and application tests passed, including Play gating, 100 map markers, remote position updates, navigation, closing, reloading and resuming. All 74 original browser checks passed. At phone widths the initial map clipped the last number and the lobby wrapped Join. Both were corrected and checked again.<br>
+Known limitations: Screenshots and the full roster test used Chrome with emulated phone sizes. The direct link opens the web interface. A visitor must press Play to enter the town. Physical device performance remains unverified.<br>
+Next feature: Publish to the existing site and verify a private exchange against hosted Supabase.

@@ -6,6 +6,7 @@ import { SharePhoto } from './Offer'
 import { Presentation } from './Presentation'
 import { themes, type Theme } from './model'
 import type { Plaza, Summary } from './room'
+import { PlayTown } from './Banner'
 import { Session } from './Session'
 import './live.css'
 
@@ -19,11 +20,7 @@ export default function Live() {
     <>
       <div className="heading">
         <h1>Live rooms</h1>
-        {api && (
-          <button className="btn outline small" onClick={() => go('items')}>
-            My Items
-          </button>
-        )}
+        {api && <PlayTown small />}
       </div>
       {!api ? (
         <section className="live-panel">
@@ -56,7 +53,6 @@ function Lobby({ api }: { api: Plaza }) {
   const [name, setName] = useState(data.guest ? '' : me.name.slice(0, 24))
   const [sharePhoto, setShare] = useState(false)
   const [listed, setListed] = useState(false)
-  const [capacity, setCapacity] = useState(8)
   const [theme, setTheme] = useState<Theme>('plaza')
   const [code, setCode] = useState(detail === 'join' ? '' : detail.toUpperCase().slice(0, 8))
   useEffect(() => {
@@ -94,6 +90,7 @@ function Lobby({ api }: { api: Plaza }) {
         className="live-panel create-room"
         onSubmit={(e) => {
           e.preventDefault()
+          const capacity = Number(new FormData(e.currentTarget).get('capacity'))
           void run(async () => {
             const result = await api.request('create', {
               title,
@@ -115,11 +112,11 @@ function Lobby({ api }: { api: Plaza }) {
             </div>
             <h2>Create a room</h2>
           </div>
-          <img src="/village.webp" alt="" />
+          <img src="/town.svg" alt="" />
         </div>
         <p>
-          Host a walkable 3D village. Invite up to seven other people to meet at the stalls and exchange
-          gifts.
+          Invite up to 100 people including yourself. Browse gifts here or choose Play to explore the
+          town.
         </p>
         <label>
           Room name
@@ -155,12 +152,8 @@ function Lobby({ api }: { api: Plaza }) {
             </select>
           </label>
           <label>
-            People, including host
-            <select value={capacity} onChange={(e) => setCapacity(Number(e.target.value))}>
-              {[2, 3, 4, 5, 6, 7, 8].map((n) => (
-                <option key={n}>{n}</option>
-              ))}
-            </select>
+            Capacity including host
+            <input required type="number" name="capacity" min={2} max={100} defaultValue={100} />
           </label>
         </div>
         <div className="segmented room-scope">
@@ -215,7 +208,7 @@ function Lobby({ api }: { api: Plaza }) {
         <section className="live-panel">
           <h2>
             <DoorOpen size={22} />
-            Your rooms & open villages
+            Your rooms & public towns
           </h2>
           {failure ? (
             <ErrorNotice error={failure} />

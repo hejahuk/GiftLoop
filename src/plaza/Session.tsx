@@ -69,7 +69,7 @@ function History({ room }: { room: Room }) {
 }
 
 export function Session({ api, code }: { api: Plaza; code: string }) {
-  const { go, me, data } = useApp()
+  const { go, me, data, playTown } = useApp()
   const [sharePhoto, setShare] = useState(false)
   const { room: state, busy, error, offset, send, warning, loading } = useRoom(api, code)
   const room = state && {
@@ -180,7 +180,7 @@ export function Session({ api, code }: { api: Plaza; code: string }) {
           <Transfer room={room} offset={offset} />
           <World
             network={room}
-            village={{ room, api }}
+            village={{ room, api, playTown, invite: host && open ? <Invite room={room} /> : null }}
             start={room.start ?? undefined}
             offset={offset}
             me={room.me}
@@ -190,9 +190,10 @@ export function Session({ api, code }: { api: Plaza; code: string }) {
           <details className="how">
             <summary>How are gifts matched?</summary>
             <p>
-              Pick up to three gifts in order. Everyone in a loop gives one gift and receives one of
-              their picks. GiftLoop includes as many people as possible, then favors higher picks.
-              Others can watch, change their picks or try the next round.
+              Pick up to three gifts in order. Each swap connects 2 to 8 people. You give one gift and
+              receive one of your picks. With up to eight offers, GiftLoop maximizes participation. With
+              more offers, it selects longer loops first and favors higher picks for ties. Several
+              groups can swap at the same time.
             </p>
           </details>
         </div>
@@ -308,41 +309,43 @@ export function Session({ api, code }: { api: Plaza; code: string }) {
           )}
           <section className="live-panel">
             <h2>Participants</h2>
-            {room.people.map((p) => (
-              <div className="room-row" key={p.id}>
-                <span>
-                  <b>
-                    {p.name}
-                    {p.id === room.host ? ' · Host' : ''}
-                    {p.id === self.id ? ' (you)' : ''}
-                  </b>
-                  <small>{p.gift || 'No gift yet'}</small>
-                </span>
-                <small>
-                  {!p.online
-                    ? 'Away'
-                    : p.ready
-                      ? 'Confirmed'
-                      : room.from[p.id]
-                        ? 'Reviewing'
-                        : p.gift
-                          ? 'Unmatched'
-                          : 'Watching'}
-                </small>
-                {host && p !== self && open && (
-                  <button
-                    className="icon-btn"
-                    aria-label={'Remove ' + p.name}
-                    disabled={busy}
-                    onClick={() =>
-                      confirm('kick', 'Remove ' + p.name + ' from this room?', { seat: p.id })
-                    }
-                  >
-                    <X size={16} />
-                  </button>
-                )}
-              </div>
-            ))}
+            <div className="participant-list">
+              {room.people.map((p) => (
+                <div className="room-row" key={p.id}>
+                  <span>
+                    <b>
+                      {p.name}
+                      {p.id === room.host ? ' · Host' : ''}
+                      {p.id === self.id ? ' (you)' : ''}
+                    </b>
+                    <small>{p.gift || 'No gift yet'}</small>
+                  </span>
+                  <small>
+                    {!p.online
+                      ? 'Away'
+                      : p.ready
+                        ? 'Confirmed'
+                        : room.from[p.id]
+                          ? 'Reviewing'
+                          : p.gift
+                            ? 'Unmatched'
+                            : 'Watching'}
+                  </small>
+                  {host && p !== self && open && (
+                    <button
+                      className="icon-btn"
+                      aria-label={'Remove ' + p.name}
+                      disabled={busy}
+                      onClick={() =>
+                        confirm('kick', 'Remove ' + p.name + ' from this room?', { seat: p.id })
+                      }
+                    >
+                      <X size={16} />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
             {host && (open || done) && (
               <>
                 {open && (

@@ -42,11 +42,15 @@ test('three independent guests can reconnect, match and finish a private round',
         await expect(p.getByText('Private rehearsal')).toBeVisible()
       }),
     )
-    await expect(host.getByText(/3\/8 people/)).toBeVisible()
+    await expect(host.getByText(/3\/100 people/)).toBeVisible()
     await second.reload()
     await expect(second.getByText('Pine (you)', { exact: true }).last()).toBeVisible()
     await Promise.all(
-      pages.map((p) => expect(p.locator('.village')).toHaveAttribute('data-ready', 'true')),
+      pages.map(async (p) => {
+        await expect(p.locator('.village')).toHaveCount(0)
+        await button(p, 'Play').click()
+        await expect(p.locator('.village')).toHaveAttribute('data-ready', 'true', { timeout: 25000 })
+      }),
     )
     const pin = second.locator('.mini-pin[data-name="Oak"]')
     const x = Number(await pin.getAttribute('data-x'))
@@ -55,6 +59,7 @@ test('three independent guests can reconnect, match and finish a private round',
     await host.waitForTimeout(660)
     await host.keyboard.up('a')
     await expect.poll(async () => Number(await pin.getAttribute('data-x'))).toBeLessThan(x - 0.4)
+    await Promise.all(pages.map((p) => button(p, 'Back to room').click()))
     for (const [index, p] of pages.entries()) {
       await p.getByLabel('What are you bringing?').fill(gifts[index])
       await p.getByLabel('Gift details').fill('Private sample with a small scratch')
@@ -79,6 +84,9 @@ test('three independent guests can reconnect, match and finish a private round',
           ),
       )
     }
+    await button(second, 'Play').click()
+    await expect(second.locator('.village')).toHaveAttribute('data-ready', 'true', { timeout: 20000 })
+    await button(second, 'People and gifts, 3 in room').click()
     await second.locator('.stand-list button').filter({ hasText: 'Oak' }).click()
     const details = second.locator('.village-inspect')
     await expect(details).toContainText('Private sample with a small scratch')
@@ -88,6 +96,7 @@ test('three independent guests can reconnect, match and finish a private round',
     await button(second, 'Map').click()
     await expect(button(second, 'Walk')).toBeVisible()
     await button(second, 'Walk').click()
+    await button(second, 'Back to room').click()
     for (const [i, p] of pages.entries()) {
       const gift = gifts[(i + 1) % 3]
       const row = p.locator('.picks button').filter({ hasText: gift })
@@ -108,7 +117,7 @@ test('three independent guests can reconnect, match and finish a private round',
     }
     await Promise.all(
       pages.map(async (p) => {
-        await expect(p.locator('.theatre')).toHaveAttribute('data-ready', 'true')
+        await expect(p.locator('.theatre')).toHaveCount(0)
         await expect(p.getByText('3 of 3 matched')).toBeVisible()
         expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
         await button(p, 'Confirm swap').click()

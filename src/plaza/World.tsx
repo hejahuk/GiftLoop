@@ -1,25 +1,27 @@
-import { useState, useEffect, useRef } from 'react'
+import { lazy, useState, useEffect, useRef } from 'react'
 import {
   RotateCcw,
   RotateCw,
   Minus,
   Plus,
   Scan,
+  Play,
   Box,
   List,
   Gift,
   Check,
   ArrowRight,
 } from 'lucide-react'
-import { colors, type Quality, type Network, type Theme, type Stand } from './model'
+import { colors, plotColor, type Quality, type Network, type Theme, type Stand } from './model'
 import type { Controls, Playback } from './scene'
 import './world.css'
-import { Village } from './Village'
 import type { Plaza, Room } from './room'
 import { Specs } from './Offer'
 
+const Village = lazy(() => import('./Village'))
+
 type Props = {
-  village?: { api: Plaza; room: Room }
+  village?: { api: Plaza; room: Room; playTown: boolean; invite: React.ReactNode }
   network: Network
   theme?: Theme
   start?: number
@@ -29,7 +31,15 @@ type Props = {
 }
 export function World({ village, network, theme = 'plaza', start, offset = 0, me, choose }: Props) {
   const { people, from } = network
-  const [flat, setFlat] = useState(false)
+  const [flat, setFlat] = useState(!!village && !village.playTown)
+  const [search, setSearch] = useState('')
+  const query = search.trim().toLowerCase()
+  const roster = query
+    ? people.filter(
+        (p) =>
+          (p.name + ' ' + p.gift).toLowerCase().includes(query) || String((p.plot ?? -1) + 1) === query,
+      )
+    : people
   const [failure, setFailure] = useState(false)
   const [quality, setQuality] = useState<Quality>(() => (window.innerWidth < 700 ? 'Medium' : 'High'))
   const [selected, setSelected] = useState('')
@@ -123,6 +133,7 @@ export function World({ village, network, theme = 'plaza', start, offset = 0, me
   function visit(person: Stand) {
     setSelected(person.id)
     villageVisit.current?.(person)
+    setSearch('')
     api.current?.focus(people.indexOf(person))
   }
   const actions = [
@@ -133,36 +144,99 @@ export function World({ village, network, theme = 'plaza', start, offset = 0, me
     ['Show all stands', Scan, () => api.current?.reset()],
   ] as const
   const count = Object.keys(from).length
+  const qualitySelect = (
+    <select
+      aria-label="Graphics quality"
+      value={quality}
+      onChange={(e) => setQuality(e.target.value as Quality)}
+    >
+      {['Low', 'Medium', 'High'].map((q) => (
+        <option key={q}>{q}</option>
+      ))}
+    </select>
+  )
+  const stands = (
+    <>
+      {village && (people.length > 8 || search) && (
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Find a person or gift"
+          aria-label="Find a person or gift"
+        />
+      )}
+      {roster.length === 0 && <p role="status">No matching people or gifts.</p>}
+      <div className={'stand-list' + (view || village ? ' simple' : '')} aria-label="Gift stands">
+        {roster.map((p, i) => {
+          const to = people.find((q) => from[q.id] === p.id)
+          return (
+            <button key={p.id} onClick={() => visit(p)} aria-pressed={p === current}>
+              {village && !view && <strong className="stall-number">#{(p.plot ?? 0) + 1}</strong>}
+              {p.photo ? (
+                <img src={p.photo} alt="" />
+              ) : (
+                <Gift size={19} color={plotColor(p.plot ?? i)} />
+              )}
+              <span>
+                <b>
+                  {p.name}
+                  {p.id === me ? ' (you)' : ''}
+                </b>
+                {(view || village) && <small>{p.gift || 'No offer'}</small>}
+              </span>
+              {(view || village) && (
+                <em>
+                  {to ? (
+                    <>
+                      <ArrowRight size={15} />
+                      {to.name}
+                    </>
+                  ) : p.gift ? (
+                    'Unmatched'
+                  ) : (
+                    'Waiting'
+                  )}
+                </em>
+              )}
+            </button>
+          )
+        })}
+      </div>
+    </>
+  )
   return (
     <section className="world" aria-label="Exchange network">
       <div className="view-options">
-        <div className="segmented">
+        {village ? (
           <button
-            aria-pressed={!view}
+            className="btn play-town"
             onClick={() => {
-              setFlat(false)
               setFailure(false)
+              setFlat(false)
             }}
           >
-            <Box size={16} />
-            {village ? 'Village' : '3D view'}
+            <Play size={17} fill="currentColor" /> Play
           </button>
-          <button aria-pressed={view} onClick={() => setFlat(true)}>
-            <List size={17} />
-            Simple
-          </button>
-        </div>
-        {!view && (
-          <select
-            aria-label="Graphics quality"
-            value={quality}
-            onChange={(e) => setQuality(e.target.value as Quality)}
-          >
-            {['Low', 'Medium', 'High'].map((q) => (
-              <option key={q}>{q}</option>
-            ))}
-          </select>
+        ) : (
+          <div className="segmented">
+            <button
+              aria-pressed={!view}
+              onClick={() => {
+                setFlat(false)
+                setFailure(false)
+              }}
+            >
+              <Box size={16} />
+              3D view
+            </button>
+            <button aria-pressed={view} onClick={() => setFlat(true)}>
+              <List size={17} />
+              Simple
+            </button>
+          </div>
         )}
+        {!village && !view && qualitySelect}
       </div>
       {failure && <p role="status">3D is unavailable here. All gifts are listed below.</p>}
       {!view && village && (
@@ -175,7 +249,14 @@ export function World({ village, network, theme = 'plaza', start, offset = 0, me
           choose={choose}
           visitRef={villageVisit}
           failed={() => setFailure(true)}
-        />
+          exit={() => {
+            setFlat(true)
+            setSearch('')
+          }}
+        >
+          <label>Graphics quality {qualitySelect}</label>
+          {stands}
+        </Village>
       )}
       {!view && !village && (
         <div className={'theatre ' + theme} ref={surface} data-ready={ready}>
@@ -219,37 +300,7 @@ export function World({ village, network, theme = 'plaza', start, offset = 0, me
           </div>
         </div>
       )}
-      <div className={'stand-list' + (view ? ' simple' : '')} aria-label="Gift stands">
-        {people.map((p, i) => {
-          const to = people.find((q) => from[q.id] === p.id)
-          return (
-            <button key={p.id} onClick={() => visit(p)} aria-pressed={p === current}>
-              {p.photo ? <img src={p.photo} alt="" /> : <Gift size={19} color={colors[p.plot ?? i]} />}
-              <span>
-                <b>
-                  {p.name}
-                  {p.id === me ? ' (you)' : ''}
-                </b>
-                {view && <small>{p.gift || 'No offer'}</small>}
-              </span>
-              {view && (
-                <em>
-                  {to ? (
-                    <>
-                      <ArrowRight size={15} />
-                      {to.name}
-                    </>
-                  ) : p.gift ? (
-                    'Unmatched'
-                  ) : (
-                    'Waiting'
-                  )}
-                </em>
-              )}
-            </button>
-          )
-        })}
-      </div>
+      {(!village || view) && stands}
       {current && (
         <div className="stand-details">
           {current.photo && <img src={current.photo} alt={current.gift} />}

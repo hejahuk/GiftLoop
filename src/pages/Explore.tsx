@@ -33,6 +33,7 @@ import {
 } from '../components/Common'
 import { sameCity } from '../data/matching'
 import type { Listing, Snapshot } from '../data/types'
+import { PlayTown } from '../plaza/Banner'
 import { firstName, timeAgo, useApp } from '../state'
 
 import { SwipeDeck } from '../components/SwipeDeck'
@@ -83,7 +84,7 @@ function SearchItems({ query, setQuery }: { query: string; setQuery: (value: str
 }
 
 export function Explore() {
-  const { data, me, pairs, open, repo, toast, go } = useApp()
+  const { data, me, pairs, open, repo, toast } = useApp()
   const [mode, setMode] = useState<'Browse' | 'Swipe' | 'Saved' | 'Map'>('Browse')
   const { run, busy, error } = useAction()
   const [dragging, drag] = useState(false)
@@ -119,11 +120,7 @@ export function Explore() {
     <>
       <div className="heading">
         <h1>Explore</h1>
-        {repo.plaza && !data.demoUsername && (
-          <button className="btn small village-link" onClick={() => go('live')}>
-            3D village
-          </button>
-        )}
+        <PlayTown small />
         <button
           className={'btn small ' + (local ? '' : 'outline')}
           aria-pressed={local}

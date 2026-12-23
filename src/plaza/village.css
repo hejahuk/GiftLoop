@@ -1,9 +1,16 @@
 .session .theatre.village {
-  display: block;
+  inset: 0;
+  height: 100dvh;
+  width: 100%;
   max-height: none;
-  height: clamp(380px, 72cqw, 545px);
+  max-width: none;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
   background: #b3dfeb;
-  position: relative;
+  position: fixed;
+  container-type: inline-size;
+  animation: none;
   isolation: isolate;
 }
 .session .village canvas {
@@ -88,10 +95,10 @@
   right: 12px;
 }
 .town-tools {
-  top: 12px;
+  top: max(12px, env(safe-area-inset-top));
 }
 .town-lens {
-  bottom: 15px;
+  bottom: max(15px, env(safe-area-inset-bottom));
 }
 .town-tools button,
 .town-lens button {
@@ -105,7 +112,7 @@
   font-weight: 750;
   gap: 4px;
 }
-.town-tools button:first-child {
+.town-tools button {
   padding-inline: 10px;
 }
 .town-tools button:hover,
@@ -115,11 +122,11 @@
 .minimap {
   position: absolute;
   left: 12px;
-  top: 12px;
+  top: max(12px, env(safe-area-inset-top));
   width: clamp(80px, 17cqw, 121px);
-  aspect-ratio: 4/3;
+  aspect-ratio: 9/8;
   border-radius: 16px;
-  background: linear-gradient(90deg, #d3e8b2 65%, #68c9ed 65% 79%, #d3e8b2 79%);
+  background: linear-gradient(90deg, #d3e8b2 55.8%, #68c9ed 55.8% 59.6%, #d3e8b2 59.6%);
   border: 3px solid white;
   box-shadow: 0 3px 12px #3134593b;
   z-index: 26;
@@ -127,7 +134,7 @@
 .minimap:before {
   position: absolute;
   content: '';
-  inset: 13% 7%;
+  inset: 4%;
   border: 4px solid #fdf1cd;
   border-radius: 14px;
 }
@@ -151,7 +158,7 @@
   position: absolute;
   width: 96px;
   height: 96px;
-  bottom: 14px;
+  bottom: max(14px, env(safe-area-inset-bottom));
   left: 14px;
   z-index: 26;
   border-radius: 50%;
@@ -231,26 +238,115 @@
 .village-inspect .gift-facts {
   margin-top: 10px;
 }
-body:has(.village.expanded) {
-  overflow: hidden;
+
+.village .map-stand {
+  border-width: 1px;
+  display: grid;
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  overflow: visible;
+  width: clamp(17px, 2.6cqw, 27px);
+  height: clamp(17px, 2.6cqw, 27px);
+  font-size: clamp(0.5rem, 1.23cqw, 0.75rem);
+  padding: 0;
 }
-body:has(.village.expanded) .session .stage-area {
-  position: static;
+.village .map-stand.home-plot {
+  color: white;
+  background: var(--deep);
+  z-index: 23 !important;
 }
-body:has(.village.expanded) .main {
-  animation: none;
-  transform: none;
+.mini-pin:not(.mine) {
+  width: 6px;
+  box-shadow: 0 0 0 1px white;
 }
-.session .theatre.village.expanded {
-  position: fixed;
-  inset: 0;
-  z-index: 150;
-  height: 100dvh;
-  width: 100%;
-  border-radius: 0;
+.crowded .mini-pin:not(.mine) {
+  width: 3px;
+  box-shadow: none;
+}
+.mini-pin.mine {
+  width: 7px;
+}
+.town-directory {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: absolute;
+  right: 12px;
+  top: calc(max(12px, env(safe-area-inset-top)) + 52px);
+  z-index: 30;
+  max-height: calc(100% - 90px - env(safe-area-inset-top));
+  width: min(370px, 100% - 24px);
+  padding: 16px;
+  border-radius: 20px;
+  background: white;
+  box-shadow: 0 10px 40px #26185444;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.town-directory header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.town-directory h2 {
+  font-size: 1.25rem;
+}
+.town-directory p {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.town-directory summary {
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--violet);
+}
+.town-directory .invite {
+  margin-top: 10px;
+  padding: 10px;
+  gap: 10px;
+}
+.town-directory .invite strong {
+  font-size: 1.05rem;
+}
+.town-directory > * {
+  flex-shrink: 0;
+}
+.town-directory .stand-list {
   max-height: none;
 }
-@container (max-width:640px) {
+.town-directory label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.town-directory select {
+  padding: 5px 8px;
+}
+.town-directory .stand-list button > span small {
+  overflow-wrap: anywhere;
+}
+.town-directory .stall-number {
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--violet);
+}
+@container (min-width:761px) {
+  .walk-hint {
+    top: auto;
+    bottom: 20px;
+  }
+}
+@container (max-width:760px) {
+  .town-tools button {
+    padding-inline: 7px;
+  }
+  .minimap {
+    width: 72px;
+  }
   .walk-hint {
     top: auto;
     bottom: 69px;
