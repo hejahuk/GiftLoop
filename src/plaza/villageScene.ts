@@ -4,7 +4,17 @@ import { townFinishes } from './finishes'
 import { kit } from './kit'
 import { buildTown, stall } from './town'
 import { colors, plotColor, type Network, type Quality, type Stand, type Theme } from './model'
-import { bounds, plots, Walker, spawn, standPoint, front, distance, type Pose } from './walk'
+import {
+  bounds,
+  plots,
+  bridgeHeight,
+  Walker,
+  spawn,
+  standPoint,
+  front,
+  distance,
+  type Pose,
+} from './walk'
 import type { Playback } from './scene'
 const { sin, cos, PI } = Math
 
@@ -166,7 +176,7 @@ export function makeVillage(
   const arcs = new Map<number, T.QuadraticBezierCurve3>()
   const owners = new Map<number, Stand>()
   const host = canvas.parentElement!
-  const poses = new Map<string, Pose>()
+  const poses = new Map<string, Pose & { travel: number }>()
   let visitor = 0
   let people = network.people
   let names: NodeListOf<HTMLElement>,
@@ -190,7 +200,7 @@ export function makeVillage(
       }
     for (const p of people) {
       owners.set(p.plot!, p)
-      if (!poses.has(p.id)) poses.set(p.id, spawn(p))
+      if (!poses.has(p.id)) poses.set(p.id, { ...spawn(p), travel: 0 })
     }
     names = host.querySelectorAll('.walker-name')
     tags = host.querySelectorAll('.booth-label')
@@ -216,7 +226,8 @@ export function makeVillage(
         v = b.clone().sub(a).normalize()
       center.x += v.z * 1.91
       center.z -= v.x * 1.91
-      center.y += 5.85
+      // Play a 1.54 s ballistic arc over the room's synchronized three-second transfer.
+      center.y += (9.81 * 1.54 ** 2) / 4
       const curve = new T.QuadraticBezierCurve3(a, center, b)
       const color = plotColor(giver.plot!)
       tube(links, color, curve, 0.066)
@@ -373,18 +384,19 @@ export function makeVillage(
     fog.far = range + (overhead ? 95 : low ? 18 : 27)
     const distant = range > 34
     lighting.follow(aim, overhead)
-    function hidesPlayer(x: number, z: number, radius: number, limit: number) {
+    function hidesPlayer(x: number, z: number, radius: number, limit: number, near = 0.18) {
       if (overhead || cover) return false
       const dx = x - pos.x,
         dz = z - pos.z
       const depth = dx * sx + dz * cz
-      return depth > 0.18 && depth < limit && Math.abs(dx * cz - dz * sx) < radius
+      return depth > near && depth < limit && Math.abs(dx * cz - dz * sx) < radius
     }
     for (const mesh of batches.values()) mesh.count = 0
     animate(t)
     for (const obj of scenery) {
       const { x, z } = obj.root.position
-      if (inView(x, z, 4.5) && !hidesPlayer(x, z, 1.95, 5)) obj.draw()
+      if (inView(x, z, 4.5) && !hidesPlayer(x, z, obj.root.userData.radius ?? 1.95, 5, -0.42))
+        obj.draw()
     }
     statue.rotation.y = 0.27 * sin(t * 0.96)
     statue.position.y = 1.19 + 0.056 * sin(1.96 * t)
@@ -407,7 +419,7 @@ export function makeVillage(
         curve.getPoint((t * 0.32 + i * 0.17) % 1, bead.position)
         dot.draw()
       }
-      if (curve && s > 0) curve.getPoint(s * s * (3 - 2 * s), parcel.root.position)
+      if (curve && s > 0) curve.getPoint(s, parcel.root.position)
       else if (visible) parcel.root.position.copy(counters[i])
       else return
       parcel.root.rotation.y = 2 * PI * s
@@ -427,14 +439,16 @@ export function makeVillage(
       let stride = mine && moved
       if (p) {
         const blend = mine || reduced ? 1 : 1 - Math.exp(-dt * 7.5)
-        stride ||= !mine && distance(pose, p) > 0.07
+        const remaining = distance(pose, p)
+        stride ||= !mine && remaining > 0.07
+        pose.travel += remaining * blend
         pose.x += (p.x - pose.x) * blend
         pose.z += (p.z - pose.z) * blend
         const turn = p.heading - pose.heading
         pose.heading += Math.atan2(sin(turn), cos(turn)) * (reduced ? 1 : Math.min(1, dt * 16))
       }
       const { x, z } = pose
-      const y = Math.abs(x - 5.5) < 1.94 ? 0.17 * Math.max(0, 1 - ((x - 5.5) / 1.94) ** 2) : 0
+      const y = bridgeHeight(x, z)
       const visible = inView(x, z, 1.1)
       const style = styles[(person.plot ?? i) % styles.length]
       if (mine) halo.position.set(x, y, z)
@@ -446,8 +460,8 @@ export function makeVillage(
         const { model, body, legs, arms, actor } = style
         model.position.set(x, y, z)
         body.rotation.y = pose.heading
-        const step = stride && !reduced ? sin(t * 14.4) : 0
-        body.position.y = Math.abs(step) * 0.084
+        const step = stride && !reduced ? sin((pose.travel * PI) / 1.2) : 0
+        body.position.y = Math.abs(step) * 0.038
         body.scale.setScalar(person.online === false ? 0.8 : 1)
         for (let j = 0; j < 2; j++) {
           legs[j].rotation.x = step * (j ? 1 : -1) * 0.68

@@ -14,6 +14,10 @@ export const plots: Point[] = [
   [1.6, 5.5],
 ].map(([x, z]) => ({ x, z }))
 export const bridges = [-boulevard.z, -19, -12, -4.6, 1.65, 6.6, 10, 21, boulevard.z]
+export function bridgeHeight(x: number, z: number) {
+  const y = 0.156 - 0.13 * ((x - 5.5) / (6 * 0.313)) ** 2
+  return y > 0 && bridges.some((center) => Math.abs(z - center) <= 1.2) ? y : 0
+}
 export const fountain = { x: 0, z: 0 }
 export const lamps = [
   [-5.94, -3.96],
@@ -72,24 +76,31 @@ export function front(p: Stand): Point {
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
 // Bucket footprints once so every movement update checks just its own block.
 const columns = bounds.x / 2 + 1
-const blocks: number[][][] = Array.from({ length: columns * (bounds.z / 2 + 1) }, () => [])
+type Obstacle = [x: number, z: number, halfWidthOrRadius: number, halfDepth?: number]
+const blocks: Obstacle[][] = Array.from({ length: columns * (bounds.z / 2 + 1) }, () => [])
 function block(x: number, z: number) {
   return blocks[Math.floor((x + bounds.x) / 4) + columns * Math.floor((z + bounds.z) / 4)]
 }
-function obstacle(x: number, z: number, w: number, d: number) {
+function obstacle(x: number, z: number, w: number, d?: number) {
+  const depth = d ?? w
   for (let u = Math.floor((x - w) / 4); u <= Math.floor((x + w) / 4); u++)
-    for (let v = Math.floor((z - d) / 4); v <= Math.floor((z + d) / 4); v++)
+    for (let v = Math.floor((z - depth) / 4); v <= Math.floor((z + depth) / 4); v++)
       block(u * 4, v * 4).push([x, z, w, d])
 }
 for (const { x, z } of plots) obstacle(x, z, 1.46, 0.93)
 for (const [x, z] of houses) obstacle(x, z, 1.99, 1.95)
-for (const [x, z] of trees) obstacle(x, z, 0.55, 0.55)
-for (const [x, z] of lamps) obstacle(x, z, 0.32, 0.32)
+for (const [x, z] of trees) obstacle(x, z, 0.55)
+for (const [x, z] of lamps) obstacle(x, z, 0.32)
 export function clear(x: number, z: number) {
   if (!(Math.abs(x) <= bounds.x && Math.abs(z) <= bounds.z)) return false
   if (Math.abs(x - 5.5) < 1.59 && !bridges.some((k) => Math.abs(z - k) < 0.93)) return false
   if (x * x + z * z < 1.71 ** 2) return false
-  for (const [u, v, w, d] of block(x, z)) if (Math.abs(x - u) < w && Math.abs(z - v) < d) return false
+  for (const [u, v, w, d] of block(x, z)) {
+    if (
+      d === undefined ? (x - u) ** 2 + (z - v) ** 2 < w * w : Math.abs(x - u) < w && Math.abs(z - v) < d
+    )
+      return false
+  }
   return true
 }
 const width = bounds.x * 4 + 1,
@@ -168,8 +179,14 @@ export function spawn(p: Stand): Pose {
   const s = p.step
   return s && clear(s.x, s.z) ? { x: s.x, z: s.z, heading: s.heading } : { ...front(p), heading: 0 }
 }
+const maxSpeed = 5.5,
+  acceleration = 24,
+  braking = 38
 export class Walker {
   pose: Pose
+  private vx = 0
+  private vz = 0
+  private pace = 0
   keys = new Set<string>()
   pad: Point = { x: 0, z: 0 }
   path: Point[] = []
@@ -181,38 +198,73 @@ export class Walker {
     if (s.stamp > (this.others.get(s.seat)?.stamp ?? 0) && clear(s.x, s.z)) this.others.set(s.seat, s)
   }
   stop() {
+    this.vx = this.vz = 0
     this.keys.clear()
     this.pad = { x: 0, z: 0 }
     this.path = []
   }
   go(goal: Point) {
+    this.pace = 0
+    this.vx = this.vz = 0
     this.path = pathTo(this.pose, goal)
   }
   update(dt: number, yaw: number) {
+    if (!(dt > 0)) return false
     const held = (a: string, b: string) => Number(this.keys.has(a) || this.keys.has(b))
     const dx = this.pad.x + held('d', 'arrowright') - held('a', 'arrowleft')
     const dz = this.pad.z + held('s', 'arrowdown') - held('w', 'arrowup')
     let x = dx * Math.cos(yaw) + dz * Math.sin(yaw),
       z = dz * Math.cos(yaw) - dx * Math.sin(yaw)
-    if (Math.hypot(x, z) > 0.1) this.path = []
-    else if (this.path.length) {
-      const next = this.path[0]
-      x = next.x - this.pose.x
-      z = next.z - this.pose.z
-    } else return false
-    const length = Math.hypot(x, z)
-    const step = Math.min(5.5 * dt, this.path.length ? length : 1)
-    if (length < 0.001) {
-      this.path.shift()
-      return false
-    }
+    const input = Math.hypot(x, z)
+    if (input > 0.1) this.path = []
     const { x: u, z: v } = this.pose
-    const a = u + (x / length) * step,
-      b = v + (z / length) * step
-    if (clear(a, v)) this.pose.x = a
-    if (clear(this.pose.x, b)) this.pose.z = b
-    if (this.path.length && distance(this.path[0], this.pose) < 0.001) this.path.shift()
-    this.pose.heading = Math.atan2(x, z)
+    if (this.path.length) {
+      const next = this.path[0]
+      const length = distance(next, this.pose)
+      const remaining = length + (this.path[1] ? distance(next, this.path[1]) : 0)
+      const speed = Math.min(
+        maxSpeed,
+        this.pace + acceleration * dt,
+        Math.sqrt(2 * braking * remaining),
+      )
+      const fraction = length ? Math.min(1, ((this.pace + speed) * dt) / (2 * length)) : 0
+      this.pace = speed
+      x = (next.x - u) * fraction
+      z = (next.z - v) * fraction
+      if (clear(u + x, v)) this.pose.x += x
+      if (clear(this.pose.x, v + z)) this.pose.z += z
+      if (distance(next, this.pose) < 0.001) this.path.shift()
+    } else {
+      const moving = input > 0.1
+      if (!moving && !this.vx && !this.vz) return false
+      const speed = moving ? maxSpeed / Math.max(1, input) : 0
+      const targetX = x * speed,
+        targetZ = z * speed
+      // Short substeps keep collision and stopping distances consistent on slower displays.
+      const steps = Math.ceil(Math.min(dt, 0.1) * 120)
+      const h = Math.min(dt, 0.1) / steps
+      for (let i = 0; i < steps; i++) {
+        const dx = targetX - this.vx,
+          dz = targetZ - this.vz
+        const change = Math.hypot(dx, dz)
+        const amount = (moving ? acceleration : braking) * h
+        const vx = change <= amount ? targetX : this.vx + (dx * amount) / change
+        const vz = change <= amount ? targetZ : this.vz + (dz * amount) / change
+        const a = this.pose.x + ((this.vx + vx) * h) / 2,
+          b = this.pose.z + ((this.vz + vz) * h) / 2
+        if (clear(a, this.pose.z)) {
+          this.pose.x = a
+          this.vx = vx
+        } else this.vx = 0
+        if (clear(this.pose.x, b)) {
+          this.pose.z = b
+          this.vz = vz
+        } else this.vz = 0
+      }
+      x = this.pose.x - u
+      z = this.pose.z - v
+    }
+    if (x || z) this.pose.heading = Math.atan2(x, z)
     return u !== this.pose.x || v !== this.pose.z
   }
 }

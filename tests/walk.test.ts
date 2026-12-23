@@ -1,9 +1,58 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { MeshStandardMaterial, Scene } from 'three'
-import { boulevard, bridges, clear, plots, Walker, front, distance } from '../src/plaza/walk'
+import {
+  boulevard,
+  bridges,
+  bridgeHeight,
+  clear,
+  plots,
+  Walker,
+  front,
+  distance,
+} from '../src/plaza/walk'
 import { wildlife } from '../src/plaza/wildlife'
 const seat = (plot: number) => ({ plot, id: String(plot), name: 'Guest', gift: '', wants: [] })
+test('manual movement accelerates, coasts to rest and brakes consistently across frame rates', () => {
+  function walk(fps: number) {
+    const w = new Walker(seat(0))
+    w.pose = { x: 0, z: boulevard.z, heading: 0 }
+    w.keys.add('d')
+    w.update(1 / fps, 0)
+    assert.ok(w.pose.x > 0 && w.pose.x < 5.5 / fps)
+    for (let i = 1; i < fps; i++) w.update(1 / fps, 0)
+    const released = w.pose.x
+    w.keys.clear()
+    for (let i = 0; i < fps; i++) w.update(1 / fps, 0)
+    assert.ok(w.pose.x > released && w.pose.x - released < 0.5)
+    assert.equal(w.update(1 / fps, 0), false)
+    return w.pose.x
+  }
+  assert.ok(Math.abs(walk(20) - walk(120)) < 0.01)
+})
+
+test('tap movement builds speed and stops at the requested position', () => {
+  const w = new Walker(seat(0))
+  w.pose = { x: 0, z: boulevard.z, heading: 0 }
+  w.go({ x: 2, z: boulevard.z })
+  w.update(0.05, 0)
+  assert.ok(w.pose.x > 0 && w.pose.x < 0.1)
+  for (let i = 0; i < 30; i++) w.update(0.05, 0)
+  assert.equal(w.pose.x, 2)
+  assert.equal(w.update(0.05, 0), false)
+})
+
+test('round obstacles leave corners free and stop a walker at the trunk', () => {
+  assert.ok(clear(-6.2 + 0.48, 1.7 + 0.48))
+  const w = new Walker(seat(0))
+  w.pose = { x: -6.2, z: 3.2, heading: 0 }
+  w.keys.add('w')
+  for (let i = 0; i < 45; i++) w.update(0.05, 0)
+  assert.ok(w.pose.z >= 2.25 && w.pose.z < 2.35)
+  w.stop()
+  assert.equal(w.update(0.05, 0), false)
+})
+
 test('all stands can be reached from every plot without walking through a stall or water', () => {
   assert.equal(plots.length, 100)
   assert.equal(new Set(plots.map(({ x, z }) => [x, z].join())).size, 100)
@@ -21,6 +70,11 @@ test('all stands can be reached from every plot without walking through a stall 
     }
 })
 test('the perimeter boulevard is a full loop and the canal can only be crossed at bridges', () => {
+  for (const z of bridges) {
+    assert.equal(bridgeHeight(5.5, z), 0.156)
+    assert.ok(bridgeHeight(4, z) > 0 && bridgeHeight(4, z) < bridgeHeight(5.5, z))
+    assert.equal(bridgeHeight(3.7, z + 1.4), 0)
+  }
   for (const side of [-1, 1]) {
     for (let x = -boulevard.x; x <= boulevard.x; x += 0.25) assert.ok(clear(x, side * boulevard.z))
     for (let z = -boulevard.z; z <= boulevard.z; z += 0.25) assert.ok(clear(side * boulevard.x, z))

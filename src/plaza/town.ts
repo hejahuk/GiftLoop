@@ -2,8 +2,19 @@ import * as T from 'three'
 import { kit } from './kit'
 import { grain, projectGround, type TownFinishes } from './finishes'
 import { wildlife } from './wildlife'
+import { growTree } from './trees'
 import type { Theme } from './model'
-import { plots, bridges, trees, bounds, boulevard, districts, houses, lamps } from './walk'
+import {
+  plots,
+  bridges,
+  bridgeHeight,
+  trees,
+  bounds,
+  boulevard,
+  districts,
+  houses,
+  lamps,
+} from './walk'
 const { PI, sin, cos } = Math
 const stone = '#f9e6c1',
   wood = '#a45939',
@@ -32,8 +43,7 @@ export function buildTown(
     finishes,
   )
   const snow = theme === 'winter',
-    party = theme === 'party',
-    campus = theme === 'campus'
+    party = theme === 'party'
   const green = snow ? '#e1f4ff' : party ? '#fff3d7' : '#ffffff',
     turf = snow ? '#bedae7' : '#99ac89'
   const path = snow ? '#eff6ff' : '#fffaef'
@@ -203,8 +213,18 @@ export function buildTown(
       )
     const crossing = group(earth, 5.5, 0, z)
     for (let j = -6; j <= 6; j++) {
-      const lift = 0.13 * (1 - Math.pow(j / 6, 2))
-      timber(crossing, j % 2 ? '#bd865b' : '#d99e70', j * 0.313, lift - 0.049, 0, 0.3, 0.15, 2.4, 0)
+      const x = j * 0.313
+      timber(
+        crossing,
+        j % 2 ? '#bd865b' : '#d99e70',
+        x,
+        bridgeHeight(5.5 + x, z) - 0.075,
+        0,
+        0.3,
+        0.15,
+        2.4,
+        0,
+      )
     }
     for (const side of [-1, 1]) {
       for (const x of [-1.72, -0.86, 0, 0.86, 1.72]) {
@@ -426,40 +446,12 @@ export function buildTown(
     let g = groves.get(key)?.clone()
     if (!g) {
       g = group(scene)
-      disc(g, wood, 0, 0.811, 0, 0.129, 1.69, 0.186, 8)
-      const color =
-        party || key === 1 ? '#f587b8' : campus || key === 2 ? '#ef9438' : i % 2 ? '#60b353' : '#3da874'
-      if (key === 4 || snow) {
-        for (let k = 0; k < 3; k++)
-          disc(
-            g,
-            k === 2 && snow ? white : color,
-            0,
-            1.58 + k * 0.684,
-            0,
-            0.053,
-            1.55,
-            1.082 - k * 0.17,
-            10,
-          )
-      } else {
-        const leaf = key === 1 || party ? '#ffbeda' : key === 2 || campus ? '#ffca55' : '#8ccc4d'
-        shape(g, new T.IcosahedronGeometry(1, 1), color, 0, 1.98, 0).scale.set(0.95, 1.25, 0.96)
-        shape(g, new T.IcosahedronGeometry(0.73, 1), leaf, 0.46, 2.1, 0.23).scale.y = 1.14
-        for (let k = -1; k < 2; k++)
-          shape(
-            g,
-            new T.IcosahedronGeometry(0.14),
-            key === 1 ? white : key === 3 ? '#fb6550' : gold,
-            k * 0.5,
-            1.95 + sin(k * 4) * 0.589,
-            0.91 - Math.abs(k) * 0.11,
-          )
-      }
+      growTree(g, surface, theme, low, key)
       bake(g)
       groves.set(key, g)
     } else scene.add(g)
     g.position.set(x, 0, z)
+    g.rotation.y = i * 2.4 + x * 0.17
     g.scale.setScalar(scale)
     finishes.shade(x, z, 1.06 * scale)
     occluders.push(g)
@@ -493,13 +485,21 @@ export function buildTown(
           swap ? 42 * side : i * 5.5,
         ).scale.set(6.4, 6 + 2 * sin(i * 7), 6.8)
     }
+  const lamp = group(scene)
+  disc(lamp, '#374763', 0, 1.145, 0, 0.055, 2.35, 0.089, 10)
+  disc(lamp, '#374763', 0, 2.293, 0, 0.249, 0.148, 0.16, 6)
+  box(lamp, '#ffe084', 0, 2.55, 0, 0.3, 0.43, 0.3, 0.031)
+  disc(lamp, '#374763', 0, 2.87, 0, 0.063, 0.286, 0.316, 6)
+  ball(lamp, gold, 0, 3.031, 0, 0.072)
+  bake(lamp)
+  lamp.removeFromParent()
   for (const [x, z] of lamps) {
     finishes.shade(x, z, 0.36)
-    disc(earth, '#374763', x, 1.145, z, 0.055, 2.35, 0.089, 10)
-    disc(earth, '#374763', x, 2.293, z, 0.249, 0.148, 0.16, 6)
-    box(earth, '#ffe084', x, 2.55, z, 0.3, 0.43, 0.3, 0.031)
-    disc(earth, '#374763', x, 2.87, z, 0.063, 0.286, 0.316, 6)
-    ball(earth, gold, x, 3.031, z, 0.072)
+    const post = lamp.clone()
+    post.position.set(x, 0, z)
+    post.userData.radius = 0.55
+    scene.add(post)
+    occluders.push(post)
   }
   for (let i = 0; i < 2; i++) {
     const z = i ? -6.61 : 7.94,

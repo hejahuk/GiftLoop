@@ -3,6 +3,26 @@ import { test } from 'node:test'
 import * as T from 'three'
 import { daylight } from '../src/plaza/daylight'
 import { buildTown, stall } from '../src/plaza/town'
+import { growTree } from '../src/plaza/trees'
+import { kit } from '../src/plaza/kit'
+
+test('seasonal trees stay rooted and batch into a single mesh within each detail budget', () => {
+  const surface = new T.MeshStandardMaterial()
+  for (const low of [true, false]) {
+    for (const key of [0, 1, 2, 3, 4, 5]) {
+      const tree = new T.Group()
+      growTree(tree, surface, key === 0 ? 'winter' : 'plaza', low, key)
+      kit(surface, true).bake(tree)
+      assert.equal(tree.children.length, 1)
+      const geometry = (tree.children[0] as T.Mesh).geometry
+      geometry.computeBoundingBox()
+      const bounds = geometry.boundingBox!
+      assert.ok(bounds.min.y <= 0 && bounds.max.y > 3 && bounds.max.y < 4)
+      assert.ok(geometry.attributes.position.count / 3 <= (low ? 330 : 1200))
+      assert.ok(geometry.attributes.normal.array.every(Number.isFinite))
+    }
+  }
+})
 
 function checkTextureScale({ attributes: { position, uv } }: T.BufferGeometry, cloth: boolean) {
   const point = (i: number) => new T.Vector3().fromBufferAttribute(position, i)
