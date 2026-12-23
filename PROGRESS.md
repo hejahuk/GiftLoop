@@ -232,3 +232,14 @@ Tests performed: Applied migration 023 via [GitHub Actions](https://github.com/h
 Test results: The first run matched an owner's nickname on two rows after the last pick. The corrected check passed in 33.8 seconds, including join, reload, Play, visible remote movement, exit, a photo and description, map switching, three-way picks, confirmation, timed delivery, reset and closure.<br>
 Known limitations: This private rehearsal used three guests and room-only gifts. It left the real listing catalog unchanged.<br>
 Next feature: Verify the website deployment, movement in a larger group and the Android build.
+
+## Version 12 release
+
+Feature: Verify the full-screen town on the public website and package Android<br>
+Status: COMPLETED<br>
+Files changed: PROGRESS.md, existing Sites deployment and Android debug artifact<br>
+Functionality implemented: Published version 12 to [GiftLoop](https://giftloop-swap.tiledrook8.chatgpt.site/#items) and checked the new home illustration, game code, room interface, styles and scene against the production bundle. The [Android workflow](https://github.com/hejahuk/GiftLoop/actions/runs/51231494735) built the ARM64 debug APK with the same public client configuration.<br>
+Tests performed: On the public URL, Play opened a new private town. Eight additional isolated guest sessions joined that room. A second player entered from the regular roster, received batched movement and saw the host move. A separate three-guest test exercised photos, picks, reconnection, the map, matching, confirmation, synchronized gift results, a new round and closure. Both rooms were closed. Checked the APK signature in CI, ZIP integrity, ARM64 library, authentication and embedded town assets.<br>
+Test results: All requested website assets returned HTTP 200 with the expected content. The nine-session check observed five successful movement batches and a change of position. Its HTTP diagnostic also recorded denied room reads. In a separate 40-second instrumented exchange the only HTTP denials were expected Room unavailable responses after the host closed the private room. The exchange passed. The [repeat Android build](https://github.com/hejahuk/GiftLoop/actions/runs/51231894645) passed after the test-only update. The production app build, 99 Node and PostgreSQL tests, 74 browser journeys and 11 SDK and Play checks passed.<br>
+Known limitations: The 100-seat database exercise and the 100-player rendering test were isolated. Public testing reached nine simultaneous browser sessions. Physical Android and iPhone hardware and 100-device network performance remain unverified. The Android download is a debug package.<br>
+Next feature: Validate larger events and device-specific performance with a physical test group.
