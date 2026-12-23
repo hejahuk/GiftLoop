@@ -73,7 +73,7 @@ export function Banner({ compact = false }: { compact?: boolean }) {
           </button>
         </div>
       </div>
-      <img src="/town.svg" alt="" fetchPriority="high" />
+      <img src="/town.webp" alt="" fetchPriority="high" />
     </section>
   )
 }

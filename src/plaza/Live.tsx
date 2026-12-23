@@ -97,7 +97,7 @@ function Lobby({ api }: { api: Plaza }) {
             </div>
             <h2>Create a room</h2>
           </div>
-          <img src="/town.svg" alt="" />
+          <img src="/town.webp" alt="" />
         </div>
         <p>
           Invite up to 100 people including yourself. Browse gifts here or choose Play to explore the
