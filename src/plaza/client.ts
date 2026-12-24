@@ -45,8 +45,8 @@ export function plazaClient(
   }
 
   return {
-    async walk(stream, x, z, heading) {
-      return walk(store, getUid(), stream, x, z, heading)
+    async walk(stream, x, z, heading, gesture) {
+      return walk(store, getUid(), stream, x, z, heading, gesture)
     },
     steps(stream, receive, crowded) {
       if (crowded) {

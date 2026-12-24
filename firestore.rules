@@ -583,7 +583,13 @@ service cloud.firestore {
     }
 
     function isValidStep(data, stream, seatId) {
-      return hasOnlyAllowedFields(data, ['seat', 'stream', 'roomCode', 'actor', 'x', 'z', 'heading', 'stamp'])
+      return hasOnlyAllowedFields(data, ['seat', 'stream', 'roomCode', 'actor', 'x', 'z', 'heading', 'stamp', 'gesture'])
+        && (!('gesture' in data) || (
+          data.gesture is map && data.gesture.keys().hasOnly(['kind', 'at'])
+          && data.gesture.kind in ['jump', 'wave', 'dance', 'cheer']
+          && data.gesture.at is int && data.gesture.at <= data.stamp
+          && data.gesture.at >= data.stamp - 4000
+        ))
         && hasRequiredFields(data, ['seat', 'stream', 'roomCode', 'actor', 'x', 'z', 'heading', 'stamp'])
         && data.seat == seatId
         && data.stream == stream

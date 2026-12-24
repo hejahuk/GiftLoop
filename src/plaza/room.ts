@@ -39,7 +39,13 @@ export type Action =
   | 'arrange'
   | 'align'
 export type Plaza = {
-  walk: (stream: string, x: number, z: number, heading: number) => Promise<boolean>
+  walk: (
+    stream: string,
+    x: number,
+    z: number,
+    heading: number,
+    gesture?: Step['gesture'],
+  ) => Promise<boolean>
   steps: (stream: string, receive: (step: Step) => void, crowded: boolean) => () => void
   list: () => Promise<Summary[]>
   request: (action: Action, args: object) => Promise<Room | { left: true }>

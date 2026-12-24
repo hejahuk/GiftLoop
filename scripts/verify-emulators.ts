@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { initializeApp } from 'firebase/app'
 import { connectAuthEmulator, getAuth, signInAnonymously } from 'firebase/auth'
-import { connectFirestoreEmulator, doc, getDoc, getFirestore } from 'firebase/firestore'
+import { connectFirestoreEmulator, doc, getDoc, getFirestore, updateDoc } from 'firebase/firestore'
 import {
   act,
   meet,
@@ -166,11 +166,16 @@ async function main() {
     village: 2,
   })) as { code: string; stream: string }
   await roomAction(b.store, uidB, 'join', { code: room.code, name: 'Bob', village: 2 })
-  assert.equal(await walk(b.store, uidB, room.stream, 4, 2, 0.5), true)
+  const wave = { kind: 'wave', at: Date.now() } as const
+  assert.equal(await walk(b.store, uidB, room.stream, 4, 2, 0.5, wave), true)
   const got = (await roomAction(a.store, uidA, 'get', { code: room.code, village: 2 })) as {
-    people: { step?: { x: number } }[]
+    people: { step?: { x: number; seat: string; gesture?: typeof wave } }[]
   }
   assert.equal(got.people[1].step?.x, 4)
+  assert.deepEqual(got.people[1].step?.gesture, wave)
+  const step = doc(b.db, 'room_steps', room.stream, 'seats', got.people[1].step!.seat)
+  await assert.rejects(updateDoc(step, { gesture: { ...wave, kind: 'unknown' } }), { code: 'permission-denied' })
+  await assert.rejects(updateDoc(step, { gesture: { ...wave, at: 0 } }), { code: 'permission-denied' })
   console.log('PASS: Live room create/join/walk verified')
 
   console.log('\nALL SPARK EMULATOR SMOKE CHECKS PASSED')

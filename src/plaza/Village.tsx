@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react'
 import {
   Footprints,
+  ArrowUpFromLine,
+  Smile,
+  Hand,
+  Music2,
+  PartyPopper,
   Gift,
   Map as MapIcon,
   Minus,
@@ -14,6 +19,7 @@ import { plotColor, type Stand, type Quality } from './model'
 import type { Room, Plaza } from './room'
 import type { VillageState, makeVillage } from './villageScene'
 import { Walker, front, type Pose } from './walk'
+import { activeGesture, type Move } from './actions'
 import { Specs } from './Offer'
 import './village.css'
 type Props = {
@@ -49,6 +55,7 @@ export default function Village({
   const [ready, setReady] = useState(false)
   const [inspect, setInspect] = useState('')
   const [directory, setDirectory] = useState(false)
+  const [actions, setActions] = useState(false)
   const crowded = room.people.length > 8
   useEffect(() => {
     const dialog = host.current!
@@ -59,6 +66,7 @@ export default function Village({
   useEffect(() => {
     if (start) {
       setDirectory(false)
+      setActions(false)
       setInspect('')
       setHint(false)
     }
@@ -89,6 +97,7 @@ export default function Village({
   const renderer = useRef<ReturnType<typeof makeVillage> | undefined>(undefined)
 
   function changeMap(value: boolean) {
+    setActions(false)
     setDirectory(false)
     setHint(false)
     if (value) setInspect('')
@@ -138,7 +147,7 @@ export default function Village({
       sending = true
       pending = undefined
       try {
-        const wrote = await api.walk(room.stream, x, z, heading)
+        const wrote = await api.walk(room.stream, x, z, heading, activeGesture(sim.gesture, Date.now()))
         if (!wrote) pending ??= { x, z, heading }
         else {
           setError(false)
@@ -204,6 +213,15 @@ export default function Village({
       renderer.current = undefined
     }
   }, [quality, room.theme, sim])
+  function performMove(kind: Move) {
+    const at = Date.now()
+    if (sim.map || sim.start || activeGesture(sim.gesture, at)?.kind === 'jump') return
+    sim.gesture = { kind, at }
+    sim.report({ ...sim.walker.pose }, false)
+    setActions(false)
+    setHint(false)
+    host.current?.querySelector('canvas')?.focus({ preventScroll: true })
+  }
   useEffect(() => {
     const root = host.current!
     const stop = () => sim.walker.stop()
@@ -222,6 +240,18 @@ export default function Village({
       )
         return
       const k = e.key.toLowerCase()
+      const action =
+        k === ' ' ? 'jump' : k === '1' ? 'wave' : k === '2' ? 'cheer' : k === '3' ? 'dance' : null
+      if (
+        action &&
+        !sim.map &&
+        !sim.start &&
+        !(k === ' ' && (e.target as Element)?.closest('button'))
+      ) {
+        e.preventDefault()
+        if (!e.repeat) performMove(action)
+        return
+      }
       if (k === 'shift') {
         sim.walker.keys.add(k)
         return
@@ -267,16 +297,18 @@ export default function Village({
       data-ready={ready}
       onCancel={(e) => {
         e.preventDefault()
-        if (directory) setDirectory(false)
+        if (actions) setActions(false)
+        else if (directory) setDirectory(false)
         else if (selected) setInspect('')
         else exit()
       }}
     >
       <canvas
         key={quality}
-        aria-label="Move with arrows or WASD. Hold Shift to walk slowly. Tap a path or drag to rotate."
+        aria-label="Move with arrows or WASD. Shift to walk, Space to jump, 1 to wave, 2 to cheer, 3 to dance. Tap a path or drag to rotate."
         tabIndex={0}
         onPointerDown={(e) => {
+          setActions(false)
           e.currentTarget.setPointerCapture(e.pointerId)
           touch.current = { x: e.clientX, y: e.clientY, origin: sim.yaw, id: e.pointerId, moved: false }
         }}
@@ -357,6 +389,7 @@ export default function Village({
           aria-label={'People and gifts, ' + room.people.length + ' in room'}
           onClick={() => {
             sim.walker.stop()
+            setActions(false)
             setDirectory(!directory)
             setInspect('')
             setHint(false)
@@ -420,6 +453,45 @@ export default function Village({
           <Footprints size={20} />
         </span>
       </button>
+      {ready && !map && !directory && !selected && !start && (
+        <div className="town-actions">
+          <button
+            aria-label="Gestures"
+            aria-expanded={actions}
+            title="Gestures"
+            onClick={() => {
+              setActions(!actions)
+              setHint(false)
+            }}
+          >
+            <Smile size={22} />
+          </button>
+          <button
+            aria-label="Jump"
+            aria-keyshortcuts="Space"
+            title="Jump (Space)"
+            onClick={() => performMove('jump')}
+          >
+            <ArrowUpFromLine size={22} />
+          </button>
+          {actions && (
+            <div role="group" aria-label="Gestures">
+              <button aria-keyshortcuts="1" onClick={() => performMove('wave')}>
+                <Hand size={17} />
+                Wave
+              </button>
+              <button aria-keyshortcuts="2" onClick={() => performMove('cheer')}>
+                <PartyPopper size={17} />
+                Cheer
+              </button>
+              <button aria-keyshortcuts="3" onClick={() => performMove('dance')}>
+                <Music2 size={17} />
+                Dance
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       <div className="town-lens">
         <button
           aria-label="Turn left"

@@ -7,6 +7,7 @@ import {
   sameCity,
 } from './constants'
 import { AppError } from './errors'
+import { activeGesture } from '../../plaza/actions'
 import { signalGroup } from './marketplace'
 import type { Store, Tx } from './store'
 import type {
@@ -932,6 +933,7 @@ export async function walk(
   x: number,
   z: number,
   heading: number,
+  gesture?: StepDoc['gesture'],
 ): Promise<boolean> {
   if (!uid || !stream) throw new AppError('Room unavailable')
   if (
@@ -956,7 +958,10 @@ export async function walk(
     return { seatId: seat.seat, roomCode: room.code, gap: seats.length > 8 ? 400 : 140 }
   })
   if (!authInfo) throw new AppError('Room unavailable')
+  const stamp = store.now()
+  const action = activeGesture(gesture, stamp)
   const step: StepDoc = {
+    ...(action && { gesture: action }),
     seat: authInfo.seatId,
     stream,
     roomCode: authInfo.roomCode,
@@ -964,7 +969,7 @@ export async function walk(
     x,
     z,
     heading,
-    stamp: store.now(),
+    stamp,
   }
   return store.upsertStep(stream, authInfo.seatId, step, authInfo.gap)
 }

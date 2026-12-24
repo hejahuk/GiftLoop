@@ -72,7 +72,7 @@ export class Motion {
         0,
         side * (0.17 + 0.04 * walk + 0.025 * breath),
       )
-      lower.rotation.x = -0.2 - 0.16 * walk - 0.64 * run - 0.13 * side * swing
+      lower.rotation.set(-0.2 - 0.16 * walk - 0.64 * run - 0.13 * side * swing, 0, 0)
       hand.rotation.x = 0.1 * side * weight
     }
   }

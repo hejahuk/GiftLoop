@@ -1,5 +1,6 @@
 import { allocate, discover, type Loop } from '../data/loops'
 import type { Profile, Listing } from '../data/types'
+import type { Gesture } from './actions'
 
 export const themes = {
   plaza: 'Riverside town',
@@ -8,7 +9,14 @@ export const themes = {
   party: 'Gift party',
 }
 export type Theme = keyof typeof themes
-export type Step = { seat: string; x: number; z: number; heading: number; stamp: number }
+export type Step = {
+  seat: string
+  x: number
+  z: number
+  heading: number
+  stamp: number
+  gesture?: Gesture
+}
 export type Stand = {
   plot?: number
   listing?: string

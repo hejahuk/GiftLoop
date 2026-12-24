@@ -231,6 +231,7 @@ export type RoomDoc = {
 }
 
 export type StepDoc = {
+  gesture?: import('../../plaza/actions').Gesture
   seat: string
   stream: string
   roomCode: string

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { makeAvatar } from './avatar'
 import { Motion } from './motion'
+import { activeGesture, jumpHeight, perform, type Gesture } from './actions'
 import { daylight } from './daylight'
 import { townFinishes } from './finishes'
 import { kit } from './kit'
@@ -27,6 +28,7 @@ export type VillageState = Playback & {
   yaw: number
   zoom: number
   focus: number
+  gesture?: Gesture
   report: (pose: Pose, walking: boolean) => void
   inspect: (index: number) => void
 }
@@ -301,7 +303,8 @@ export function makeVillage(
     const dt = Math.min(0.064, (now - last) / 1000)
     last = now
     const { walker, reduced, yaw, zoom } = state
-    const progress = state.start === undefined ? -1 : (Date.now() + state.offset - state.start) / 3000
+    const clock = Date.now()
+    const progress = state.start === undefined ? -1 : (clock + state.offset - state.start) / 3000
     const transferring = state.start !== undefined && progress >= -2 && progress < 1.69
     const overhead = state.map || transferring
     const t = reduced ? 0 : now / 1000
@@ -427,19 +430,25 @@ export function makeVillage(
       pose.motion.update(dt, travel, turn)
       const { x, z } = pose
       const y = bridgeHeight(x, z)
-      const visible = inView(x, z, 1.1)
+      const action = transferring
+        ? undefined
+        : activeGesture(mine ? state.gesture : walker.others.get(person.id)?.gesture, clock)
+      const age = action ? clock - action.at : 0
+      const height = action?.kind === 'jump' && !reduced ? jumpHeight(age / 1000) : 0
+      const visible = inView(x, z, 1.1 + height)
       const style = styles[(person.plot ?? i) % styles.length]
       if (mine) halo.position.set(x, y, z)
       if (visible && distant) {
-        style.smallActor.root.position.set(x, y, z)
+        style.smallActor.root.position.set(x, y + height, z)
         style.smallActor.root.rotation.y = pose.heading
         style.smallActor.draw()
       } else if (visible) {
         const { model, body, actor } = style
-        model.position.set(x, y, z)
+        model.position.set(x, y + height, z)
         body.rotation.y = pose.heading
         body.scale.setScalar(person.online === false ? 0.8 : 1)
         pose.motion.apply(style, t + (person.plot ?? i) * 1.73, reduced)
+        if (action) perform(style, action.kind, age, reduced)
         actor.draw()
         feet.root.position.set(x, y + 0.015, z)
         feet.draw()
@@ -451,7 +460,7 @@ export function makeVillage(
         pin.dataset.x = x.toFixed(2)
         pin.dataset.z = z.toFixed(2)
       }
-      label(names[i], x, y + 1.91, z, !overhead && visible && distance(pos, pose) < 11)
+      label(names[i], x, y + height + 1.91, z, !overhead && visible && distance(pos, pose) < 11)
       label(
         tags[i],
         stand.x,
