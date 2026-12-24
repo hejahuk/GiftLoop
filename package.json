@@ -18,8 +18,7 @@
     "android:apk": "tauri android build --apk --debug --target aarch64 --ci",
     "android:dev": "tauri android dev",
     "desktop:dev": "tauri dev",
-    "test:rooms": "playwright test -c playwright.rooms.config.ts",
-    "test:oauth": "playwright test -c playwright.oauth.config.ts"
+    "test:rooms": "playwright test -c playwright.rooms.config.ts"
   },
   "keywords": [],
   "author": "",

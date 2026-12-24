@@ -28,6 +28,12 @@ To run the end-to-end Auth + Firestore emulator smoke check:
 firebase emulators:exec --project giftloop-hejahuk --only auth,firestore "npx tsx scripts/verify-emulators.ts"
 ```
 
+The default Playwright configuration always uses the emulators. Start them for the demo project before running the browser checks.
+
+```sh
+firebase emulators:start --project demo-giftloop-e2e --only auth,firestore
+```
+
 ## Deploy
 
 ```sh

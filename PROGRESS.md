@@ -17,7 +17,7 @@ Next feature: Foundation safeguards and regression coverage.
 
 Feature: Phase 1 · Foundation<br>
 Status: COMPLETED<br>
-Files changed: src/App.tsx, main.tsx, styles.css, tokens.css, components/Common and Recovery, pages/Explore, data/config and supabase, migration 016, Vite and Playwright configs, tests, README<br>
+Files changed: src/App.tsx, main.tsx, styles.css, tokens.css, components/Common and Recovery, pages/Explore, data configuration and the former backend adapter, migration 016, Vite and Playwright configs, tests, README<br>
 Functionality implemented: Added a render fallback, reconnect notice, single-flight actions, keyboard skip link, secret checks, demo badge and lookup indexes. Portalled the wishlist tray outside the transformed page.<br>
 Tests performed: Production build, config and PostgreSQL tests, repeat drag/drop and keyboard, offline, viewport and console checks in Chrome.<br>
 Test results: Baseline journeys 50 passed and 2 failed at the moving drop target. All 8 repeated targeted checks passed after repair. Both new Node tests passed. Baseline simulated OAuth suite passed 7/7.<br>
@@ -28,8 +28,8 @@ Next feature: Account access and preferences.
 
 Feature: Phase 2 · Email accounts<br>
 Status: TESTING<br>
-Files changed: src/data/email, types and supabase, components/EmailAccess, Profile, App, styles, tests/oauth.spec.ts, README<br>
-Functionality implemented: Supabase password login, sign-up, verification, password recovery and session transitions.<br>
+Files changed: src/data/email, types and the former backend adapter, components/EmailAccess, Profile, App, styles, mocked browser sign-in tests, README<br>
+Functionality implemented: The former backend's password login, sign-up, verification, password recovery and session transitions.<br>
 Tests performed: Chrome SDK integration using simulated Auth responses for all three flows with expired codes, session checks and TypeScript.<br>
 Test results: 3/3 passed. Type check passed.<br>
 Known limitations: Live email and provider configuration have not been tested. Requires email code templates.<br>
@@ -107,9 +107,9 @@ Feature: Wrap up and push the current handover milestone<br>
 Status: COMPLETED<br>
 Files changed: PROGRESS.md, README.md, docs/PERFORMANCE.md, tests/journey.spec.ts<br>
 Functionality implemented: Preserved the upgrade commits on a separate GitHub branch. Updated setup and migration notes. Stopped feature development at the user's request.<br>
-Tests performed: Production build, npm test, npm run test:oauth, npm run test:e2e -- --workers=4 --fully-parallel, npm audit --omit=dev, git diff --check.<br>
+Tests performed: Production build, npm test, mocked OAuth checks, npm run test:e2e -- --workers=4 --fully-parallel, npm audit --omit=dev, git diff --check.<br>
 Test results: Build passed. All 85 Node and PostgreSQL tests, 10 simulated-provider checks and 66 browser journeys passed. The first full browser run found four ambiguous file-input selectors. Using the labeled controls fixed them. The complete rerun passed in 56.8 seconds. Production dependency audit reported zero known advisories.<br>
-Known limitations: Three.js emits a size warning for the lazy mascot chunk. MediaPipe writes CPU initialization diagnostics to the console. No live Supabase migration, hosted email, real iPhone or Android release verification. Remaining roadmap features are not included in this checkpoint.<br>
+Known limitations: Three.js emits a size warning for the lazy mascot chunk. MediaPipe writes CPU initialization diagnostics to the console. No the live backend at the time migration, hosted email, real iPhone or Android release verification. Remaining roadmap features are not included in this checkpoint.<br>
 Next feature: Paused after this checkpoint. See ROADMAP.md for the remaining work.
 
 ## Exchange plaza and visual redesign
@@ -127,9 +127,9 @@ Next feature: Server-authoritative live sessions and cross-device timing.
 
 Feature: Room lifecycle, exact gift preferences and timed transfer<br>
 Status: COMPLETED<br>
-Files changed: src/plaza, src/data, supabase/migrations/021_plaza.sql, Playwright configuration, session and room tests, README and architecture<br>
+Files changed: src/plaza, src/data, historical migration 021, Playwright configuration, session and room tests, README and architecture<br>
 Functionality implemented: Private and public rooms, invitations, projector, choices, host controls and migration, room history, server-side matching and confirmation, same-tab guest reload, synchronized reveal and optional audio and vibration.<br>
-Tests performed: Production build, npm test, test:oauth and test:e2e, targeted session storage checks.<br>
+Tests performed: Production build, npm test, mocked OAuth checks and test:e2e, targeted session storage checks.<br>
 Test results: Build passed, 88 unit and database tests passed, 10 simulated sign-in checks passed, 72 browser checks passed. An opt-in three-browser rehearsal is included for a configured server.<br>
 Known limitations: Up to eight seats including the host. Offers are room-only names. No camera mapping of physical screens or hardware tests. A lazy Three.js chunk exceeds the build warning threshold.<br>
 Next feature: Verify the configured deployment and stop at this checkpoint.
@@ -139,8 +139,8 @@ Next feature: Verify the configured deployment and stop at this checkpoint.
 Feature: Deploy and verify the live rooms checkpoint<br>
 Status: COMPLETED<br>
 Files changed: PROGRESS.md and the existing Sites deployment bundle<br>
-Functionality implemented: Released [PR #2](https://github.com/hejahuk/GiftLoop/pull/2) at de60b61 to the former GiftLoop site and applied migration 021. Both the Supabase and Android workflows succeeded.<br>
-Tests performed: Production build against hosted Supabase, followed by the same private three-guest test on the public URL. Checked the published script, My Items, the demo, the WebGL canvas and the live lobby.<br>
+Functionality implemented: Released [PR #2](https://github.com/hejahuk/GiftLoop/pull/2) at de60b61 to the former GiftLoop site and applied migration 021. Both the database and Android workflows succeeded.<br>
+Tests performed: Production build against the hosted backend at the time, followed by the same private three-guest test on the public URL. Checked the published script, My Items, the demo, the WebGL canvas and the live lobby.<br>
 Test results: Local production rehearsal passed in 30.2 seconds. Initial public checks saw stale assets and two lobby timeouts during rollout. After verifying the new bundle, two public rehearsals passed in 33.7 and 29.8 seconds. Separate browser contexts at 1366, 440 and 390 pixels joined, recovered a guest after reload, selected a three-person cycle, confirmed, revealed the expected gifts, reset and closed the room. Only the private rehearsal rooms were used.<br>
 Known limitations: The pre-join membership probes return a handled denial before the invite form. Rehearsals used Chrome with emulated phone sizes. Physical phones, QR camera scanning, audio synchrony, vibration and projection hardware remain unverified. The phone animation uses a shared time, without camera-based screen location.<br>
 Next feature: Paused at the requested push checkpoint.
@@ -149,7 +149,7 @@ Next feature: Paused at the requested push checkpoint.
 
 Feature: Live room gift details and connections to real marketplace listings<br>
 Status: COMPLETED<br>
-Files changed: supabase/migrations/022_village.sql, src/plaza, tests/rooms.test.ts, tests/shared-db.ts<br>
+Files changed: historical migration 022, src/plaza, tests/rooms.test.ts, tests/shared-db.ts<br>
 Functionality implemented: Share a current listing or submit room-only details and a JPEG preview. Optional profile photo sharing. Separate unanimous post-result reservation creates a real swap with chat and separate receipts. Room movement uses seat-scoped updates.<br>
 Tests performed: Six PostgreSQL integration tests, TypeScript compilation.<br>
 Test results: Passed, including authorization, changed offers, stale listings, a three-owner reservation and persistence after the host closes the room.<br>
@@ -186,15 +186,15 @@ Files changed: PROGRESS.md, README.md and the existing website deployment bundle
 Functionality implemented: Merged [PR #3](https://github.com/hejahuk/GiftLoop/pull/3) into main. Applied [migration 022](https://github.com/hejahuk/GiftLoop/actions/runs/51111740423) and published version 11 to the former GiftLoop site. My Items, Explore and Live lead to real rooms.<br>
 Tests performed: Compared the live script, stylesheet and village art against the configured production build. Verified the home screen and ran private three-guest exchanges on the public site at 1366, 440 and 390 pixels.<br>
 Test results: The first public invite timed out. Two subsequent full runs passed in 31.1 and 32.3 seconds. Each covered joining, a reload, seeing another guest move, inspecting a photo, description and condition, switching views, confirming a three-person loop, receiving the correct gift, resetting and closing the room. One run logged two rejected movement requests. The final run had no HTTP errors. No page exceptions occurred in either completed run.<br>
-Known limitations: Browser automation used Chrome with phone-sized viewports. Real device camera alignment, haptics and audio timing still need hardware testing. Supabase reported Google, email and guest sign-in enabled. Hosted callback tests handled simulated success and cancellation, with a missing default favicon on the standalone return page. The tests did not sign in to personal accounts. Hosting the exchange on the website supports a timed transfer even when cameras are unavailable.<br>
+Known limitations: Browser automation used Chrome with phone-sized viewports. Real device camera alignment, haptics and audio timing still need hardware testing. The former backend reported Google, email and guest sign-in enabled. Hosted callback tests handled simulated success and cancellation, with a missing default favicon on the standalone return page. The tests did not sign in to personal accounts. Hosting the exchange on the website supports a timed transfer even when cameras are unavailable.<br>
 Next feature: Verify that the Android package connects to the same backend.
 
 ## Android live configuration
 
-Feature: Use the website's Supabase project in the Android build<br>
+Feature: Configure the former website backend for the Android build<br>
 Status: COMPLETED<br>
 Files changed: README.md, PROGRESS.md and the two public GitHub Actions repository variables<br>
-Functionality implemented: The first successful Android retry had empty client configuration and embedded the offline catalog. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to the existing website's public client settings. Rebuilt main at 202e242 in [Android job 51113629473](https://github.com/hejahuk/GiftLoop/actions/runs/51113629473). Use this artifact or a newer configured build.<br>
+Functionality implemented: The first successful Android retry had empty client configuration and embedded the offline catalog. Set the previous backend's public client settings for the release. Rebuilt main at 202e242 in [Android job 51113629473](https://github.com/hejahuk/GiftLoop/actions/runs/51113629473).<br>
 Tests performed: Compared both inputs to the production client, checked the workflow's signing verification, downloaded the debug package, checked ZIP integrity and inspected the embedded bundle for native authentication and the village modules.<br>
 Test results: The build, signature and package checks passed. The configured APK contains the native auth chunk that was absent from the offline package. The Chrome tests above used this project's live database.<br>
 Known limitations: The ARM64 debug APK has not been run on a physical phone. Use a supported mobile browser to host camera alignment. The APK has no direct camera or vibration permission. Marketplace reservations and physical receipts were exercised against isolated PostgreSQL only.<br>
@@ -204,7 +204,7 @@ Next feature: Verify a browser-to-Android room and camera alignment with physica
 
 Feature: Seat capacity, movement and simultaneous exchange groups<br>
 Status: COMPLETED<br>
-Files changed: supabase/migrations/023_town.sql, src/plaza/client.ts, connection.ts, room.ts, tests/shared-db.ts and rooms.test.ts<br>
+Files changed: historical migration 023, src/plaza/client.ts, connection.ts, room.ts, tests/shared-db.ts and rooms.test.ts<br>
 Functionality implemented: Rooms support 2 to 100 members with distinct plots. The original assignment algorithm handles up to eight offers, and a bounded cycle search handles larger groups. A membership check protects batched movement reads. Older clients can keep using smaller rooms.<br>
 Tests performed: Isolated PostgreSQL migration, old and new client checks, seat limits and reuse, movement limits and access, ranked picks, confirmations, reservation consent and round start.<br>
 Test results: Nine room tests passed. The 100-seat test rejected guest 101, replaced a removed guest, and matched all participants in 25 independent groups of four. Rings of seven and eight passed and a nine-person ring was excluded.<br>
@@ -215,20 +215,20 @@ Next feature: Full-screen play and the larger map.
 
 Feature: Play on demand with connected streets and wildlife<br>
 Status: COMPLETED<br>
-Files changed: public/town.svg, public/oauth-callback.html, src/App.tsx, state.ts, design.css, Explore, GiftMascot, src/plaza, browser and walking tests, README and architecture notes<br>
+Files changed: public/town.svg, the former sign-in callback, src/App.tsx, state.ts, design.css, Explore, GiftMascot, src/plaza, browser and walking tests, README and architecture notes<br>
 Functionality implemented: Flat town illustration and Play controls in the marketplace, room roster and full-screen game. The town has a continuous perimeter road, nine districts, 100 market stalls, a canal and nine bridges. Birds, rabbits and ducks move around the streets and water. Shared meshes, distance-based detail and live roster updates reduce rendering work. The directory supports stall inspection and search. Room navigation preserves offers.<br>
 Tests performed: TypeScript and configured Vite build, Node and PostgreSQL tests, Playwright on mobile and desktop, 320, 390 and 1366 pixel screenshots, and a synthetic 100-person renderer test.<br>
 Test results: All 10,000 ordered stall routes passed along with the perimeter loop, wildlife motion and terrain checks. All 99 unit and database tests passed. The 11 SDK and application tests passed, including Play gating, 100 map markers, remote position updates, navigation, closing, reloading and resuming. All 74 original browser checks passed. At phone widths the initial map clipped the last number and the lobby wrapped Join. Both were corrected and checked again.<br>
 Known limitations: Screenshots and the full roster test used Chrome with emulated phone sizes. The direct link opens the web interface. A visitor must press Play to enter the town. Physical device performance remains unverified.<br>
-Next feature: Publish to the existing site and verify a private exchange against hosted Supabase.
+Next feature: Publish to the existing site and verify a private exchange against the hosted backend at the time.
 
 ## Configured town verification
 
-Feature: Check the regular room and Play against live Supabase<br>
+Feature: Check the regular room and Play against the live backend at the time<br>
 Status: COMPLETED<br>
 Files changed: tests/live-room.spec.ts and PROGRESS.md<br>
 Functionality implemented: The roster displays the recipient alongside the stall owner. Scope the private browser check to the owner so a matched name appears once.<br>
-Tests performed: Applied migration 023 via [GitHub Actions](https://github.com/hejahuk/GiftLoop/actions/runs/51231494679) after [PR #4](https://github.com/hejahuk/GiftLoop/pull/4) merged. Exercised the configured production client with three isolated guest sessions at 1366, 440 and 390 pixels.<br>
+Tests performed: Applied migration 023 via the deployment workflow after [PR #4](https://github.com/hejahuk/GiftLoop/pull/4) merged. Exercised the configured production client with three isolated guest sessions at 1366, 440 and 390 pixels.<br>
 Test results: The first run matched an owner's nickname on two rows after the last pick. The corrected check passed in 33.8 seconds, including join, reload, Play, visible remote movement, exit, a photo and description, map switching, three-way picks, confirmation, timed delivery, reset and closure.<br>
 Known limitations: This private rehearsal used three guests and room-only gifts. It left the real listing catalog unchanged.<br>
 Next feature: Verify the website deployment, movement in a larger group and the Android build.
