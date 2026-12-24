@@ -4,6 +4,19 @@ import { Scene, MeshStandardMaterial } from 'three'
 import { activeGesture, jumpHeight, perform } from '../src/plaza/actions'
 import { makeAvatar } from '../src/plaza/avatar'
 import { Motion } from '../src/plaza/motion'
+import { Walker } from '../src/plaza/walk'
+
+test('a late jump plays once on arrival even if another movement update follows', () => {
+  const walker = new Walker({ id: 'a', plot: 0, name: 'A', gift: '', wants: [] })
+  const at = Date.now()
+  const jump = { kind: 'jump', at } as const
+  const packet = { ...walker.pose, seat: 'b', stamp: at + 1200, gesture: jump }
+  walker.receive(packet, at + 1600)
+  walker.receive({ ...packet, stamp: at + 1500 }, at + 1850)
+  assert.deepEqual(walker.others.get('b')?.playback, { kind: 'jump', at: at + 1600 })
+  walker.receive({ ...packet, seat: 'c' }, at + 7000)
+  assert.equal(walker.others.get('c')?.playback, undefined)
+})
 
 test('jump pushes off, follows a gravity arc and ends at ground height', () => {
   assert.equal(jumpHeight(0.1), 0)

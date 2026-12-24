@@ -432,7 +432,7 @@ export function makeVillage(
       const y = bridgeHeight(x, z)
       const action = transferring
         ? undefined
-        : activeGesture(mine ? state.gesture : walker.others.get(person.id)?.gesture, clock)
+        : activeGesture(mine ? state.gesture : walker.others.get(person.id)?.playback, clock)
       const age = action ? clock - action.at : 0
       const height = action?.kind === 'jump' && !reduced ? jumpHeight(age / 1000) : 0
       const visible = inView(x, z, 1.1 + height)

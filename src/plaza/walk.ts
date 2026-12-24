@@ -1,4 +1,5 @@
 import type { Stand, Step } from './model'
+import { recentGesture, type Gesture } from './actions'
 export type Point = { x: number; z: number }
 export type Pose = Point & { heading: number }
 export const bounds = { x: 36, z: 32 }
@@ -200,12 +201,21 @@ export class Walker {
   keys = new Set<string>()
   pad: Point = { x: 0, z: 0 }
   path: Point[] = []
-  others = new Map<string, Step>()
+  others = new Map<string, Step & { playback?: Gesture }>()
+  private readonly joined = Date.now()
   constructor(self: Stand) {
     this.pose = spawn(self)
   }
-  receive(s: Step) {
-    if (s.stamp > (this.others.get(s.seat)?.stamp ?? 0) && clear(s.x, s.z)) this.others.set(s.seat, s)
+  receive(s: Step, now = Date.now()) {
+    const prev = this.others.get(s.seat)
+    if (!(s.stamp > (prev?.stamp ?? 0)) || !clear(s.x, s.z) || !Number.isFinite(s.heading)) return
+    const event = recentGesture(s.gesture, now)
+    // Repeated movement packets carry the same action. Play only the first
+    // observation, skipping old snapshots on join and reconnect.
+    if (event && event.at >= this.joined && event.at !== prev?.gesture?.at)
+      this.others.set(s.seat, { ...s, playback: { kind: event.kind, at: now } })
+    else if (prev?.playback && event) this.others.set(s.seat, { ...s, playback: prev.playback })
+    else this.others.set(s.seat, s)
   }
   stop() {
     this.vx = this.vz = 0

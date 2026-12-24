@@ -7,7 +7,7 @@ import {
   sameCity,
 } from './constants'
 import { AppError } from './errors'
-import { activeGesture } from '../../plaza/actions'
+import { recentGesture } from '../../plaza/actions'
 import { signalGroup } from './marketplace'
 import type { Store, Tx } from './store'
 import type {
@@ -959,7 +959,7 @@ export async function walk(
   })
   if (!authInfo) throw new AppError('Room unavailable')
   const stamp = store.now()
-  const action = activeGesture(gesture, stamp)
+  const action = recentGesture(gesture, stamp)
   const step: StepDoc = {
     ...(action && { gesture: action }),
     seat: authInfo.seatId,

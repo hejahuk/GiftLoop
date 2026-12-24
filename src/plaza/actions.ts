@@ -4,6 +4,13 @@ export const durations = { jump: 1000, wave: 1850, cheer: 2050, dance: 4000 }
 export type Move = keyof typeof durations
 export type Gesture = { kind: Move; at: number }
 
+// Room membership reads can outlast a jump. Keep its original timestamp as
+// the event ID on the wire, even if the local animation has already ended.
+export function recentGesture(action: Gesture | undefined, now: number) {
+  if (action && Object.hasOwn(durations, action.kind) && action.at <= now && now - action.at <= 4000)
+    return action
+}
+
 export function activeGesture(action: Gesture | undefined, now: number) {
   if (action && Object.hasOwn(durations, action.kind)) {
     const age = now - action.at

@@ -19,7 +19,7 @@ import { plotColor, type Stand, type Quality } from './model'
 import type { Room, Plaza } from './room'
 import type { VillageState, makeVillage } from './villageScene'
 import { Walker, front, type Pose } from './walk'
-import { activeGesture, type Move } from './actions'
+import { activeGesture, recentGesture, type Move } from './actions'
 import { Specs } from './Offer'
 import './village.css'
 type Props = {
@@ -147,7 +147,7 @@ export default function Village({
       sending = true
       pending = undefined
       try {
-        const wrote = await api.walk(room.stream, x, z, heading, activeGesture(sim.gesture, Date.now()))
+        const wrote = await api.walk(room.stream, x, z, heading, recentGesture(sim.gesture, Date.now()))
         if (!wrote) pending ??= { x, z, heading }
         else {
           setError(false)
