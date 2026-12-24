@@ -1,6 +1,8 @@
 # GiftLoop architecture and baseline audit
 
-> **Note:** The backend has been migrated from Supabase PostgreSQL/RPCs to **Firebase** (Cloud Functions v2 in TypeScript + Cloud Firestore + Firebase Auth + Firebase Storage). See [FIREBASE.md](FIREBASE.md) for the current backend architecture, Firestore/Storage rules, and local emulator instructions. The sections below retain the baseline domain design notes for reference.
+The active app uses Firebase Auth and client-side Firestore transactions governed by Firestore rules. Photos are stored in restricted Firestore documents. See [Firebase setup](FIREBASE.md) for the hosting target and emulator checks.
+
+The remaining sections document the historical backend and are reference material.
 
 ## Data and trust
 

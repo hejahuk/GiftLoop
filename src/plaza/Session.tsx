@@ -16,7 +16,7 @@ function Invite({ room }: { room: Room }) {
   const [copied, setCopied] = useState('')
   const url = new URL(
     '#live/' + room.code,
-    '__TAURI_INTERNALS__' in window ? 'https://giftloop-swap.tiledrook8.chatgpt.site/' : location.href,
+    '__TAURI_INTERNALS__' in window ? 'https://giftloop-hejahuk.web.app/' : location.href,
   ).href
   return (
     <div className="invite">
