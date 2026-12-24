@@ -46,12 +46,31 @@ export function buildTown(
     party = theme === 'party'
   const green = snow ? '#e1f4ff' : party ? '#fff3d7' : '#ffffff',
     turf = snow ? '#bedae7' : '#99ac89'
-  const path = snow ? '#eff6ff' : '#fffaef'
+  const path = snow ? '#eff6ff' : '#f5f3ef'
   const earth = group(scene)
   const occluders: T.Group[] = []
   const sails: T.Group[] = []
   for (const { x, z } of plots) finishes.shade(x, z, 1.75, 1.04)
-  box(earth, '#46c3dc', 5.5, -0.34, 0, 3.4, 0.22, 94, 0)
+  // Vertex tints keep the shallows visible on Low without another texture.
+  const canalWidth = 3.4
+  const canal = new T.PlaneGeometry(canalWidth, 94, 8)
+  const deep = new T.Color(snow ? '#38899c' : '#318b92')
+  const shallow = new T.Color(snow ? '#74c4ce' : '#6cbcad')
+  const tint = new T.Color()
+  const vertices = canal.attributes.position
+  const tints = new T.Float32BufferAttribute(new Float32Array(vertices.count * 3), 3)
+  for (let i = 0; i < vertices.count; i++) {
+    const edge = (Math.abs(vertices.getX(i)) / (canalWidth / 2)) ** 2
+    tint.copy(deep).lerp(shallow, edge)
+    tints.setXYZ(i, tint.r, tint.g, tint.b)
+  }
+  canal.setAttribute('color', tints)
+  const water = new T.Mesh(canal, surface)
+  water.name = 'Canal water'
+  water.rotation.x = -PI / 2
+  water.position.set(5.5, -0.23, 0)
+  water.receiveShadow = true
+  scene.add(water)
   for (const side of [-1, 1]) {
     const breadth = side < 0 ? 52 : 42,
       edge = 5.5 + side * 1.32
@@ -239,7 +258,7 @@ export function buildTown(
   ring(earth, '#dcac70', 0, -0.02, 0, 2.95, 0.042)
   disc(earth, '#d99b7c', 0, 0.16, 0, 1.38, 0.355, 1.46, 32)
   disc(earth, white, 0, 0.347, 0, 1.48, 0.18, 1.49)
-  disc(earth, '#3cd3e7', 0, 0.439, 0, 1.36, 0.03)
+  disc(earth, '#53bec5', 0, 0.439, 0, 1.36, 0.03)
   ring(earth, stone, 0, 0.434, 0, 1.419, 0.075)
   disc(earth, '#8d78de', 0, 0.674, 0, 0.6, 0.47, 0.72)
   disc(earth, white, 0, 0.967, 0, 0.736, 0.15)
@@ -263,7 +282,7 @@ export function buildTown(
   for (let j = 0; j < 160; j++)
     box(
       ripples,
-      '#aaf4ff',
+      '#9bd6d9',
       5.5 + cos(j * 2.45) * 1,
       -0.211,
       j * 0.42 - 34,

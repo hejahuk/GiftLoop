@@ -54,6 +54,13 @@ test('town batches preserve wood and cloth UVs, and every street uses the same p
     dispose() {},
   }
   const { occluders } = buildTown(scene, base, 'plaza', false, finishes)
+  const water = scene.getObjectByName('Canal water')
+  assert.ok(water instanceof T.Mesh && water.geometry instanceof T.PlaneGeometry)
+  assert.ok(water.receiveShadow && !water.castShadow)
+  const waterTint = water.geometry.getAttribute('color')
+  const middle = water.geometry.parameters.widthSegments / 2
+  assert.ok(waterTint.getY(0) > waterTint.getY(middle), 'the water is lighter at the banks')
+
   const streets: T.Mesh[] = []
   scene.traverse((mesh) => {
     if (!(mesh instanceof T.Mesh)) return
