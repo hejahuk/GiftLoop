@@ -50,16 +50,17 @@ export function daylight(renderer: T.WebGLRenderer, scene: T.Scene, theme: Theme
   scene.fog = fog
   scene.background = horizon
   renderer.toneMapping = T.NeutralToneMapping
-  const direction = new T.Vector3(-11, 11, 6).normalize()
-  const sun = new T.DirectionalLight(winter ? 0xfff2e4 : party ? 0xffddbb : 0xffe5c4, 2.8)
+  const direction = new T.Vector3(11, 12, 4).normalize()
+  const sun = new T.DirectionalLight(winter ? 0xfff2e4 : party ? 0xffddbb : 0xffead0, 3.05)
   scene.add(sun, sun.target)
   const sky =
     !low && renderer.extensions.has('EXT_color_buffer_float')
       ? skyLight(direction, ground, horizon, sun.color)
       : null
-  const fill = sky ? null : new T.HemisphereLight(horizon, ground, 2)
+  const fill = sky ? null : new T.HemisphereLight(horizon, ground, 1.55)
   if (fill) scene.add(fill)
   scene.environment = sky
+  scene.environmentIntensity = 0.76
 
   renderer.shadowMap.enabled = sun.castShadow = !low
   renderer.shadowMap.type = T.PCFShadowMap
@@ -76,7 +77,7 @@ export function daylight(renderer: T.WebGLRenderer, scene: T.Scene, theme: Theme
     far: 72,
   })
   shadow.camera.updateProjectionMatrix()
-  shadow.radius = high ? 3.4 : 1.6
+  shadow.radius = high ? 1.8 : 1.2
   shadow.bias = -0.00018
   shadow.normalBias = high ? 0.024 : 0.032
 
@@ -95,7 +96,7 @@ export function daylight(renderer: T.WebGLRenderer, scene: T.Scene, theme: Theme
     sun.position.copy(target).addScaledVector(direction, 36)
     // Skip the overhead shadow pass without changing the shader variant.
     shadow.autoUpdate = !overhead || !shadow.map
-    shadow.intensity = overhead ? 0 : 0.9
+    shadow.intensity = overhead ? 0 : 0.98
   }
   return {
     fog,

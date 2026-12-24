@@ -4,6 +4,28 @@ import { QRCodeSVG } from 'qrcode.react'
 import { marker } from '../src/plaza/screenMap'
 import { test, expect } from '@playwright/test'
 
+test('the Play camera keeps the runner visible when leaving the fountain', async ({ page }) => {
+  await page.goto('/#items')
+  await page.locator('.play-town').first().click()
+  const village = page.locator('.village[data-ready=true]')
+  await village.locator('canvas').focus()
+  await page.keyboard.down('a')
+  try {
+    const visible = await village.evaluate(async (host) => {
+      const pin = host.querySelector<HTMLElement>('.mini-pin.mine')!
+      const label = host.querySelector<HTMLElement>('.walker-name')!
+      while (Number(pin.dataset.x) > -5.6) {
+        await new Promise(requestAnimationFrame)
+        if (label.hidden || label.getBoundingClientRect().left < 0) return false
+      }
+      return Number(pin.dataset.x) <= -5.6
+    })
+    expect(visible).toBe(true)
+  } finally {
+    await page.keyboard.up('a')
+  }
+})
+
 test('town surfaces load local colour, normal and roughness maps, with colour only on Low', async ({
   page,
 }) => {

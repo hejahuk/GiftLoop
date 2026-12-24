@@ -299,13 +299,17 @@ export function makeVillage(
     }
     walking = moved
     const pos = walker.pose
-    const pull =
-      (Math.max(0, 1 - Math.hypot(pos.x, pos.z) / 7) * Math.min(0.85, camera.aspect * 1.85)) / zoom
-    target.set(pos.x * (1 - pull), 0.84, pos.z * (1 - pull))
-    let reach = (camera.aspect < 0.75 ? 18.4 : camera.aspect < 1.12 ? 16.4 : 14.5) / zoom
-    let tilt = 0.685
     const sx = sin(yaw),
       cz = cos(yaw)
+    // Frame the market behind the fountain, easing back to follow on the way out.
+    const plaza = 1 - T.MathUtils.smoothstep(Math.hypot(pos.x, pos.z), 3.5, 6.35)
+    const wide = T.MathUtils.smoothstep(camera.aspect, 0.5, 1.5)
+    const pull = (plaza * Math.min(0.84, camera.aspect * 1.16)) / Math.max(1, zoom ** 1.5)
+    const lead = 1.65 * (1 - T.MathUtils.smoothstep(pos.x * sx + pos.z * cz, 1, 4))
+    target.set(pos.x, 0.84, pos.z).lerp(point.set(-sx * lead, 0.84, -cz * lead), pull)
+    let reach =
+      ((camera.aspect < 0.75 ? 18.4 : camera.aspect < 1.12 ? 16.4 : 14.5) + plaza * wide * 0.7) / zoom
+    let tilt = 0.685 - plaza * wide * 0.085
     if (overhead) {
       routeBounds.makeEmpty()
       for (const id of routes.keys()) {
@@ -361,7 +365,8 @@ export function makeVillage(
       return depth > near && depth < limit && Math.abs(dx * cz - dz * sx) < radius
     }
     for (const mesh of batches.values()) mesh.count = 0
-    animate(t)
+    // Park the birds clear of the gift's face when motion is disabled.
+    animate(reduced ? 0.9 : t)
     for (const obj of scenery) {
       const { x, z } = obj.root.position
       if (inView(x, z, 4.5) && !hidesPlayer(x, z, obj.root.userData.radius ?? 1.95, 5, -0.42))

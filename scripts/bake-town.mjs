@@ -38,7 +38,7 @@ function stone(u, v, n, grain) {
   const j = (row + 14) % 14
   const offset = 0.5 * (j % 2) + 0.28 * hash(1, j)
   const i = floor(x * 10 + offset + 0.5)
-  const edge = (k) => k + 0.22 * (hash((k + 10) % 10, j) - 0.5)
+  const edge = (k) => k + 0.34 * (hash((k + 10) % 10, j) - 0.5)
   const point = x * 10 + offset + 0.5
   const a = point < edge(i) ? i - 1 : point >= edge(i + 1) ? i + 1 : i
   const t = x * 10 + offset + 0.5 - edge(a)
@@ -48,13 +48,13 @@ function stone(u, v, n, grain) {
   const seed = hash((a + 10) % 10, j)
   const bevel = fade(d, 0.001, 0.01 + 0.005 * seed)
   const warm = hash(j + 7, (a + 10) % 10) - 0.5
-  const base = 181 + 44 * seed + 14 * noise(u, v, 5) + 24 * n
-  const light = mix(139, base, fade(d, 0.001, 0.006)) + grain * 20
+  const base = 168 + 56 * seed + 18 * noise(u, v, 5) + 28 * n
+  const light = mix(108, base, fade(d, 0.001, 0.005)) + grain * 22
   const top = fade(d, 0, 0.008)
   return [
-    light + top * (14 + warm * 21),
+    light + top * (10 + warm * 18),
     light + top * 3,
-    light - 8 - top * (13 + warm * 25),
+    light - 6 - top * (10 + warm * 19),
     bevel * (2.1 + 0.5 * seed) + n * 0.46 + grain * 0.22,
     0.96 - top * (0.16 + seed * 0.13) + 0.12 * n,
   ]
@@ -102,9 +102,9 @@ function tiles(u, v, n, grain) {
   const dx = abs(fract(x) - 0.5) * 2
   const y = fract(v * 8)
   const seed = hash(floor(x) % 8, row)
-  const lip = fade(y, 0.015, 0.16)
-  const pitch = (1 - dx ** 4) * lip
-  const shade = 154 + 56 * pitch + 38 * seed + 13 * n + grain * 14 + 17 * y
+  const lip = fade(y, 0.84, 0.98)
+  const pitch = (1 - dx ** 8) * (1 - lip)
+  const shade = 124 + 76 * pitch + 40 * seed + 20 * n + grain * 21 + 18 * y
   return [shade + 4, shade, shade - 3, 1.9 * pitch + 1.7 * y + n * 0.13, 0.84 - pitch * 0.13 + n * 0.12]
 }
 

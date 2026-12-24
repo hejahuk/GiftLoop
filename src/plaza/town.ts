@@ -38,13 +38,13 @@ export function buildTown(
   low: boolean,
   finishes: TownFinishes,
 ) {
-  const { group, box, timber, disc, ball, ring, shape, bake, gift, tube, white, pink, gold } = townKit(
+  const { group, box, timber, disc, ball, shape, bake, gift, tube, white, pink, gold } = townKit(
     surface,
     finishes,
   )
   const snow = theme === 'winter',
     party = theme === 'party'
-  const green = snow ? '#e1f4ff' : party ? '#fff3d7' : '#ffffff',
+  const green = snow ? '#e1f4ff' : party ? '#fff3d7' : '#f0ddbc',
     turf = snow ? '#bedae7' : '#99ac89'
   const path = snow ? '#eff6ff' : '#f5f3ef'
   const earth = group(scene)
@@ -222,7 +222,8 @@ export function buildTown(
     1.85,
   )
   for (const z of bridges) {
-    if (Math.abs(z) < 9)
+    const nearPlaza = Math.abs(z) < 9
+    if (nearPlaza)
       lane(
         [
           [7.6, z],
@@ -235,7 +236,7 @@ export function buildTown(
       const x = j * 0.313
       timber(
         crossing,
-        j % 2 ? '#bd865b' : '#d99e70',
+        j % 2 ? '#b98660' : '#ca966d',
         x,
         bridgeHeight(5.5 + x, z) - 0.075,
         0,
@@ -247,36 +248,69 @@ export function buildTown(
     }
     for (const side of [-1, 1]) {
       for (const x of [-1.72, -0.86, 0, 0.86, 1.72]) {
-        timber(crossing, wood, x, 0.25, side * 1.19, 0.118, 0.66, 0.118, 0)
-        disc(crossing, gold, x, 0.612, side * 1.19, 0.053, 0.11, 0.105, 6)
+        const rise = bridgeHeight(5.5 + x, z)
+        timber(crossing, wood, x, 0.25 + rise, side * 1.19, 0.118, 0.66, 0.118, 0)
+        timber(crossing, bark, x, 0.6 + rise, side * 1.19, 0.155, 0.08, 0.155, 0)
+        if (x === 1.72) continue
+        const delta = bridgeHeight(5.5 + x + 0.86, z) - rise
+        const y = rise + delta / 2
+        const angle = Math.atan2(delta, 0.86)
+        timber(
+          crossing,
+          '#936041',
+          x + 0.43,
+          y + 0.5,
+          side * 1.19,
+          0.87,
+          0.108,
+          0.116,
+          nearPlaza ? 0.018 : 0,
+        ).rotation.z = angle
+        timber(crossing, '#694331', x + 0.43, y, side * 1.04, 0.87, 0.04, 0.21, 0).rotation.z = angle
       }
-      timber(crossing, wood, 0, 0.53, side * 1.19, 3.68, 0.11, 0.116, 0.025)
     }
   }
   finishes.shade(0, 0, 2.17)
+  box(earth, path, 0, -0.065, -3.1, 4.6, 0.08, 1.8, 0).material = finishes.street
   disc(earth, path, 0, -0.043, 0, 3.19, 0.06, 3.19, 48).material = finishes.street
-  ring(earth, '#dcac70', 0, -0.02, 0, 2.95, 0.042)
-  disc(earth, '#d99b7c', 0, 0.16, 0, 1.38, 0.355, 1.46, 32)
-  disc(earth, white, 0, 0.347, 0, 1.48, 0.18, 1.49)
-  disc(earth, '#53bec5', 0, 0.439, 0, 1.36, 0.03)
-  ring(earth, stone, 0, 0.434, 0, 1.419, 0.075)
-  disc(earth, '#8d78de', 0, 0.674, 0, 0.6, 0.47, 0.72)
-  disc(earth, white, 0, 0.967, 0, 0.736, 0.15)
+  disc(earth, '#968675', 0, 0.047, 0, 1.47, 0.12, 1.52, 48)
+  disc(earth, '#c1b29d', 0, 0.2, 0, 1.422, 0.22, 1.44, 48)
+  disc(earth, '#807460', 0, 0.316, 0, 1.45, 0.07, 1.43, 48)
+  // A bevel catches the sun along each limestone coping block.
+  const half = PI / 24 - 0.016
+  const block = new T.Shape()
+    .absarc(0, 0, 1.48, -half, half, false)
+    .absarc(0, 0, 1.31, half, -half, true)
+    .closePath()
+  const caps = ['#ded2ba', '#c8bca7', '#d6cab6', '#e8dbc4', '#cebea4']
+  const cap = new T.ExtrudeGeometry(block, {
+    depth: 0.116,
+    bevelSegments: 1,
+    bevelThickness: 0.015,
+    bevelSize: 0.014,
+    curveSegments: 1,
+  }).rotateX(-PI / 2)
+  for (let i = 0; i < 24; i++) {
+    shape(earth, cap.clone(), caps[i % caps.length], 0, 0.352, 0).rotation.y = (i * PI) / 12
+  }
+  disc(earth, '#549ca7', 0, 0.406, 0, 1.34, 0.03, 1.34, 48)
+  disc(earth, '#988672', 0, 0.674, 0, 0.55, 0.51, 0.66)
+  disc(earth, '#cfbda0', 0, 0.967, 0, 0.68, 0.15)
   for (let j = 0; j < 8; j++) {
     const a = (j * PI) / 4
     tube(
       earth,
-      '#75e8fa',
+      '#a5dce3',
       new T.QuadraticBezierCurve3(
         new T.Vector3(0, 0.91, 0),
         new T.Vector3(0.95 * sin(a), 1.58, 0.95 * cos(a)),
-        new T.Vector3(1.16 * sin(a), 0.44, 1.16 * cos(a)),
+        new T.Vector3(1.16 * sin(a), 0.41, 1.16 * cos(a)),
       ),
-      0.04,
+      0.024,
     )
   }
   const statue = group(scene, 0, 1.13, 0)
-  gift(statue, 0, 0, 0, 1.18, pink, gold, true)
+  gift(statue, 0, 0, 0, 1.18, '#ec4143', '#ffc342', true)
   bake(statue)
   const ripples = group(scene)
   for (let j = 0; j < 160; j++)
@@ -293,13 +327,15 @@ export function buildTown(
     )
   bake(ripples)
   const designs = new Map<number, T.Group>()
+  const roofColors =
+    theme === 'plaza' ? ['#cd704b', '#b96345', '#d47a50', '#b85d3c', '#d76a40', '#475775'] : roofs
   function cottage(x: number, z: number, index: number, yaw = 0, large = false) {
     const key = large ? 6 : index % 6
     let h = designs.get(key)?.clone()
     if (!h) {
       h = group(scene)
       const body = walls[index % walls.length],
-        roof = snow ? white : roofs[index % roofs.length],
+        roof = snow ? white : roofColors[index % roofColors.length],
         height = large ? 4.18 : 2.62 + (index % 3) * 0.26,
         paint = roofs[(index + 2) % roofs.length]
       box(h, body, 0, height * 0.5, 0, 3.34, height, 2.78, 0)
@@ -307,6 +343,7 @@ export function buildTown(
       for (let j = -3; j <= 3; j++)
         box(h, j % 2 ? '#c1b5a3' : '#b3a48e', j * 0.49, 0.18, 1.45, 0.47, 0.32, 0.06, 0)
       timber(h, bark, 0, height - 0.14, 0, 3.52, 0.16, 2.9, 0)
+      box(h, '#674336', 0, height - 0.23, 0, 3.4, 0.12, 2.89, 0)
       timber(h, bark, 0, 0.39, 0, 3.51, 0.095, 2.95, 0)
       const peak = shape(h, new T.CylinderGeometry(1.83, 1.83, 3.28, 3), body, 0, height - 0.596, 0)
       peak.rotation.set(0, 0, PI / 2)
@@ -326,6 +363,8 @@ export function buildTown(
         const slope = box(h, roof, 0, height + 0.469, side * 0.782, 3.84, 0.258, 2.029, 0)
         slope.rotation.x = side * 0.633
         slope.material = finishes.roof
+        const uv = slope.geometry.attributes.uv
+        for (let j = 0; j < uv.count; j++) uv.setX(j, uv.getX(j) * 1.75)
         if (side < 0) slope.rotateY(PI)
         timber(h, bark, 0, height - 0.124, side * 1.617, 3.936, 0.125, 0.145, 0)
         for (let j = -3; j <= 3; j++)
@@ -376,6 +415,9 @@ export function buildTown(
           for (const side of [-1, 1]) {
             const cap = box(dormer, roof, side * 0.314, 0.87, -0.426, 0.899, 0.112, 1.21, 0)
             cap.material = finishes.roof
+            const tile = cap.geometry.attributes.uv
+            for (let j = 0; j < tile.count; j++)
+              tile.setXY(j, tile.getY(j) * 0.55, side * tile.getX(j) * 0.45)
             cap.rotation.z = -side * 0.722
             timber(dormer, bark, side * 0.308, 0.801, 0.163, 0.866, 0.081, 0.074, 0).rotation.z =
               -side * 0.722
@@ -561,8 +603,8 @@ export function buildTown(
 
 // Gravity bows the sheet between its supports. Measure the weave along the curve.
 function awning(width: number, hem: boolean) {
-  const columns = hem ? 6 : 1
-  const rows = hem ? 1 : 6
+  const columns = hem ? 6 : 2
+  const rows = hem ? 1 : 5
   const sheet = new T.PlaneGeometry(width, 1, columns, rows)
   const { position, uv } = sheet.attributes
   let length = 0
@@ -573,12 +615,16 @@ function awning(width: number, hem: boolean) {
     if (row && !hem) length += Math.hypot(1.65 / rows, y - position.getY((row - 1) * (columns + 1)))
     for (let column = 0; column <= columns; column++) {
       const i = row * (columns + 1) + column
-      const drop = t * (0.142 + 0.119 * sin((PI * column) / columns))
+      const drop = t * (0.118 + 0.146 * sin((PI * column) / columns))
       position.setXYZ(i, position.getX(i), hem ? 2.25 - drop : y, z)
       uv.setY(i, -(hem ? drop : length) / width)
     }
   }
   sheet.computeVertexNormals()
+  // Soft ridges at the stitched edges of each stripe, including on Low.
+  const normal = sheet.attributes.normal
+  for (let i = 0; i < normal.count; i++) normal.setX(i, (uv.getX(i) - 0.5) * 0.38)
+  sheet.normalizeNormals()
   return sheet
 }
 
@@ -592,27 +638,30 @@ export function stall(
   const { x, z } = plots[plot]
   const shop = group(scene, x, 0, z)
   const accent = [
-    '#d16655',
-    '#517ac4',
-    '#46a585',
-    '#df8945',
+    '#c64936',
+    '#416da9',
+    '#428e60',
+    '#dc792e',
     '#5588b3',
     '#a878c9',
     '#57a874',
     '#d6717c',
   ][plot % 8]
-  timber(shop, wood, 0, 0.449, 0, 2.016, 0.865, 1.02, 0)
-  for (let n = -3; n <= 3; n++) timber(shop, '#e6a362', n * 0.271, 0.456, 0.532, 0.242, 0.771, 0.039, 0)
-  for (const y of [0.144, 0.793]) timber(shop, bark, 0, y, 0.559, 2.066, 0.1, 0.062, 0)
+  timber(shop, '#683c2d', 0, 0.449, 0, 2.016, 0.865, 1.02, 0)
+  for (let n = -3; n <= 3; n++)
+    timber(shop, n % 2 ? '#c28150' : '#ab6a43', n * 0.271, 0.456, 0.532, 0.252, 0.771, 0.039, 0)
+  for (const y of [0.144, 0.793]) timber(shop, bark, 0, y, 0.569, 2.066, 0.1, 0.096, 0)
+  timber(shop, '#593022', 0, 0.848, 0.605, 2.18, 0.055, 0.152, 0)
   for (let j = 0; j < 4; j++)
-    timber(shop, j % 2 ? '#edba80' : '#ffce8e', 0, 0.94, j * 0.336 - 0.43, 2.296, 0.136, 0.329, 0)
+    timber(shop, j === 3 ? '#e6af74' : '#bd875a', 0, 0.94, j * 0.336 - 0.43, 2.296, 0.136, 0.329, 0)
   for (const side of [-1, 1]) {
     const x = side * 1.02
     timber(shop, bark, x, 1.27, -0.734, 0.117, 2.64, 0.123, 0)
     timber(shop, wood, x, 1.09, 0.69, 0.102, 2.23, 0.102, 0)
     timber(shop, wood, x, 2.278, 0.02, 0.076, 0.084, 1.615, 0).rotation.x = 0.28
     timber(shop, bark, x, 1.906, 0.405, 0.082, 0.756, 0.082, 0).rotation.x = -0.72
-    timber(shop, wood, side * 0.475, 0.466, 0.58, 0.086, 1.116, 0.045, 0).rotation.z = side * 1.04
+    timber(shop, bark, x, 0.146, 0.69, 0.16, 0.284, 0.16, 0)
+    timber(shop, '#d49a60', side * 0.475, 0.466, 0.58, 0.086, 1.116, 0.045, 0).rotation.z = side * 1.04
   }
   timber(shop, wood, 0, 2.602, -0.762, 2.586, 0.089, 0.109, 0)
   timber(shop, bark, 0, 2.195, 0.777, 2.586, 0.104, 0.108, 0)
@@ -623,12 +672,21 @@ export function stall(
     for (const cloth of [canopy, fringe])
       shape(shop, cloth, c, j * 0.357, 0, 0).material = finishes.cloth
   }
+  const produce = [
+    ['#ffad31', '#f68021'],
+    ['#a6c643', '#7fa233'],
+    ['#e54437', '#af2232'],
+  ]
+  // Bring the display forward so it clears the hem in the walking view.
+  const front = 0.39
   for (const j of [-1, 0, 1]) {
     const x = j * 0.622
-    disc(shop, '#bd8053', x, 1.131, 0.133, 0.292, 0.238, 0.212, 10)
+    const fruitColors = produce[(plot + j + 1) % 3]
+    disc(shop, '#78452c', x, 1.012, front, 0.257, 0.009, 0.257, 10)
+    disc(shop, '#bd8053', x, 1.131, front, 0.292, 0.238, 0.212, 10)
     for (const y of [1.103, 1.24]) {
       const r = y > 1.2 ? 0.306 : 0.262
-      disc(shop, '#714129', x, y, 0.133, r, 0.037, r, 10)
+      disc(shop, '#714129', x, y, front, r, 0.037, r, 10)
     }
     for (let k = 0; k < 7; k++) {
       const a = (k * PI) / 3,
@@ -636,14 +694,14 @@ export function stall(
       const fruit = shape(
         shop,
         new T.IcosahedronGeometry(0.102),
-        ['#ff9a27', '#93bc42', '#dd3d40'][(plot + j + 1) % 3],
+        fruitColors[k % 2],
         x + cos(a) * r,
         k === 6 ? 1.418 : 1.293,
-        0.133 + sin(a) * r,
+        front + sin(a) * r,
       )
       fruit.scale.y = k % 2 ? 1.12 : 0.93
     }
-    shape(shop, new T.OctahedronGeometry(0.07), '#488344', x + 0.045, 1.523, 0.13).scale.set(
+    shape(shop, new T.OctahedronGeometry(0.07), '#488344', x + 0.045, 1.523, front).scale.set(
       1,
       0.35,
       0.56,
