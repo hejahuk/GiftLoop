@@ -22,10 +22,23 @@ export function growTree(
     : amber
       ? ['#9a421f', '#cf5c21', '#ef8831', '#ffb438', '#ffda68']
       : pine
-        ? ['#164d44', '#1d604d', '#267457', '#36885e', '#55a069']
+        ? ['#203e2e', '#315b3e', '#497345', '#5e8a4f', '#83a259']
         : key === 3
-          ? ['#1e5039', '#26683d', '#368548', '#64a34d', '#94bc57']
-          : ['#435b28', '#567633', '#6b9239', '#8db547', '#bed768']
+          ? ['#284c30', '#426936', '#597e39', '#7da045', '#a7bd60']
+          : ['#43572d', '#596f31', '#758e37', '#91a949', '#b0c665']
+
+  // Two folded triangles per leaf leave room for a dense silhouette in the same batch.
+  const blade = new T.PlaneGeometry()
+  blade.setAttribute(
+    'position',
+    new T.Float32BufferAttribute([-1, 0, 0, 0, 0.25, -1, 0, 0.25, 1, 1, 0, 0], 3),
+  )
+  blade.computeVertexNormals()
+  function addLeaf(parent: T.Mesh, tone: number, angle: number, radius: number, y: number) {
+    const leaf = shape(parent, blade, palette[tone], radius * cos(angle), y, radius * sin(angle))
+    leaf.scale.set(pine ? 0.32 : 0.29, 0.16, pine ? 0.085 : 0.18)
+    leaf.rotation.set(0, -angle, pine ? -0.69 : -0.28 + 0.4 * sin(3 * angle))
+  }
 
   function limb(a: T.Vector3, b: T.Vector3, base: number, tip: number) {
     const mid = a.clone().lerp(b, 0.5)
@@ -49,12 +62,12 @@ export function growTree(
   }
 
   if (pine) {
-    const layers = low ? 4 : 5
+    const layers = snow ? (low ? 4 : 5) : low ? 5 : 7
     for (let i = 0; i < layers; i++) {
       const t = i / (layers - 1)
-      const radius = 1.1 - 0.61 * t
-      const height = 1.16 - 0.19 * t
-      const y = 0.92 + 1.78 * t
+      const radius = 1.04 - 0.71 * t
+      const height = 1.05 - 0.25 * t
+      const y = 0.79 + 2.08 * t
       const sides = low ? (i < 2 ? 10 : 8) : 20 - 2 * i
       const tier = new T.ConeGeometry(1, 1, sides, 2)
       const pos = tier.attributes.position
@@ -65,18 +78,26 @@ export function growTree(
         const r = Math.hypot(x, z)
         const angle = Math.atan2(z, x)
         const spray = cos((angle * sides) / 2 + (PI * sides) / 4) * (0.73 + 0.26 * sin(angle * 5 + i))
-        const reach = 0.92 + 0.14 * spray + 0.09 * sin(3 * angle + i)
-        const drop = 0.11 * spray + 0.07 * cos(3 * angle - i)
+        const reach = 0.89 + 0.21 * spray + 0.1 * sin(3 * angle + i)
+        const drop = 0.17 * spray + 0.08 * cos(3 * angle - i)
         pos.setXYZ(j, x * reach, pos.getY(j) - r * drop, z * reach)
       }
       tier.computeVertexNormals()
-      const bough = shape(g, tier, palette[i], 0, y + height / 2, 0)
+      const tone = Math.floor(t * 3)
+      const bough = shape(g, tier, palette[tone], 0, y + height / 2, 0)
       bough.scale.set(radius, height, radius)
       bough.rotation.y = i * 2.4
       if (snow) {
         const cap = shape(g, tier.clone(), '#edf6ff', 0, bough.position.y + 0.14, 0)
         cap.rotation.y = bough.rotation.y
         cap.scale.set(radius * 0.92, height * 0.98, radius * 0.92)
+      } else {
+        const sprays = low ? 12 : 42
+        for (let j = 0; j < sprays; j++) {
+          const angle = j * 2.4 + i
+          const r = 0.37 + 0.48 * (j / sprays) + 0.07 * sin(angle * 5)
+          addLeaf(bough, tone + (j % 2), angle, r, 0.55 - r + 0.09 * cos(3 * angle))
+        }
       }
     }
     return
@@ -94,6 +115,11 @@ export function growTree(
     const crown = shape(g, geo, palette[tone], center.x, center.y, center.z)
     crown.rotation.y = -angle
     crown.scale.set(size * 1.1, size * 0.81, size)
+    for (let j = 0; j < 8; j++) {
+      const y = 0.07 + 0.12 * j
+      const tint = T.MathUtils.clamp(tone + (j % 3) - 1, 0, 4)
+      addLeaf(crown, tint, 0.37 * angle + j * 2.4, Math.sqrt(1 - y * y), y)
+    }
   }
   const count = low ? 6 : 9
   for (let i = 0; i < count; i++) {
@@ -113,19 +139,6 @@ export function growTree(
         const offset = angle + side * 1.29
         const bud = tip.clone().add(new T.Vector3(0.37 * cos(offset), side * 0.21, 0.37 * sin(offset)))
         leaves(bud, offset, 0.33, tone + 1 + side)
-        for (let j = 0; j < 3; j++) {
-          const a = offset + j * 2.1
-          const leaf = shape(
-            g,
-            new T.OctahedronGeometry(1),
-            palette[tone + 1 + (j % 2)],
-            bud.x + 0.31 * cos(a),
-            bud.y + 0.14,
-            bud.z + 0.31 * sin(a),
-          )
-          leaf.scale.set(0.185, 0.053, 0.102)
-          leaf.rotation.set(0, -a, 0.42 * cos(a))
-        }
       }
     }
   }

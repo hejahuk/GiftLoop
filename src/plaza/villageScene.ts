@@ -78,7 +78,7 @@ export function makeVillage(
   const { fog } = lighting
   const finishes = townFinishes(quality, theme)
   const surface = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.73 })
-  const { statue, ripples, animate, occluders } = buildTown(scene, surface, theme, low, finishes)
+  const { statue, water, animate, occluders } = buildTown(scene, surface, theme, low, finishes)
   const { group, ball, box, gift, ring, bake, shape } = kit(surface, true)
 
   // Reuse each style's geometry. Only submit matrices for objects in the camera's view.
@@ -374,7 +374,6 @@ export function makeVillage(
     }
     statue.rotation.y = 0.27 * sin(t * 0.96)
     statue.position.y = 1.19 + 0.056 * sin(1.96 * t)
-    ripples.position.z = t % 1.65
     lines.visible = overhead
     const s = progress < 0 ? 0 : reduced ? (progress >= 1 ? 1 : 0) : Math.min(1, progress)
     plots.forEach(({ x, z }, i) => {
@@ -547,6 +546,7 @@ export function makeVillage(
       line.dispose()
       surface.dispose()
       contact.dispose()
+      water.dispose()
       finishes.dispose()
       lighting.dispose()
       // A theme change can reuse this canvas. Clear unpack flags before the next renderer.

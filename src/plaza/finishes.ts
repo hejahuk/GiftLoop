@@ -29,6 +29,33 @@ function groundOcclusion(size: number) {
 
 type Finish = 'stone' | 'meadow' | 'oak' | 'canvas' | 'tiles'
 
+// A small repeating leaf pattern gives the broad crowns detail between the modeled tips.
+function leafTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 128
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = '#8c947d'
+  ctx.fillRect(0, 0, 128, 128)
+  for (let i = 0; i < 320; i++) {
+    const x = (i * 59 + 7 * Math.sin(i * 5) + 128) % 128
+    const y = (i * 31 + 11 * Math.cos(i * 7) + 128) % 128
+    const angle = i * 2.4
+    const tone = ['#bdc69f', '#f8ffd9', '#919f78', '#e7ebbf', '#fafad7'][i % 5]
+    for (const u of [x, x < 8 ? x + 128 : x - 128]) {
+      for (const v of [y, y < 8 ? y + 128 : y - 128]) {
+        if (u < -8 || v < -8) continue
+        ctx.beginPath()
+        ctx.ellipse(u, v, 7, 3.5, angle, 0, Math.PI * 2)
+        ctx.fillStyle = tone
+        ctx.fill()
+      }
+    }
+  }
+  const texture = new T.CanvasTexture(canvas)
+  texture.wrapS = texture.wrapT = T.RepeatWrapping
+  return texture
+}
+
 export function townFinishes(quality: Quality, theme: Theme) {
   const low = quality === 'Low'
   const snow = theme === 'winter'
@@ -36,6 +63,10 @@ export function townFinishes(quality: Quality, theme: Theme) {
   const loader = new T.TextureLoader()
   const textures = new Set<T.Texture>([occlusion])
   const materials: T.MeshStandardMaterial[] = []
+  const leaves = snow ? null : leafTexture()
+  if (leaves) textures.add(leaves)
+  const foliage = new T.MeshStandardMaterial({ vertexColors: true, map: leaves, roughness: 0.9 })
+  materials.push(foliage)
   const pending: Promise<void>[] = []
   let disposed = false
   function load(name: Finish, channel: 'color' | 'normal' | 'rough') {
@@ -88,6 +119,7 @@ export function townFinishes(quality: Quality, theme: Theme) {
   }
   return {
     shade,
+    foliage,
     street: finish('stone', snow ? 0.45 : 0.63, 0.78),
     lawn: finish('meadow', snow ? 0.26 : 0.61, 0.94),
     wood: finish('oak', 0.8, 0.66),

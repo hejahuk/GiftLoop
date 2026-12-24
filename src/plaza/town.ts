@@ -2,6 +2,7 @@ import * as T from 'three'
 import { kit } from './kit'
 import { grain, projectGround, type TownFinishes } from './finishes'
 import { wildlife } from './wildlife'
+import { townWater } from './water'
 import { growTree } from './trees'
 import type { Theme } from './model'
 import {
@@ -51,31 +52,13 @@ export function buildTown(
   const occluders: T.Group[] = []
   const sails: T.Group[] = []
   for (const { x, z } of plots) finishes.shade(x, z, 1.75, 1.04)
-  // Vertex tints keep the shallows visible on Low without another texture.
-  const canalWidth = 3.4
-  const canal = new T.PlaneGeometry(canalWidth, 94, 8)
-  const deep = new T.Color(snow ? '#38899c' : '#318b92')
-  const shallow = new T.Color(snow ? '#74c4ce' : '#6cbcad')
-  const tint = new T.Color()
-  const vertices = canal.attributes.position
-  const tints = new T.Float32BufferAttribute(new Float32Array(vertices.count * 3), 3)
-  for (let i = 0; i < vertices.count; i++) {
-    const edge = (Math.abs(vertices.getX(i)) / (canalWidth / 2)) ** 2
-    tint.copy(deep).lerp(shallow, edge)
-    tints.setXYZ(i, tint.r, tint.g, tint.b)
-  }
-  canal.setAttribute('color', tints)
-  const water = new T.Mesh(canal, surface)
-  water.name = 'Canal water'
-  water.rotation.x = -PI / 2
-  water.position.set(5.5, -0.23, 0)
-  water.receiveShadow = true
-  scene.add(water)
+  // The translucent shallows need a bed below the water line.
+  box(earth, '#335a60', 5.5, -0.69, 0, 3.4, 0.1, 94, 0)
   for (const side of [-1, 1]) {
     const breadth = side < 0 ? 52 : 42,
       edge = 5.5 + side * 1.32
     box(earth, green, edge + (side * breadth) / 2, -0.56, 0, breadth, 1, 94, 0).material = finishes.lawn
-    for (let k = -38; k <= 38; k++)
+    for (let k = -46; k <= 46; k++)
       box(earth, turf, edge, -0.23, k * 1.01, 0.38, 0.39, 1, 0).material = finishes.street
   }
   // Main boulevards join the small market streets on both banks.
@@ -249,6 +232,8 @@ export function buildTown(
     for (const side of [-1, 1]) {
       for (const x of [-1.72, -0.86, 0, 0.86, 1.72]) {
         const rise = bridgeHeight(5.5 + x, z)
+        if (Math.abs(x) === 0.86)
+          timber(crossing, '#503526', x, -0.21, side * 1.19, 0.154, 0.7, 0.154, 0)
         timber(crossing, wood, x, 0.25 + rise, side * 1.19, 0.118, 0.66, 0.118, 0)
         timber(crossing, bark, x, 0.6 + rise, side * 1.19, 0.155, 0.08, 0.155, 0)
         if (x === 1.72) continue
@@ -293,39 +278,12 @@ export function buildTown(
   for (let i = 0; i < 24; i++) {
     shape(earth, cap.clone(), caps[i % caps.length], 0, 0.352, 0).rotation.y = (i * PI) / 12
   }
-  disc(earth, '#549ca7', 0, 0.406, 0, 1.34, 0.03, 1.34, 48)
+  disc(earth, '#387678', 0, 0.35, 0, 1.34, 0.02, 1.34, 48)
   disc(earth, '#988672', 0, 0.674, 0, 0.55, 0.51, 0.66)
   disc(earth, '#cfbda0', 0, 0.967, 0, 0.68, 0.15)
-  for (let j = 0; j < 8; j++) {
-    const a = (j * PI) / 4
-    tube(
-      earth,
-      '#a5dce3',
-      new T.QuadraticBezierCurve3(
-        new T.Vector3(0, 0.91, 0),
-        new T.Vector3(0.95 * sin(a), 1.58, 0.95 * cos(a)),
-        new T.Vector3(1.16 * sin(a), 0.41, 1.16 * cos(a)),
-      ),
-      0.024,
-    )
-  }
   const statue = group(scene, 0, 1.13, 0)
   gift(statue, 0, 0, 0, 1.18, '#ec4143', '#ffc342', true)
   bake(statue)
-  const ripples = group(scene)
-  for (let j = 0; j < 160; j++)
-    box(
-      ripples,
-      '#9bd6d9',
-      5.5 + cos(j * 2.45) * 1,
-      -0.211,
-      j * 0.42 - 34,
-      0.22 + sin(j) * 0.18,
-      0.012,
-      0.049,
-      0,
-    )
-  bake(ripples)
   const designs = new Map<number, T.Group>()
   const roofColors =
     theme === 'plaza' ? ['#cd704b', '#b96345', '#d47a50', '#b85d3c', '#d76a40', '#475775'] : roofs
@@ -507,8 +465,16 @@ export function buildTown(
     let g = groves.get(key)?.clone()
     if (!g) {
       g = group(scene)
-      growTree(g, surface, theme, low, key)
+      growTree(g, finishes.foliage, theme, low, key)
       bake(g)
+      const { position, uv } = (g.children[0] as T.Mesh).geometry.attributes
+      for (let j = 0; j < position.count; j++) {
+        uv.setXY(
+          j,
+          position.getX(j) + position.getZ(j) * 0.45,
+          position.getY(j) - position.getZ(j) * 0.8,
+        )
+      }
       groves.set(key, g)
     } else scene.add(g)
     g.position.set(x, 0, z)
@@ -578,27 +544,50 @@ export function buildTown(
     )
     for (let k = 1; k <= 12; k++) {
       const a = k / 13
-      disc(
+      const flag = shape(
         earth,
+        new T.CylinderGeometry(0.254, 0, 0.44, 3, 1, true),
         [pink, white, '#7661e8', gold][k % 4],
         x + a * 7.88,
         3.4 - a * (1 - a) * 2.2,
         z,
-        0.254,
-        0.44,
-        0,
-        3,
       )
+      flag.material = finishes.cloth
+      flag.scale.z = 0.16
     }
   }
   bake(earth)
   projectGround(earth, finishes)
-  const animals = wildlife(scene, surface, low)
+  const ducks: T.Group[] = []
+  const animals = wildlife(scene, surface, low, ducks)
+  const water = townWater(scene, snow, ducks)
+  // Only the free edges move. The top stays pinned to the cord or canopy rail.
+  const wind = { value: 0 }
+  finishes.cloth.onBeforeCompile = (shader) => {
+    shader.uniforms.windTime = wind
+    shader.vertexShader =
+      'uniform float windTime;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          float phase = instanceMatrix[3].x + position.x * 2.0;
+          float sway = max(0.0, 2.25 - position.y) * 0.19;
+        #else
+          float phase = position.x * 1.4;
+          float sway = (1.0 - uv.y) * 0.095;
+        #endif
+        transformed.z += sway * sin(windTime * 1.8 + phase);
+      `,
+      )
+  }
   function animate(t: number) {
+    wind.value = t
     for (const wheel of sails) wheel.rotation.z = 0.62 + t * 0.48
     animals(t)
+    water.update(t)
   }
-  return { statue, ripples, animate, occluders }
+  return { statue, water, animate, occluders }
 }
 
 // Gravity bows the sheet between its supports. Measure the weave along the curve.
@@ -664,7 +653,7 @@ export function stall(
     timber(shop, '#d49a60', side * 0.475, 0.466, 0.58, 0.086, 1.116, 0.045, 0).rotation.z = side * 1.04
   }
   timber(shop, wood, 0, 2.602, -0.762, 2.586, 0.089, 0.109, 0)
-  timber(shop, bark, 0, 2.195, 0.777, 2.586, 0.104, 0.108, 0)
+  timber(shop, bark, 0, 2.195, 0.748, 2.586, 0.104, 0.108, 0)
   const canopy = awning(0.357, false),
     fringe = awning(0.357, true)
   for (let j = -3; j <= 3; j++) {

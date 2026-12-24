@@ -44,6 +44,7 @@ test('town batches preserve wood and cloth UVs, and every street uses the same p
   const finishes = {
     street: material(),
     lawn: material(),
+    foliage: material(),
     roof: material(),
     wood: material(),
     cloth: material(),
@@ -53,13 +54,35 @@ test('town batches preserve wood and cloth UVs, and every street uses the same p
     ready: Promise.resolve([]),
     dispose() {},
   }
-  const { occluders } = buildTown(scene, base, 'plaza', false, finishes)
+  const { occluders, animate, water: effects } = buildTown(scene, base, 'plaza', false, finishes)
   const water = scene.getObjectByName('Canal water')
   assert.ok(water instanceof T.Mesh && water.geometry instanceof T.PlaneGeometry)
   assert.ok(water.receiveShadow && !water.castShadow)
   const waterTint = water.geometry.getAttribute('color')
   const middle = water.geometry.parameters.widthSegments / 2
   assert.ok(waterTint.getY(0) > waterTint.getY(middle), 'the water is lighter at the banks')
+  assert.ok(waterTint.getW(0) < waterTint.getW(middle), 'the shallows are clearer')
+  assert.equal(water.geometry.parameters.height, 94)
+  const basin = scene.getObjectByName('Fountain water')
+  const jets = scene.getObjectByName('Fountain streams')
+  const foam = scene.getObjectByName('Water contact foam')
+  assert.ok(basin instanceof T.Mesh && jets instanceof T.Mesh && foam instanceof T.InstancedMesh)
+  assert.equal(water.material, basin.material)
+  assert.ok(water.material.transparent && water.material.roughness < 0.25)
+  assert.ok(jets.material.transparent && jets.material.normalMap instanceof T.DataTexture)
+  assert.equal(jets.material.normalMap, water.material.normalMap)
+  animate(0)
+  const initial = foam.instanceMatrix.array.slice()
+  animate(1)
+  assert.notDeepEqual(foam.instanceMatrix.array, initial, 'wakes must follow ducks')
+  animate(0)
+  assert.deepEqual(foam.instanceMatrix.array, initial)
+  let released = false
+  water.material.normalMap.addEventListener('dispose', () => {
+    released = true
+  })
+  effects.dispose()
+  assert.ok(released)
 
   const streets: T.Mesh[] = []
   scene.traverse((mesh) => {
