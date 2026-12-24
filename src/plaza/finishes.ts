@@ -88,11 +88,11 @@ export function townFinishes(quality: Quality, theme: Theme) {
   }
   return {
     shade,
-    street: finish('stone', snow ? 0.45 : 0.76, 0.78),
-    lawn: finish('meadow', snow ? 0.26 : 0.72, 0.94),
-    wood: finish('oak', 0.93, 0.66),
-    cloth: finish('canvas', 0.72, 0.88),
-    roof: finish('tiles', 0.8, 0.74),
+    street: finish('stone', snow ? 0.45 : 0.63, 0.78),
+    lawn: finish('meadow', snow ? 0.26 : 0.61, 0.94),
+    wood: finish('oak', 0.8, 0.66),
+    cloth: finish('canvas', 0.46, 0.88),
+    roof: finish('tiles', 0.7, 0.74),
     ready: Promise.all(pending),
     dispose() {
       disposed = true
