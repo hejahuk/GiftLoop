@@ -31,6 +31,61 @@ test('manual movement accelerates, coasts to rest and brakes consistently across
   assert.ok(Math.abs(walk(20) - walk(120)) < 0.01)
 })
 
+test('Shift walks, half stick walks and full stick runs without a diagonal speed boost', () => {
+  for (const fps of [20, 60, 144]) {
+    const w = new Walker(seat(0))
+    w.pose = { x: -15, z: boulevard.z, heading: 0 }
+    function speed() {
+      for (let i = 0; i < fps / 2; i++) w.update(1 / fps, 0)
+      const from = { ...w.pose }
+      for (let i = 0; i < fps / 2; i++) w.update(1 / fps, 0)
+      return distance(from, w.pose) * 2
+    }
+    w.keys.add('shift').add('d').add('s')
+    assert.ok(Math.abs(speed() - 2.4) < 0.01)
+    w.keys.clear()
+    w.pad.x = 0.5
+    assert.ok(Math.abs(speed() - 2.4) < 0.1)
+    w.pad.x = 1
+    assert.ok(Math.abs(speed() - 5.5) < 0.01)
+    w.pad.x = 0.05
+    assert.equal(speed(), 0)
+  }
+})
+
+test('tap travel carries speed through waypoints, manual takeover and a second tap', () => {
+  for (const fps of [20, 60, 144]) {
+    const w = new Walker(seat(0))
+    w.pose = { x: 0, z: boulevard.z, heading: 0 }
+    const goal = { x: 20, z: boulevard.z }
+    w.go(goal)
+    for (let i = 0; i < 2 * fps; i++) w.update(1 / fps, 0)
+    assert.ok(Math.abs(w.pose.x - 10.37) < 0.02)
+    w.keys.add('d')
+    for (let i = 0; i < fps / 2; i++) w.update(1 / fps, 0)
+    assert.ok(Math.abs(w.pose.x - 13.12) < 0.02)
+    w.keys.clear()
+    w.go(goal)
+    for (let i = 0; i < fps / 2; i++) w.update(1 / fps, 0)
+    assert.ok(Math.abs(w.pose.x - 15.87) < 0.02)
+    w.keys.add('a')
+    w.update(1 / fps, 0)
+    assert.ok(w.pose.x > 15.87)
+    for (let i = 1; i < fps / 2; i++) w.update(1 / fps, 0)
+    assert.ok(w.pose.x < 15 && w.pose.heading < 0)
+  }
+})
+
+test('facing into the fountain from a rotated view comes to a complete stop', () => {
+  const w = new Walker(seat(0))
+  w.pose = { x: 3, z: 0, heading: 0 }
+  w.keys.add('w')
+  for (let i = 0; i < 60; i++) w.update(1 / 60, Math.PI / 2)
+  assert.equal(w.update(1 / 60, Math.PI / 2), false)
+  assert.ok(Math.abs(w.pose.heading + Math.PI / 2) < 0.001)
+  assert.ok(w.pose.x >= 1.71 && w.pose.x < 1.72)
+})
+
 test('tap movement builds speed and stops at the requested position', () => {
   const w = new Walker(seat(0))
   w.pose = { x: 0, z: boulevard.z, heading: 0 }

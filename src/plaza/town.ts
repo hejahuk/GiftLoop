@@ -497,7 +497,7 @@ export function buildTown(
     finishes.shade(x, z, 0.36)
     const post = lamp.clone()
     post.position.set(x, 0, z)
-    post.userData.radius = 0.55
+    post.userData.radius = 0.85
     scene.add(post)
     occluders.push(post)
   }

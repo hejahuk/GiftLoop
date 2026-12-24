@@ -222,6 +222,10 @@ export default function Village({
       )
         return
       const k = e.key.toLowerCase()
+      if (k === 'shift') {
+        sim.walker.keys.add(k)
+        return
+      }
       if (!['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) return
       e.preventDefault()
       sim.walker.keys.add(k)
@@ -270,7 +274,7 @@ export default function Village({
     >
       <canvas
         key={quality}
-        aria-label="Walk through town. Use arrows or WASD, tap a path to walk or drag to rotate."
+        aria-label="Move with arrows or WASD. Hold Shift to walk slowly. Tap a path or drag to rotate."
         tabIndex={0}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId)
@@ -461,8 +465,8 @@ export default function Village({
       )}
       {hint && ready && !selected && !movementError && !start && (
         <button className="walk-hint" onClick={() => setHint(false)}>
-          {navigator.maxTouchPoints ? 'Tap a path or use the joystick' : 'Click a path or use WASD'} ·
-          Drag to turn <X size={14} />
+          {navigator.maxTouchPoints ? 'Push farther to run' : 'WASD to run · Shift to walk'} · Drag to
+          turn <X size={14} />
         </button>
       )}
       {movementError && (

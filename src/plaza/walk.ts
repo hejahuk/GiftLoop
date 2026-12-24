@@ -166,12 +166,21 @@ export function pathTo(start: Point, goal: Point) {
     }
   }
   const result: Point[] = []
-  if (clear(goal.x, goal.z) && distance(cell(nearest), goal) < 0.4) result.push(goal)
+  const gap = distance(cell(nearest), goal)
+  if (gap > 0 && gap < 0.4 && clear(goal.x, goal.z)) result.push(goal)
   while (nearest !== first) {
     result.push(cell(nearest))
     nearest = parent[nearest]
   }
-  if (distance(start, cell(first)) > 0.001) result.push(cell(first))
+  // Connect to the next waypoint directly when safe, avoiding a step back to the grid.
+  const next = result.at(-1)
+  if (distance(start, cell(first)) > 0.001) {
+    let direct = !!next
+    for (let i = 1; next && direct && i < 10; i++) {
+      direct = clear(start.x + ((next.x - start.x) * i) / 10, start.z + ((next.z - start.z) * i) / 10)
+    }
+    if (!direct) result.push(cell(first))
+  }
   return result.reverse()
 }
 
@@ -180,13 +189,14 @@ export function spawn(p: Stand): Pose {
   return s && clear(s.x, s.z) ? { x: s.x, z: s.z, heading: s.heading } : { ...front(p), heading: 0 }
 }
 const maxSpeed = 5.5,
+  walkSpeed = 2.4,
+  deadZone = 0.1,
   acceleration = 24,
   braking = 38
 export class Walker {
   pose: Pose
   private vx = 0
   private vz = 0
-  private pace = 0
   keys = new Set<string>()
   pad: Point = { x: 0, z: 0 }
   path: Point[] = []
@@ -204,50 +214,65 @@ export class Walker {
     this.path = []
   }
   go(goal: Point) {
-    this.pace = 0
-    this.vx = this.vz = 0
     this.path = pathTo(this.pose, goal)
+    const next = this.path[0]
+    if (!next || (next.x - this.pose.x) * this.vx + (next.z - this.pose.z) * this.vz <= 0)
+      this.vx = this.vz = 0
   }
   update(dt: number, yaw: number) {
     if (!(dt > 0)) return false
     const held = (a: string, b: string) => Number(this.keys.has(a) || this.keys.has(b))
     const dx = this.pad.x + held('d', 'arrowright') - held('a', 'arrowleft')
     const dz = this.pad.z + held('s', 'arrowdown') - held('w', 'arrowup')
-    let x = dx * Math.cos(yaw) + dz * Math.sin(yaw),
+    const x = dx * Math.cos(yaw) + dz * Math.sin(yaw),
       z = dz * Math.cos(yaw) - dx * Math.sin(yaw)
     const input = Math.hypot(x, z)
-    if (input > 0.1) this.path = []
+    const moving = input > deadZone
+    if (moving) this.path.length = 0
+    dt = Math.min(dt, 0.1)
     const { x: u, z: v } = this.pose
     if (this.path.length) {
-      const next = this.path[0]
-      const length = distance(next, this.pose)
-      const remaining = length + (this.path[1] ? distance(next, this.path[1]) : 0)
-      const speed = Math.min(
-        maxSpeed,
-        this.pace + acceleration * dt,
-        Math.sqrt(2 * braking * remaining),
-      )
-      const fraction = length ? Math.min(1, ((this.pace + speed) * dt) / (2 * length)) : 0
-      this.pace = speed
-      x = (next.x - u) * fraction
-      z = (next.z - v) * fraction
-      if (clear(u + x, v)) this.pose.x += x
-      if (clear(this.pose.x, v + z)) this.pose.z += z
-      if (distance(next, this.pose) < 0.001) this.path.shift()
+      const [first, second] = this.path
+      const remaining = distance(first, this.pose) + (second ? distance(first, second) : 0)
+      const pace = Math.hypot(this.vx, this.vz)
+      const speed = Math.min(maxSpeed, pace + acceleration * dt, Math.sqrt(2 * braking * remaining))
+      // Spend the whole frame's travel, even if a waypoint falls midway through it.
+      let travel = ((pace + speed) * dt) / 2
+      while (this.path.length) {
+        const next = this.path[0]
+        const length = distance(next, this.pose)
+        if (length > 0) {
+          const fraction = travel + 0.001 >= length ? 1 : travel / length
+          const a = this.pose.x + (next.x - this.pose.x) * fraction
+          const b = this.pose.z + (next.z - this.pose.z) * fraction
+          if (clear(a, this.pose.z)) this.pose.x = a
+          if (clear(this.pose.x, b)) this.pose.z = b
+          if (distance(next, this.pose) > 0.001) break
+          travel -= length
+        }
+        this.path.shift()
+        if (travel <= 0) break
+      }
+      const moved = Math.hypot(this.pose.x - u, this.pose.z - v)
+      const scale = moved && this.path.length ? speed / moved : 0
+      this.vx = (this.pose.x - u) * scale
+      this.vz = (this.pose.z - v) * scale
     } else {
-      const moving = input > 0.1
       if (!moving && !this.vx && !this.vz) return false
-      const speed = moving ? maxSpeed / Math.max(1, input) : 0
-      const targetX = x * speed,
-        targetZ = z * speed
+      const cap = this.keys.has('shift') ? walkSpeed : maxSpeed
+      const speed = moving ? Math.min(cap, (maxSpeed * (input - deadZone)) / (1 - deadZone)) / input : 0
+      // Ignore rotation roundoff so pushing into a wall doesn't animate footsteps.
+      const targetX = Math.abs(x) < 1e-10 ? 0 : x * speed,
+        targetZ = Math.abs(z) < 1e-10 ? 0 : z * speed
       // Short substeps keep collision and stopping distances consistent on slower displays.
-      const steps = Math.ceil(Math.min(dt, 0.1) * 120)
-      const h = Math.min(dt, 0.1) / steps
+      const steps = Math.ceil(dt * 120)
+      const h = dt / steps
       for (let i = 0; i < steps; i++) {
         const dx = targetX - this.vx,
           dz = targetZ - this.vz
         const change = Math.hypot(dx, dz)
-        const amount = (moving ? acceleration : braking) * h
+        const slowing = this.vx * dx + this.vz * dz < 0
+        const amount = (slowing ? braking : acceleration) * h
         const vx = change <= amount ? targetX : this.vx + (dx * amount) / change
         const vz = change <= amount ? targetZ : this.vz + (dz * amount) / change
         const a = this.pose.x + ((this.vx + vx) * h) / 2,
@@ -261,10 +286,9 @@ export class Walker {
           this.vz = vz
         } else this.vz = 0
       }
-      x = this.pose.x - u
-      z = this.pose.z - v
     }
-    if (x || z) this.pose.heading = Math.atan2(x, z)
-    return u !== this.pose.x || v !== this.pose.z
+    if (u === this.pose.x && v === this.pose.z) return false
+    this.pose.heading = Math.atan2(this.pose.x - u, this.pose.z - v)
+    return true
   }
 }

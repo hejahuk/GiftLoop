@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { makeAvatar } from './avatar'
+import { Motion } from './motion'
 import { daylight } from './daylight'
 import { townFinishes } from './finishes'
 import { kit } from './kit'
@@ -27,31 +29,6 @@ export type VillageState = Playback & {
   focus: number
   report: (pose: Pose, walking: boolean) => void
   inspect: (index: number) => void
-}
-
-function character(scene: T.Scene, surface: T.MeshStandardMaterial, plot: number) {
-  const { group, ball, person, bake } = kit(surface, true)
-  const color = plotColor(plot)
-  const model = group(scene),
-    body = group(model)
-  const head = group(body)
-  person(head, plot, color, true)
-  bake(head)
-  const legs: T.Group[] = [],
-    arms: T.Group[] = []
-  for (const side of [-1, 1]) {
-    const leg = group(body, side * 0.132, 0.343, 0)
-    ball(leg, '#3e3b62', 0, -0.123, 0, 0.103, 0.192, 0.132)
-    ball(leg, '#fffdf5', 0, -0.252, 0.044, 0.147, 0.095, 0.176)
-    const arm = group(body, side * 0.246, 0.613, 0)
-    ball(arm, color, side * 0.03, -0.114, 0, 0.105, 0.179, 0.119)
-    ball(arm, '#ffae7d', side * 0.059, -0.266, 0.023, 0.087)
-    bake(leg)
-    legs.push(leg)
-    bake(arm)
-    arms.push(arm)
-  }
-  return { model, body, legs, arms }
 }
 
 // A single instanced soft contact shadow for all nearby walkers, including Low.
@@ -144,7 +121,7 @@ export function makeVillage(
     const { shop, parcel } = stall(scene, surface, i, color, true, true, finishes)
     const empty = stall(scene, surface, i, color, false, false, finishes)
     empty.parcel.removeFromParent()
-    const figure = character(scene, surface, i)
+    const figure = makeAvatar(scene, surface, i)
     const walker = group(scene)
     box(walker, color, 0, 0.5, 0, 0.58, 0.6, 0.5, 0)
     shape(walker, new T.IcosahedronGeometry(0.42), '#573739', 0, 1, 0)
@@ -176,7 +153,7 @@ export function makeVillage(
   const arcs = new Map<number, T.QuadraticBezierCurve3>()
   const owners = new Map<number, Stand>()
   const host = canvas.parentElement!
-  const poses = new Map<string, Pose & { travel: number }>()
+  const poses = new Map<string, Pose & { motion: Motion }>()
   let visitor = 0
   let people = network.people
   let names: NodeListOf<HTMLElement>,
@@ -200,7 +177,7 @@ export function makeVillage(
       }
     for (const p of people) {
       owners.set(p.plot!, p)
-      if (!poses.has(p.id)) poses.set(p.id, { ...spawn(p), travel: 0 })
+      if (!poses.has(p.id)) poses.set(p.id, { ...spawn(p), motion: new Motion() })
     }
     names = host.querySelectorAll('.walker-name')
     tags = host.querySelectorAll('.booth-label')
@@ -436,17 +413,18 @@ export function makeVillage(
         stand = standPoint(person)
       const pose = poses.get(person.id)!
       const p = mine ? pos : walker.others.get(person.id)
-      let stride = mine && moved
+      let travel = 0
+      let turn = 0
       if (p) {
         const blend = mine || reduced ? 1 : 1 - Math.exp(-dt * 7.5)
-        const remaining = distance(pose, p)
-        stride ||= !mine && remaining > 0.07
-        pose.travel += remaining * blend
+        travel = distance(pose, p) * blend
         pose.x += (p.x - pose.x) * blend
         pose.z += (p.z - pose.z) * blend
-        const turn = p.heading - pose.heading
-        pose.heading += Math.atan2(sin(turn), cos(turn)) * (reduced ? 1 : Math.min(1, dt * 16))
+        const angle = p.heading - pose.heading
+        turn = Math.atan2(sin(angle), cos(angle)) * (reduced ? 1 : 1 - Math.exp(-dt * 21))
+        pose.heading += turn
       }
+      pose.motion.update(dt, travel, turn)
       const { x, z } = pose
       const y = bridgeHeight(x, z)
       const visible = inView(x, z, 1.1)
@@ -457,16 +435,11 @@ export function makeVillage(
         style.smallActor.root.rotation.y = pose.heading
         style.smallActor.draw()
       } else if (visible) {
-        const { model, body, legs, arms, actor } = style
+        const { model, body, actor } = style
         model.position.set(x, y, z)
         body.rotation.y = pose.heading
-        const step = stride && !reduced ? sin((pose.travel * PI) / 1.2) : 0
-        body.position.y = Math.abs(step) * 0.038
         body.scale.setScalar(person.online === false ? 0.8 : 1)
-        for (let j = 0; j < 2; j++) {
-          legs[j].rotation.x = step * (j ? 1 : -1) * 0.68
-          arms[j].rotation.x = step * (j ? -1 : 1) * 0.53
-        }
+        pose.motion.apply(style, t + (person.plot ?? i) * 1.73, reduced)
         actor.draw()
         feet.root.position.set(x, y + 0.015, z)
         feet.draw()
@@ -478,7 +451,7 @@ export function makeVillage(
         pin.dataset.x = x.toFixed(2)
         pin.dataset.z = z.toFixed(2)
       }
-      label(names[i], x, y + 1.72, z, !overhead && visible && distance(pos, pose) < 11)
+      label(names[i], x, y + 1.91, z, !overhead && visible && distance(pos, pose) < 11)
       label(
         tags[i],
         stand.x,

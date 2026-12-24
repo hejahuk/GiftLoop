@@ -154,16 +154,15 @@ export function kit(surface: T.MeshStandardMaterial, low: boolean) {
       )
     return g
   }
-  function person(g: Parent, i: number, c: string, walking = false) {
+  function person(g: Parent, i: number, c: string) {
     const skin = ['#ffb282', '#9f563a', '#e38a58', '#ffc39a'][i % 4],
       hair = ['#542d35', '#261f33', '#322336', '#be5f2c'][i % 4]
-    if (!walking)
-      for (const s of [-1, 1]) {
-        ball(g, '#3c376a', s * 0.123, 0.215, 0, 0.105, 0.18, 0.11)
-        ball(g, white, s * 0.134, 0.089, 0.055, 0.132, 0.09, 0.17)
-        ball(g, c, s * 0.267, 0.49, 0, 0.108, 0.18, 0.123).rotation.z = s * 0.4
-        ball(g, skin, s * 0.31, 0.36, 0.04, 0.09)
-      }
+    for (const s of [-1, 1]) {
+      ball(g, '#3c376a', s * 0.123, 0.215, 0, 0.105, 0.18, 0.11)
+      ball(g, white, s * 0.134, 0.089, 0.055, 0.132, 0.09, 0.17)
+      ball(g, c, s * 0.267, 0.49, 0, 0.108, 0.18, 0.123).rotation.z = s * 0.4
+      ball(g, skin, s * 0.31, 0.36, 0.04, 0.09)
+    }
     ball(g, c, 0, 0.445, 0, 0.28, 0.31, 0.243)
     ball(g, hair, 0, 0.99, -0.05, 0.406, 0.4, 0.37)
     ball(g, skin, 0, 0.925, 0.05, 0.38, 0.36, 0.35)
