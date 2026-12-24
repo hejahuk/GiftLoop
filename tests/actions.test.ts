@@ -16,6 +16,11 @@ test('a late jump plays once on arrival even if another movement update follows'
   assert.deepEqual(walker.others.get('b')?.playback, { kind: 'jump', at: at + 1600 })
   walker.receive({ ...packet, seat: 'c' }, at + 7000)
   assert.equal(walker.others.get('c')?.playback, undefined)
+  for (const skew of [-8000, 8000]) {
+    const receiver = new Walker({ id: 'd', plot: 3, name: 'D', gift: '', wants: [] })
+    receiver.receive(packet, at + skew, true)
+    assert.equal(receiver.others.get('b')?.playback?.at, at + skew)
+  }
 })
 
 test('jump pushes off, follows a gravity arc and ends at ground height', () => {

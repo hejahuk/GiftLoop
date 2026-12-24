@@ -28,7 +28,6 @@
   display: none !important;
 }
 .village .walker-name,
-.booth-label,
 .map-stand {
   position: absolute;
   left: 0;
@@ -48,22 +47,7 @@
   transition: none;
   line-height: 1.2;
 }
-.village .booth-label {
-  border: 0;
-  background: #272047ed;
-  color: white;
-  padding: 5px 9px;
-  border-radius: 9px;
-}
-.village .booth-label:after {
-  position: absolute;
-  content: '';
-  bottom: -5px;
-  border-top: 6px solid #272047ed;
-  border-inline: 5px solid transparent;
-}
 .walker-name span,
-.booth-label span,
 .map-stand {
   display: block;
   white-space: nowrap;
@@ -71,16 +55,12 @@
   text-overflow: ellipsis;
   max-width: min(21cqw, 130px);
 }
-.walker-name img,
-.booth-label img {
+.walker-name img {
   width: 24px;
   border-radius: 50%;
   height: 24px;
   margin-left: -4px;
   object-fit: cover;
-}
-.booth-label img {
-  border-radius: 5px;
 }
 .town-tools,
 .town-lens {

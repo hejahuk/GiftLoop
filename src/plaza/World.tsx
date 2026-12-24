@@ -167,7 +167,10 @@ export function World({ village, network, theme = 'plaza', start, offset = 0, me
         />
       )}
       {roster.length === 0 && <p role="status">No matching people or gifts.</p>}
-      <div className={'stand-list' + (view || village ? ' simple' : '')} aria-label="Gift stands">
+      <div
+        className={'stand-list' + (view || village ? ' simple' : '')}
+        aria-label={village ? 'People and gifts' : 'Gift stands'}
+      >
         {roster.map((p, i) => {
           const to = people.find((q) => from[q.id] === p.id)
           return (

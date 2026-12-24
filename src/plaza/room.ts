@@ -46,7 +46,7 @@ export type Plaza = {
     heading: number,
     gesture?: Step['gesture'],
   ) => Promise<boolean>
-  steps: (stream: string, receive: (step: Step) => void, crowded: boolean) => () => void
+  steps: (stream: string, receive: (step: Step, live: boolean) => void, crowded: boolean) => () => void
   list: () => Promise<Summary[]>
   request: (action: Action, args: object) => Promise<Room | { left: true }>
   listen: (uid: string, refresh: () => void) => () => void

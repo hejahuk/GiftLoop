@@ -49,6 +49,7 @@ export function plazaClient(
       return walk(store, getUid(), stream, x, z, heading, gesture)
     },
     steps(stream, receive, crowded) {
+      let initial = true
       if (crowded) {
         let stopped = false
         let timer = 0
@@ -60,8 +61,9 @@ export function plazaClient(
               if (stopped) return
               for (const step of steps) {
                 cursor = Math.max(cursor, step.stamp)
-                receive(step)
+                receive(step, !initial)
               }
+              initial = false
             } catch {
               /* retry on next interval */
             }
@@ -78,8 +80,9 @@ export function plazaClient(
         collection(db, 'room_steps', stream, 'seats'),
         (snap) => {
           for (const change of snap.docChanges()) {
-            if (change.type !== 'removed') receive(change.doc.data() as Step)
+            if (change.type !== 'removed') receive(change.doc.data() as Step, !initial)
           }
+          initial = false
         },
         () => {
           /* snapshot polling recovers missed live updates */

@@ -1,23 +1,14 @@
 import * as T from 'three'
 import { makeAvatar } from './avatar'
+import { attach, attachment, flight, grip, mapAttachment, reach as reachForGift } from './carry'
 import { Motion } from './motion'
 import { activeGesture, jumpHeight, perform, type Gesture } from './actions'
 import { daylight } from './daylight'
 import { townFinishes } from './finishes'
 import { kit } from './kit'
 import { buildTown, stall } from './town'
-import { colors, plotColor, type Network, type Quality, type Stand, type Theme } from './model'
-import {
-  bounds,
-  plots,
-  bridgeHeight,
-  Walker,
-  spawn,
-  standPoint,
-  front,
-  distance,
-  type Pose,
-} from './walk'
+import { colors, plotColor, type Network, type Quality, type Theme } from './model'
+import { bounds, plots, bridgeHeight, Walker, spawn, distance, type Pose } from './walk'
 import type { Playback } from './scene'
 const { sin, cos, PI } = Math
 
@@ -27,7 +18,6 @@ export type VillageState = Playback & {
   map: boolean
   yaw: number
   zoom: number
-  focus: number
   gesture?: Gesture
   report: (pose: Pose, walking: boolean) => void
   inspect: (index: number) => void
@@ -89,7 +79,7 @@ export function makeVillage(
   const finishes = townFinishes(quality, theme)
   const surface = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.73 })
   const { statue, ripples, animate, occluders } = buildTown(scene, surface, theme, low, finishes)
-  const { group, ball, box, disc, ring, tube, bake, shape } = kit(surface, true)
+  const { group, ball, box, gift, ring, bake, shape } = kit(surface, true)
 
   // Reuse each style's geometry. Only submit matrices for objects in the camera's view.
   const batches = new Map<T.BufferGeometry, T.InstancedMesh>()
@@ -119,10 +109,19 @@ export function makeVillage(
   const scenery = occluders.map((obj) => batch(obj, occluders.length))
   const contact = footprints()
   const feet = batch(contact.root, plots.length)
+  const straps = group(scene)
+  for (const side of [-1, 1]) {
+    const strap = ring(straps, '#583832', side * 0.155, 0.04, -0.034, 0.216, 0.025)
+    strap.rotation.set(0, PI / 2, 0)
+    strap.scale.x = 1.12
+  }
+  bake(straps)
+  const harness = batch(straps, plots.length)
   const styles = colors.map((color, i) => {
-    const { shop, parcel } = stall(scene, surface, i, color, true, true, finishes)
-    const empty = stall(scene, surface, i, color, false, false, finishes)
-    empty.parcel.removeFromParent()
+    const shop = stall(scene, surface, i, finishes)
+    const parcel = group(scene)
+    gift(parcel, 0, 0, 0, 0.43, color, '#ffca36')
+    bake(parcel)
     const figure = makeAvatar(scene, surface, i)
     const walker = group(scene)
     box(walker, color, 0, 0.5, 0, 0.58, 0.6, 0.5, 0)
@@ -138,8 +137,7 @@ export function makeVillage(
       smallActor: batch(walker),
       smallGift: batch(present),
       actor: batch(figure.model),
-      occupied: batch(shop),
-      vacant: batch(empty.shop),
+      shop: batch(shop),
       gift: batch(parcel),
     }
   })
@@ -150,23 +148,30 @@ export function makeVillage(
   ball(bead, '#fffdf8', 0, 0, 0, 0.143)
   bake(bead)
   const dot = batch(bead, plots.length)
-  const counters = plots.map(({ x, z }) => new T.Vector3(x + 0.51, 1.008, z + 0.344))
-  const links = group(scene)
-  const arcs = new Map<number, T.QuadraticBezierCurve3>()
-  const owners = new Map<number, Stand>()
+  const routes = new Map<string, { to: string; curve: T.QuadraticBezierCurve3 }>()
+  const line = new T.LineBasicMaterial({ vertexColors: true })
+  const segments = 24
+  const path = new T.BufferGeometry()
+  const vertices = plots.length * segments * 2
+  const positions = new T.BufferAttribute(new Float32Array(vertices * 3), 3).setUsage(
+    T.DynamicDrawUsage,
+  )
+  const tints = new T.BufferAttribute(new Float32Array(vertices * 3), 3)
+  path.setAttribute('position', positions)
+  path.setAttribute('color', tints)
+  const lines = new T.LineSegments(path, line)
+  lines.frustumCulled = false
+  scene.add(lines)
   const host = canvas.parentElement!
-  const poses = new Map<string, Pose & { motion: Motion }>()
+  const poses = new Map<string, Pose & { motion: Motion; anchor: ReturnType<typeof attachment> }>()
   let visitor = 0
   let people = network.people
-  let names: NodeListOf<HTMLElement>,
-    tags: NodeListOf<HTMLElement>,
-    pins: NodeListOf<HTMLElement>,
-    markers: NodeListOf<HTMLElement>
+  let names: NodeListOf<HTMLElement>, pins: NodeListOf<HTMLElement>, markers: NodeListOf<HTMLElement>
   const routeBounds = new T.Box3()
-  let routeKey = ''
+  let from: Network['from'] = {}
   function update(next: Network) {
     people = next.people
-    owners.clear()
+    from = next.from
     visitor = Math.max(
       0,
       people.findIndex((p) => p.id === state.self),
@@ -178,46 +183,25 @@ export function makeVillage(
         state.walker.others.delete(id)
       }
     for (const p of people) {
-      owners.set(p.plot!, p)
-      if (!poses.has(p.id)) poses.set(p.id, { ...spawn(p), motion: new Motion() })
+      if (!poses.has(p.id)) poses.set(p.id, { ...spawn(p), motion: new Motion(), anchor: attachment() })
     }
     names = host.querySelectorAll('.walker-name')
-    tags = host.querySelectorAll('.booth-label')
     pins = host.querySelectorAll('.mini-pin')
     markers = host.querySelectorAll('.map-stand')
-    const key = JSON.stringify(next.from)
-    if (key === routeKey) return
-    routeKey = key
-    routeBounds.makeEmpty()
-    arcs.clear()
-    links.traverse((o) => {
-      if (o instanceof T.Mesh) o.geometry.dispose()
-    })
-    links.clear()
-    for (const [to, from] of Object.entries(next.from)) {
-      const giver = ids.get(from),
-        recipient = ids.get(to)
-      if (!giver || !recipient) continue
-      const a = counters[giver.plot!],
-        b = counters[recipient.plot!]
-      routeBounds.expandByPoint(a).expandByPoint(b)
-      const center = a.clone().lerp(b, 0.5),
-        v = b.clone().sub(a).normalize()
-      center.x += v.z * 1.91
-      center.z -= v.x * 1.91
-      // Play a 1.54 s ballistic arc over the room's synchronized three-second transfer.
-      center.y += (9.81 * 1.54 ** 2) / 4
-      const curve = new T.QuadraticBezierCurve3(a, center, b)
-      const color = plotColor(giver.plot!)
-      tube(links, color, curve, 0.066)
-      const tip = curve.getPoint(0.7)
-      disc(links, color, tip.x, tip.y, tip.z, 0, 0.57, 0.246).quaternion.setFromUnitVectors(
-        new T.Vector3(0, 1, 0),
-        curve.getTangent(0.7),
-      )
-      arcs.set(giver.plot!, curve)
+    routes.clear()
+    let index = 0
+    for (const [to, id] of Object.entries(from)) {
+      const giver = ids.get(id)
+      if (!giver?.gift || !ids.has(to)) continue
+      routes.set(id, { to, curve: new T.QuadraticBezierCurve3() })
     }
-    bake(links)
+    for (const giver of people) {
+      if (!routes.has(giver.id)) continue
+      const color = new T.Color(plotColor(giver.plot!))
+      for (let j = 0; j < segments * 2; j++) tints.setXYZ(index++, color.r, color.g, color.b)
+    }
+    tints.needsUpdate = true
+    path.setDrawRange(0, index)
   }
   update(network)
   const confetti = group(scene)
@@ -315,27 +299,32 @@ export function makeVillage(
     }
     walking = moved
     const pos = walker.pose
-    if (moved) state.focus = -1
-    const close = people[state.focus] && standPoint(people[state.focus])
     const pull =
       (Math.max(0, 1 - Math.hypot(pos.x, pos.z) / 7) * Math.min(0.85, camera.aspect * 1.85)) / zoom
-    target.set(close?.x ?? pos.x * (1 - pull), close ? 1.11 : 0.76, close?.z ?? pos.z * (1 - pull))
+    target.set(pos.x * (1 - pull), 0.84, pos.z * (1 - pull))
     let reach = (camera.aspect < 0.75 ? 18.4 : camera.aspect < 1.12 ? 16.4 : 14.5) / zoom
     let tilt = 0.685
     const sx = sin(yaw),
       cz = cos(yaw)
     if (overhead) {
-      tilt = 1.35
+      routeBounds.makeEmpty()
+      for (const id of routes.keys()) {
+        const p = poses.get(id)!
+        routeBounds.expandByPoint(point.set(p.x, 0.85, p.z))
+      }
+      tilt = transferring ? 0.94 : 1.35
       let { x, z } = bounds
       target.set(0, 0.43, 0)
       if (transferring && !routeBounds.isEmpty()) {
         routeBounds.getCenter(target)
         routeBounds.getSize(point)
-        x = Math.max(5, point.x / 2 + 2)
-        z = Math.max(5, point.z / 2 + 2)
+        x = Math.max(1.5, point.x / 2 + 1.15)
+        z = Math.max(2.2, point.z / 2 + 1.15)
+        target.y = 1.35
       }
-      const span = x * Math.abs(cz) + z * Math.abs(sx) + 2
-      const depth = z * Math.abs(cz) + x * Math.abs(sx) + 2
+      const margin = transferring ? 0.55 : 2
+      const span = x * Math.abs(cz) + z * Math.abs(sx) + margin
+      const depth = z * Math.abs(cz) + x * Math.abs(sx) + margin
       reach =
         Math.max(depth * sin(tilt), span / camera.aspect) / Math.tan((camera.fov * PI) / 360) +
         depth * cos(tilt) +
@@ -381,29 +370,21 @@ export function makeVillage(
     statue.rotation.y = 0.27 * sin(t * 0.96)
     statue.position.y = 1.19 + 0.056 * sin(1.96 * t)
     ripples.position.z = t % 1.65
-    links.visible = overhead
+    lines.visible = overhead
     const s = progress < 0 ? 0 : reduced ? (progress >= 1 ? 1 : 0) : Math.min(1, progress)
     plots.forEach(({ x, z }, i) => {
-      const owner = owners.get(i)
-      const style = styles[i % styles.length]
-      const visible = inView(x, z, 2) && !hidesPlayer(x, z, 1.31, 3.1)
-      if (visible) {
-        const shop = owner ? style.occupied : style.vacant
-        shop.root.position.set(x, 0, z)
-        shop.draw()
-      }
-      if (!owner?.gift) return
-      const curve = arcs.get(i)
-      const parcel = distant ? style.smallGift : style.gift
-      if (curve && overhead) {
-        curve.getPoint((t * 0.32 + i * 0.17) % 1, bead.position)
-        dot.draw()
-      }
-      if (curve && s > 0) curve.getPoint(s, parcel.root.position)
-      else if (visible) parcel.root.position.copy(counters[i])
-      else return
-      parcel.root.rotation.y = 2 * PI * s
-      parcel.draw()
+      if (!inView(x, z, 2) || hidesPlayer(x, z, 1.31, 3.1)) return
+      if (
+        transferring &&
+        x > routeBounds.min.x - 1.4 &&
+        x < routeBounds.max.x + 1.4 &&
+        z > routeBounds.min.z - 1.2 &&
+        z < routeBounds.max.z + 1.2
+      )
+        return
+      const shop = styles[i % styles.length].shop
+      shop.root.position.set(x, 0, z)
+      shop.draw()
     })
     confetti.visible = !reduced && progress >= 1 && progress < 2.43
     confetti.position.set(target.x, 7.5 - (progress - 1) * 5.6, target.z)
@@ -412,8 +393,7 @@ export function makeVillage(
     for (let n = 0; n < people.length; n++) {
       const i = (visitor + n) % people.length
       const person = people[i],
-        mine = person.id === state.self,
-        stand = standPoint(person)
+        mine = person.id === state.self
       const pose = poses.get(person.id)!
       const p = mine ? pos : walker.others.get(person.id)
       let travel = 0
@@ -437,8 +417,11 @@ export function makeVillage(
       const height = action?.kind === 'jump' && !reduced ? jumpHeight(age / 1000) : 0
       const visible = inView(x, z, 1.1 + height)
       const style = styles[(person.plot ?? i) % styles.length]
+      const route = routes.get(person.id)
+      const hands = route ? grip(progress, reduced) : 0
       if (mine) halo.position.set(x, y, z)
-      if (visible && distant) {
+      const simple = distant && !(route && transferring)
+      if (visible && simple) {
         style.smallActor.root.position.set(x, y + height, z)
         style.smallActor.root.rotation.y = pose.heading
         style.smallActor.draw()
@@ -449,7 +432,21 @@ export function makeVillage(
         body.scale.setScalar(person.online === false ? 0.8 : 1)
         pose.motion.apply(style, t + (person.plot ?? i) * 1.73, reduced)
         if (action) perform(style, action.kind, age, reduced)
+        if (route && transferring) {
+          const dest = poses.get(progress < 0.5 ? route.to : from[person.id])
+          if (dest) {
+            const angle = Math.atan2(dest.x - x, dest.z - z) - pose.heading
+            body.rotation.y += Math.atan2(sin(angle), cos(angle)) * hands
+          }
+          if (hands) reachForGift(style, hands)
+          if (progress > 1.33) perform(style, 'cheer', (progress - 1.33) * 5700, reduced)
+        }
         actor.draw()
+        if (person.gift) {
+          attach(pose.anchor, style, hands)
+          style.chest.matrixWorld.decompose(straps.position, straps.quaternion, straps.scale)
+          harness.draw()
+        }
         feet.root.position.set(x, y + 0.015, z)
         feet.draw()
       }
@@ -461,17 +458,44 @@ export function makeVillage(
         pin.dataset.z = z.toFixed(2)
       }
       label(names[i], x, y + height + 1.91, z, !overhead && visible && distance(pos, pose) < 11)
-      label(
-        tags[i],
-        stand.x,
-        2.87,
-        stand.z,
-        !!person.gift &&
-          !overhead &&
-          !hidesPlayer(stand.x, stand.z, 1.31, 3.1) &&
-          (distance(pos, stand) < 9 || state.focus === i),
-      )
-      label(markers[i], stand.x, 2.8, stand.z, overhead, true)
+      label(markers[i], x, 1.9, z, overhead && !transferring, true)
+      if (person.gift && (!visible || simple)) mapAttachment(pose.anchor, pose)
+    }
+    let vertex = 0
+    for (const person of people) {
+      if (!person.gift) continue
+      const pose = poses.get(person.id)!
+      const route = routes.get(person.id)
+      const style = styles[person.plot! % styles.length]
+      const parcel = distant ? style.smallGift : style.gift
+      const box = parcel.root
+      const destination = route && poses.get(route.to)!
+      const carrier = destination && s === 1 ? destination : pose
+      if (!overhead && !inView(carrier.x, carrier.z, 2)) continue
+      if (route && destination && overhead) {
+        const curve = route.curve
+        flight(curve, pose.anchor, destination.anchor)
+        for (let j = 0; j <= segments; j++) {
+          curve.getPoint(j / segments, point)
+          if (j > 0) positions.setXYZ(vertex++, point.x, point.y, point.z)
+          if (j < segments) positions.setXYZ(vertex++, point.x, point.y, point.z)
+        }
+        curve.getPoint((t * 0.32 + person.plot! * 0.17) % 1, bead.position)
+        dot.draw()
+      }
+      if (route && destination && s > 0 && s < 1) {
+        route.curve.getPoint(s, box.position)
+        box.quaternion.slerpQuaternions(pose.anchor.rotation, destination.anchor.rotation, s)
+        box.rotateY(2 * PI * s)
+      } else {
+        box.position.copy(carrier.anchor.position)
+        box.quaternion.copy(carrier.anchor.rotation)
+      }
+      parcel.draw()
+    }
+    if (overhead) {
+      positions.needsUpdate = true
+      path.setDrawRange(0, vertex)
     }
     for (const mesh of batches.values()) {
       mesh.visible = mesh.count > 0
@@ -497,15 +521,11 @@ export function makeVillage(
       const hit = ray.ray.intersectPlane(ground, new T.Vector3())
       if (!hit) return
       const nearest = people.findIndex((p) => {
-        const spot = standPoint(p)
-        return (
-          distance(hit, spot) < 1.41 || ray.ray.distanceToPoint(point.set(spot.x, 1.35, spot.z)) < 1.03
-        )
+        const spot = poses.get(p.id)!
+        return ray.ray.distanceToPoint(point.set(spot.x, 0.94, spot.z)) < 0.67
       })
-      state.focus = -1
       if (nearest !== -1) {
         state.inspect(nearest)
-        state.walker.go(front(people[nearest]))
       } else state.walker.go(hit)
       state.map = false
     },
@@ -518,6 +538,8 @@ export function makeVillage(
         if (o instanceof T.InstancedMesh) o.dispose()
         if (o instanceof T.Mesh) o.geometry.dispose()
       })
+      path.dispose()
+      line.dispose()
       surface.dispose()
       contact.dispose()
       finishes.dispose()

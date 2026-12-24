@@ -74,8 +74,8 @@ test('town batches preserve wood and cloth UVs, and every street uses the same p
     assert.equal(uv.getY(i), -position.getZ(i) / 4)
     assert.ok(uv1.getX(i) >= 0 && uv1.getX(i) <= 1 && uv1.getY(i) >= 0 && uv1.getY(i) <= 1)
   }
-  for (const occupied of [true, false]) {
-    const { shop } = stall(scene, base, 0, '#dd5566', occupied, occupied, finishes)
+  for (const plot of [0, 1]) {
+    const shop = stall(scene, base, plot, finishes)
     for (const finish of [finishes.wood, finishes.cloth]) {
       const parts = shop.children.filter(
         (m): m is T.Mesh => m instanceof T.Mesh && m.material === finish,

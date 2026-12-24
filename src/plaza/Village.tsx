@@ -18,7 +18,7 @@ import {
 import { plotColor, type Stand, type Quality } from './model'
 import type { Room, Plaza } from './room'
 import type { VillageState, makeVillage } from './villageScene'
-import { Walker, front, type Pose } from './walk'
+import { Walker, type Pose } from './walk'
 import { activeGesture, recentGesture, type Move } from './actions'
 import { Specs } from './Offer'
 import './village.css'
@@ -90,7 +90,6 @@ export default function Village({
     yaw: 0,
     zoom: 1,
     map: false,
-    focus: -1,
     report: () => {},
     inspect: () => {},
   }))
@@ -103,7 +102,6 @@ export default function Village({
     if (value) setInspect('')
     sim.map = value
     setMap(value)
-    sim.focus = -1
   }
   function open(p: Stand) {
     select(p)
@@ -114,7 +112,7 @@ export default function Village({
   }
   function walkTo(p: Stand) {
     open(p)
-    sim.walker.go(front(p))
+    sim.walker.approach(p)
   }
   useEffect(() => {
     renderer.current?.update(room)
@@ -163,7 +161,7 @@ export default function Village({
         if (alive && pending) void post()
       }
     }
-    const stop = api.steps(room.stream, (s) => sim.walker.receive(s), crowded)
+    const stop = api.steps(room.stream, (s, live) => sim.walker.receive(s, Date.now(), live), crowded)
     sim.report = (pose) => {
       pending = pose
       void post()
@@ -352,19 +350,11 @@ export default function Village({
               style={{ borderColor: color }}
             >
               {p.avatar && <img src={p.avatar} alt="" />}
+              {p.gift && <Gift size={15} color={color} aria-hidden />}
               <span>
                 {p.id === room.me ? 'You' : p.name}
                 {p.online === false ? ' · away' : ''}
               </span>
-            </button>
-            <button
-              className="booth-label"
-              hidden
-              onClick={() => walkTo(p)}
-              aria-label={'Inspect ' + p.gift + ' from ' + p.name}
-            >
-              {p.photo ? <img src={p.photo} alt="" /> : <Gift size={16} color={color} />}
-              <span>{p.gift}</span>
             </button>
             <button
               className={'map-stand' + (p.id === room.me ? ' home-plot' : '')}
@@ -417,7 +407,7 @@ export default function Village({
               {invite}
             </details>
           )}
-          <p>Select a person to walk to their stall.</p>
+          <p>Select a person to walk over and see their gift.</p>
           {children}
         </section>
       )}

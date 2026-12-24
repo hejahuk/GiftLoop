@@ -947,12 +947,14 @@ export async function walk(
     throw new AppError('Invalid position')
   }
   const authInfo = await store.runTransaction(async (tx) => {
-    const room = await findRoomByStream(tx, uid, stream)
+    const [room, blockEdges] = await Promise.all([
+      findRoomByStream(tx, uid, stream),
+      tx.listBlockedWith(uid),
+    ])
     if (!room || room.expires <= tx.now()) return null
     const seats = activeSeats(room)
     const seat = seats.find((s) => s.actor === uid)
     if (!seat) return null
-    const blockEdges = await tx.listBlockedWith(uid)
     const hiddenIds = buildBlockedSet(blockEdges, uid)
     if (seats.some((s) => hiddenIds.has(s.actor))) return null
     return { seatId: seat.seat, roomCode: room.code, gap: seats.length > 8 ? 400 : 140 }

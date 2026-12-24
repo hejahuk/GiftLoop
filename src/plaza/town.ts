@@ -567,17 +567,21 @@ export function stall(
   scene: T.Scene,
   surface: T.MeshStandardMaterial,
   plot: number,
-  color: string,
-  occupied: boolean,
-  withOffer: boolean,
   finishes: TownFinishes,
 ) {
-  const { group, timber, shape, disc, gift, bake, white, gold } = townKit(surface, finishes)
+  const { group, timber, shape, disc, bake, white } = townKit(surface, finishes)
   const { x, z } = plots[plot]
   const shop = group(scene, x, 0, z)
-  const accent = occupied
-    ? color
-    : ['#d16655', '#517ac4', '#46a585', '#df8945', '#5588b3', '#a878c9', '#57a874', '#d6717c'][plot % 8]
+  const accent = [
+    '#d16655',
+    '#517ac4',
+    '#46a585',
+    '#df8945',
+    '#5588b3',
+    '#a878c9',
+    '#57a874',
+    '#d6717c',
+  ][plot % 8]
   timber(shop, wood, 0, 0.449, 0, 2.016, 0.865, 1.02, 0)
   for (let n = -3; n <= 3; n++) timber(shop, '#e6a362', n * 0.271, 0.456, 0.532, 0.242, 0.771, 0.039, 0)
   for (const y of [0.144, 0.793]) timber(shop, bark, 0, y, 0.559, 2.066, 0.1, 0.062, 0)
@@ -600,7 +604,7 @@ export function stall(
     for (const cloth of [canopy, fringe])
       shape(shop, cloth, c, j * 0.357, 0, 0).material = finishes.cloth
   }
-  for (const j of occupied ? [-1] : [-1, 0, 1]) {
+  for (const j of [-1, 0, 1]) {
     const x = j * 0.622
     disc(shop, '#bd8053', x, 1.131, 0.133, 0.292, 0.238, 0.212, 10)
     for (const y of [1.103, 1.24]) {
@@ -626,9 +630,6 @@ export function stall(
       0.56,
     )
   }
-  const parcel = group(scene, x, 1.008, z + 0.11)
-  if (withOffer) gift(parcel, 0, 0, 0, 0.665, color, gold)
   bake(shop)
-  bake(parcel)
-  return { parcel, shop }
+  return shop
 }

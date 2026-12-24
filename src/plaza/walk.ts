@@ -206,15 +206,19 @@ export class Walker {
   constructor(self: Stand) {
     this.pose = spawn(self)
   }
-  receive(s: Step, now = Date.now()) {
+  receive(s: Step, now = Date.now(), live = false) {
     const prev = this.others.get(s.seat)
     if (!(s.stamp > (prev?.stamp ?? 0)) || !clear(s.x, s.z) || !Number.isFinite(s.heading)) return
-    const event = recentGesture(s.gesture, now)
+    const event = recentGesture(s.gesture, s.stamp)
     // Repeated movement packets carry the same action. Play only the first
     // observation, skipping old snapshots on join and reconnect.
-    if (event && event.at >= this.joined && event.at !== prev?.gesture?.at)
+    if (
+      event &&
+      (live || (event.at >= this.joined && Math.abs(now - s.stamp) < 4000)) &&
+      event.at !== prev?.gesture?.at
+    )
       this.others.set(s.seat, { ...s, playback: { kind: event.kind, at: now } })
-    else if (prev?.playback && event) this.others.set(s.seat, { ...s, playback: prev.playback })
+    else if (prev?.playback) this.others.set(s.seat, { ...s, playback: prev.playback })
     else this.others.set(s.seat, s)
   }
   stop() {
@@ -228,6 +232,13 @@ export class Walker {
     const next = this.path[0]
     if (!next || (next.x - this.pose.x) * this.vx + (next.z - this.pose.z) * this.vz <= 0)
       this.vx = this.vz = 0
+  }
+  approach(person: Stand) {
+    const target = this.others.get(person.id) ?? spawn(person)
+    this.go(target)
+    // Leave space for the two avatars, even on a curved approach.
+    while (this.path.length && distance(this.path[this.path.length - 1], target) < 1.75) this.path.pop()
+    if (!this.path.length) this.stop()
   }
   update(dt: number, yaw: number) {
     if (!(dt > 0)) return false
